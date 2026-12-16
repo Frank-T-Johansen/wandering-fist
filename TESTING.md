@@ -27,3 +27,10 @@ Verification was performed against the packaged source using Go 1.23.2 and Node.
 - Automated journeys are functional checks, not a balance simulation or a human playtest. There is no benchmark, load test, independent security audit or multiplayer test.
 
 Run `go test ./...` locally or use the deployment playbook to repeat the backend tests. The optional Node smoke script is documented in README.md. The manual acceptance checklist in README.md covers the remaining browser and deployment verification.
+
+
+## v0.2.2 — seven-card hand and combat undo
+
+Added regression tests for seven-card draws and reshuffling, exact repeated undo across ordinary, discounted, upgraded and targeted cards, save/reload of undo history, legacy saves, replaying an undone sequence, and rejecting undo outside the current round. The HTTP/frontend smoke test now verifies seven-card hands, enabled/disabled Undo rendering, and round-state restoration through the API.
+
+The JavaScript syntax and patch were checked in the update environment. The Go compiler was not available there, so the new Go tests and live HTTP smoke test must still be run (the Ansible installer runs the Go tests before installing the replacement binary).

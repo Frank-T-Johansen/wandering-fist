@@ -1,0 +1,8 @@
+/dist/
+/wandering-fist
+/wandering-fist.new
+/saves/
+/ansible/inventory.ini
+*.retry
+.env
+.env.*

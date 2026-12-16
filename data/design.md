@@ -20,7 +20,7 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 | Parameter | Initial value |
 |---|---:|
 | Energy per round | 5 |
-| Cards drawn per round | 5 |
+| Cards drawn per round | 7 |
 | Starting deck size | 12 |
 | Minimum deck size after removals | 8 |
 | Player maximum and starting vitality | 20 |
@@ -79,9 +79,10 @@ Suggested symbol language: attack = red numbers, defense = blue numbers, affinit
 
 1. At the start of an encounter, shuffle the player's current deck (including upgrades). Initialize the encounter opponent with its listed vitality. The player's current vitality persists from travel.
 2. At the beginning of each round, reset energy to 5, both attack and defense grids to zero, immediate and persistent synergy to empty, and synergy history to empty.
-3. Draw five cards. If the draw pile runs out, shuffle the discard pile and continue drawing. Cards in the current hand or already played this round do not enter that reshuffle.
+3. Draw seven cards. If the draw pile runs out, shuffle the discard pile and continue drawing. Cards in the current hand or already played this round do not enter that reshuffle.
 4. For solo prototype play, reveal the opponent's scripted attack and defense intent for this round (see §8).
 5. Play cards from hand in any order, as long as the effective cost is affordable and any target rule is satisfied. Each card is played once; there are no interrupts or card-draw effects in v0.1. Choose a target at play time if required.
+   In the browser, Undo reverses the last played card and restores the previous combat state; repeat until no cards have been played. Once the round is resolved, its choices cannot be undone.
 6. When done, resolve both combatants' total attack and defense grids simultaneously. Then place all played and unplayed cards in the discard pile. Repeat if the fight is not over.
 
 You may voluntarily stop even with energy remaining. Unused energy never carries over. A zero-cost card can be played even after all five energy have been spent.
@@ -109,7 +110,7 @@ Examples:
 - With active TL and TR, Crescent Kick (affinity TL TR, base cost 2) costs zero.
 - Horse Stance gives persistent ML and MR. A following Wide Attack costs zero; later lateral techniques in the same round also receive their applicable discounts.
 
-Zero cost is deliberately allowed to reward fluent combinations. A five-card hand provides a natural limit on the number of cards per round, even if all become free. If later expansions add drawing, card recovery or replay effects, infinite-loop prevention must be designed before adding those effects.
+Zero cost is deliberately allowed to reward fluent combinations. A seven-card hand provides a natural limit on the number of cards per round, even if all become free. If later expansions add drawing, card recovery or replay effects, infinite-loop prevention must be designed before adding those effects.
 
 ### 5.3 Synergy history (special targeting only)
 
@@ -168,7 +169,7 @@ Player attack     Player defense
 
 Suppose the opponent attacks TM for 3, MR for 4 and BM for 5, and has defense 2 in TM only. The player suffers `(3−1) + (4−1) + (5−4) = 6` damage. The opponent suffers `4−2 = 2` damage. The two outcomes are simultaneous.
 
-Persistent example: Horse Stance (2 energy) produces persistent ML/MR. Wide Attack (base 2) then costs 0 because both cells overlap. Double Palm (base 2) also costs 0: Wide Attack's immediate BM output did not erase Horse Stance's persistent effect. There are still 3 energy, but at most two cards remain in the original five-card hand. This is the kind of sequence worth building a deck around.
+Persistent example: Horse Stance (2 energy) produces persistent ML/MR. Wide Attack (base 2) then costs 0 because both cells overlap. Double Palm (base 2) also costs 0: Wide Attack's immediate BM output did not erase Horse Stance's persistent effect. There are still 3 energy, but at most four cards remain in the seven-card hand. This is the kind of sequence worth building a deck around.
 
 ## 7. Ability catalog and progression
 
@@ -381,7 +382,7 @@ Print the 12 starter card instances, or sleeve paper proxies. Make a common, unc
 
 ### Browser version
 
-Display hand, draw/discard counts, health, energy, enemy intent, both cumulative combat grids and the three synergy masks. Before card play, calculate effective cost and highlight matched squares. Clearly distinguish history-only target eligibility from active cost discounts. Let users inspect cumulative attack/defense and prospective damage. Provide an explicit End Round button and select a target for dynamic techniques. A local single-player implementation can start with plain JavaScript/TypeScript and CSV parsing; multiplayer can come later. Do not use the user's current browser as the only source of saved progress if persistence is added.
+Display hand, draw/discard counts, health, energy, enemy intent, both cumulative combat grids and the three synergy masks. Before card play, calculate effective cost and highlight matched squares. Clearly distinguish history-only target eligibility from active cost discounts. Let users inspect cumulative attack/defense and prospective damage. Provide an explicit End Round button, a repeatable Undo button for uncommitted plays, and select a target for dynamic techniques. A local single-player implementation can start with plain JavaScript/TypeScript and CSV parsing; multiplayer can come later. Do not use the user's current browser as the only source of saved progress if persistence is added.
 
 ### Tabletop RPG version
 
@@ -397,7 +398,7 @@ The CSVs were structurally validated: IDs are unique, all named technique refere
 | Persistent multi-zone discounts create automatic free turns | Average effective energy cost, free cards/round | Reduce output masks or increase stance cost |
 | Broad defense plus visible intent trivializes fights | Win rate and vitality lost with full information | Reduce guard values or reveal partial intent only |
 | Early defense-heavy hands cannot win within round limits | Frequency of hands without adequate attack | Adjust starter copies, starting draw or round cap |
-| Five-card hand makes costly stance investment unreliable | How often a stance has enough followers | Increase stance defense or change starting deck mix |
+| Seven-card hand may make stance discounts too powerful or too reliable | How often a stance has enough followers | Increase stance defense or change starting deck mix |
 | Deck thinning dominates learning | Win rate at deck sizes 8–20 | Raise removal price or limit frequency |
 | Too much travel avoidance leads to easy or boring progression | Fight frequency across three-choice runs | Add chapter gate challenge or reward better combat |
 | Face and gold are too easy to accumulate or too punishing to lose | Gold at shops, Face at final challenge | Change fees, rewards, shop discount threshold |

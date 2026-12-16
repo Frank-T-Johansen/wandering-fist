@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.2
+# The Wandering Fist — browser prototype v0.2.2
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It uses the original 114 ability designs and 69 encounters without changing their values. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. All art is deliberately represented by clean card diagrams; the focus is the mechanics, not final artwork.
 
@@ -101,8 +101,9 @@ To update the application, edit the archive's source or `data/*.csv`, then re-ru
 ## 3. Playing the prototype
 
 - Start a journey with an optional numeric seed. Travel presents three choices. Four encounters are resolved per chapter, then one final challenge.
-- In combat, the enemy's scripted sequence, total attack and defense are visible. Select cards from your five-card hand. The green cost circle indicates a discounted card, and an outlined affinity cell identifies each matching zone. A zero-cost card can still be played with no energy left.
+- In combat, the enemy's scripted sequence, total attack and defense are visible. Select cards from your seven-card hand. The green cost circle indicates a discounted card, and an outlined affinity cell identifies each matching zone. A zero-cost card can still be played with no energy left.
 - Three separate tracking grids show immediate synergy, persistent synergy and history-only target eligibility. Flexible attack cards open a target chooser. The cumulative combat grids and live damage preview update after every action.
+- Undo the last played card any number of times before ending the round. Undo restores its hand position, energy, attack, defense, and all synergy masks. It also survives a reload. Existing saves finish their current round with the old hand size; the next round draws seven. Older played cards without a stored hand position return at the end of the hand.
 - End the round when ready; damage is simultaneous. If both fighters survive, the next round begins. Defeats incur encounter consequences rather than ending the journey prematurely.
 - Learning, refinement, forgetting, recovery and shop stock follow the CSV data. Rewards may be declined. My deck and Techniques views allow inspection and filtering without altering combat.
 - The game adds an explicit aftermath screen to allow reading consequences before the next road. The original game design does not require that extra screen; it is a browser UX choice. Face is the only reputation track. Equipment, Honor, multiplayer, account management and RPG-specific rules are not included yet.
@@ -136,7 +137,7 @@ node tests/frontend-smoke.js http://127.0.0.1:8080
 This smoke test uses actual HTTP requests and the frontend rendering functions in a mock DOM context, rather than a real browser. See `TESTING.md` for verification results and limitations. For a manual acceptance test after deploying:
 
 1. Open the browser and start a new journey. Confirm all 3 roads and the 12-card deck.
-2. Enter a combat encounter. Verify five cards, enemy intent, energy reduction, and damage preview; play a few cards and end the round.
+2. Enter a combat encounter. Verify seven cards, enemy intent, energy reduction, and damage preview; play a few cards, undo each in reverse order, replay them and end the round. Confirm Undo cannot cross a round boundary.
 3. Reload mid-round; verify the hand, energy, played sequence and vitality are preserved. Restart the service and reload again.
 4. Visit a shop or choose a learning reward. Check price, deck contents and independent upgrades.
 5. Complete a run through all 13 encounters. Verify the final summary and start another run.

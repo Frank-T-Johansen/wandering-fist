@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"math/rand"
 	"reflect"
 	"testing"
@@ -301,5 +302,134 @@ func TestJourneys(t *testing.T) {
 		if s.Phase != "finished" || len(s.Log) != 13 || s.Outcome == "" {
 			t.Fatalf("incomplete journey %d %s %d", seed, s.Phase, len(s.Log))
 		}
+	}
+}
+
+// A JSON round trip also tests the persisted undo information.
+func undoSnapshot(t *testing.T, s *Run) string {
+	t.Helper()
+	data, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestUndoSequence(t *testing.T) {
+	c := testCatalog(t)
+	for _, sequence := range []struct {
+		hand  []Card
+		moves []Action
+	}{
+		{
+			hand: []Card{{ID: 1, Ability: "high_chop"}, {ID: 2, Ability: "somersault_kick"}, {ID: 3, Ability: "jump"}},
+			moves: []Action{{Type: "play", Card: 3}, {Type: "play", Card: 1}, {Type: "play", Card: 2, Target: "TM"}},
+		},
+		{
+			hand: []Card{{ID: 1, Ability: "double_palm"}, {ID: 2, Ability: "horse_stance"}, {ID: 3, Ability: "wide_attack", Upgraded: true}, {ID: 4, Ability: "basic_guard"}},
+			moves: []Action{{Type: "play", Card: 2}, {Type: "play", Card: 3}, {Type: "play", Card: 1}},
+		},
+	} {
+		s := c.newRun(17)
+		s.Phase = "combat"
+		s.Combat = &Combat{Round: 1, Hand: sequence.hand, Player: freshTurn(), Enemy: freshTurn()}
+		snapshots := []string{undoSnapshot(t, s)}
+		for _, move := range sequence.moves {
+			if err := c.act(s, move); err != nil {
+				t.Fatal(err)
+			}
+			snapshots = append(snapshots, undoSnapshot(t, s))
+		}
+		// Reload the save before undoing the sequence.
+		var resumed Run
+		if err := json.Unmarshal([]byte(snapshots[len(snapshots)-1]), &resumed); err != nil {
+			t.Fatal(err)
+		}
+		for i := len(sequence.moves) - 1; i >= 0; i-- {
+			if err := c.act(&resumed, Action{Type: "undo"}); err != nil {
+				t.Fatal(err)
+			}
+			if got := undoSnapshot(t, &resumed); got != snapshots[i] {
+				t.Fatalf("undo %d did not exactly restore the prior run state", i)
+			}
+		}
+		if err := c.act(&resumed, Action{Type: "undo"}); err == nil {
+			t.Fatal("undo allowed at the start of the round")
+		}
+		for _, move := range sequence.moves {
+			if err := c.act(&resumed, move); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if undoSnapshot(t, &resumed) != snapshots[len(snapshots)-1] {
+			t.Fatal("replayed sequence differed")
+		}
+	}
+}
+
+func TestSevenCardHandAndUndoBoundary(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(21)
+	if err := c.act(s, Action{Type: "undo"}); err == nil {
+		t.Fatal("undo outside combat")
+	}
+	e := c.Encounters["bridge_toll_bully"]
+	if err := c.startCombat(s, e); err != nil {
+		t.Fatal(err)
+	}
+	f := s.Combat
+	if len(f.Hand) != 7 || len(f.Draw) != 5 {
+		t.Fatal("wrong opening draw")
+	}
+	for _, card := range f.Hand {
+		if a := c.ability(card); a.Cost <= f.Player.Energy && a.TargetRule == "fixed" {
+			if err := c.act(s, Action{Type: "play", Card: card.ID}); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	// Force a nonterminal exchange so the test isolates the round boundary.
+	f.Enemy.Attack = Grid{}
+	f.Player.Attack = Grid{}
+	if err := c.act(s, Action{Type: "end_round"}); err != nil {
+		t.Fatal(err)
+	}
+	if f.Round != 2 || len(f.Hand) != 7 || f.Player.Energy != 5 {
+		t.Fatal("wrong second round")
+	}
+	seen := map[int]bool{}
+	for _, pile := range [][]Card{f.Hand, f.Draw, f.Discard} {
+		for _, card := range pile {
+			if seen[card.ID] {
+				t.Fatal("duplicate card across piles")
+			}
+			seen[card.ID] = true
+		}
+	}
+	if len(seen) != len(s.Deck) {
+		t.Fatal("card lost during reshuffle")
+	}
+	before := undoSnapshot(t, s)
+	if err := c.act(s, Action{Type: "undo"}); err == nil || undoSnapshot(t, s) != before {
+		t.Fatal("undo crossed a committed round")
+	}
+}
+
+func TestUndoLegacySave(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(29)
+	s.Phase = "combat"
+	card := Card{ID: 1, Ability: "jump"}
+	s.Combat = &Combat{Hand: []Card{{ID: 2, Ability: "high_chop"}}, Player: freshTurn()}
+	// Old saves have Played entries without a HandIndex.
+	if err := s.Combat.Player.play(c.ability(card), card, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.act(s, Action{Type: "undo"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Combat.Hand) != 2 || s.Combat.Hand[1] != card || !reflect.DeepEqual(s.Combat.Player, freshTurn()) {
+		t.Fatal("legacy save undo did not restore the card and turn")
 	}
 }

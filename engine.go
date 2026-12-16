@@ -13,7 +13,7 @@ import (
 const maxVitality = 20
 const minDeck = 8
 const energy = 5
-const handSize = 5
+const handSize = 7
 
 type Card struct {
 	ID       int    `json:"id"`
@@ -21,9 +21,10 @@ type Card struct {
 	Upgraded bool   `json:"upgraded"`
 }
 type Played struct {
-	Card   Card   `json:"card"`
-	Cost   int    `json:"cost"`
-	Target string `json:"target,omitempty"`
+	Card      Card   `json:"card"`
+	Cost      int    `json:"cost"`
+	Target    string `json:"target,omitempty"`
+	HandIndex *int   `json:"handIndex,omitempty"` // Original position immediately before play; absent in older saves.
 }
 type Turn struct {
 	Energy     int      `json:"energy"`
@@ -313,12 +314,45 @@ func (c *Catalog) play(s *Run, id int, target string) error {
 			if err := f.Player.play(c.ability(card), card, target); err != nil {
 				return err
 			}
+			f.Player.Played[len(f.Player.Played)-1].HandIndex = &i
 			f.Hand = append(f.Hand[:i], f.Hand[i+1:]...)
 			return nil
 		}
 	}
 	return errors.New("That card is not in your hand.")
 }
+
+// Undo only the most recent play of the current, unresolved round.
+// Replay the remaining sequence to reconstruct masks, costs and grids exactly.
+func (c *Catalog) undo(s *Run) error {
+	if s.Phase != "combat" || s.Combat == nil {
+		return errors.New("No active combat.")
+	}
+	f := s.Combat
+	n := len(f.Player.Played)
+	if n == 0 {
+		return errors.New("No technique to undo this round.")
+	}
+	last := f.Player.Played[n-1]
+	restored := freshTurn()
+	for _, move := range f.Player.Played[:n-1] {
+		if err := restored.play(c.ability(move.Card), move.Card, move.Target); err != nil {
+			return fmt.Errorf("Could not reconstruct the round: %w", err)
+		}
+		restored.Played[len(restored.Played)-1].HandIndex = move.HandIndex
+	}
+	// Older saves did not retain hand order; restore at the end in that case.
+	i := len(f.Hand)
+	if last.HandIndex != nil && *last.HandIndex >= 0 && *last.HandIndex <= i {
+		i = *last.HandIndex
+	}
+	f.Hand = append(f.Hand, Card{})
+	copy(f.Hand[i+1:], f.Hand[i:])
+	f.Hand[i] = last.Card
+	f.Player = restored
+	return nil
+}
+
 func (c *Catalog) endRound(s *Run) error {
 	if s.Phase != "combat" || s.Combat == nil {
 		return errors.New("No active combat.")
@@ -629,6 +663,8 @@ func (c *Catalog) act(s *Run, a Action) error {
 		return c.encounter(s, a.Encounter, a.Choice)
 	case "play":
 		return c.play(s, a.Card, a.Target)
+	case "undo":
+		return c.undo(s)
 	case "end_round":
 		return c.endRound(s)
 	case "reward":

@@ -14,6 +14,7 @@ const maxVitality = 20
 const minDeck = 8
 const energy = 5
 const handSize = 7
+const encountersPerChapter = 16
 
 type Card struct {
 	ID       int    `json:"id"`
@@ -156,6 +157,8 @@ type Run struct {
 	Deck          []Card       `json:"deck"`
 	Roads         []string     `json:"roads"`
 	TravelPile    []string     `json:"travelPile"`
+	TravelDiscard []string     `json:"travelDiscard,omitempty"`
+	ChapterLength int          `json:"chapterLength,omitempty"`
 	Encounter     string       `json:"encounter,omitempty"`
 	Combat        *Combat      `json:"combat,omitempty"`
 	Pending       []string     `json:"pending"`
@@ -187,7 +190,7 @@ func (s *Run) msg(v string) {
 }
 func (s *Run) add(id string) { s.NextID++; s.Deck = append(s.Deck, Card{ID: s.NextID, Ability: id}) }
 func (c *Catalog) newRun(seed int64) *Run {
-	s := &Run{Version: 1, Seed: seed, Chapter: 1, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
+	s := &Run{Version: 1, Seed: seed, Chapter: 1, ChapterLength: encountersPerChapter, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
 	for _, id := range c.AbilityOrder {
 		for n := 0; n < c.Abilities[id].Starter; n++ {
 			s.add(id)
@@ -199,6 +202,7 @@ func (c *Catalog) newRun(seed int64) *Run {
 }
 func (c *Catalog) enterChapter(s *Run) {
 	s.TravelPile = []string{}
+	s.TravelDiscard = nil
 	chapter := strconv.Itoa(s.Chapter)
 	if s.Chapter == 4 {
 		chapter = "final"
@@ -213,7 +217,13 @@ func (c *Catalog) enterChapter(s *Run) {
 	}
 	c.roads(s)
 }
+// Only unchosen roads are recycled; completed encounters never return in this chapter.
 func (c *Catalog) roads(s *Run) {
+	if len(s.TravelPile) < 3 && len(s.TravelDiscard) > 0 {
+		s.rng().Shuffle(len(s.TravelDiscard), func(i, j int) { s.TravelDiscard[i], s.TravelDiscard[j] = s.TravelDiscard[j], s.TravelDiscard[i] })
+		s.TravelPile = append(s.TravelPile, s.TravelDiscard...)
+		s.TravelDiscard = nil
+	}
 	n := min(3, len(s.TravelPile))
 	s.Roads = append([]string{}, s.TravelPile[:n]...)
 	s.TravelPile = s.TravelPile[n:]
@@ -243,10 +253,30 @@ func (s *Run) upgradable() bool {
 	}
 	return false
 }
+func (e Encounter) canChoose(s *Run, choice string) bool {
+	switch choice {
+	case "a":
+		return e.ACost <= s.Gold && e.AFace.allows(s.Face)
+	case "b":
+		return e.Kind != "combat" && e.BLabel != "" && e.BCost <= s.Gold && e.BFace.allows(s.Face)
+	default:
+		return false
+	}
+}
+
+func (s *Run) discardRoads(chosen string) {
+	for _, id := range s.Roads {
+		if id != chosen {
+			s.TravelDiscard = append(s.TravelDiscard, id)
+		}
+	}
+	s.Roads = nil
+}
+
 func (c *Catalog) affordable(s *Run) bool {
 	for _, id := range s.Roads {
 		e := c.Encounters[id]
-		if e.ACost <= s.Gold || (e.BLabel != "" && e.BCost <= s.Gold) {
+		if e.canChoose(s, "a") || e.canChoose(s, "b") {
 			return true
 		}
 	}
@@ -257,18 +287,21 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 		return errors.New("This road is not available.")
 	}
 	e := c.Encounters[id]
-	cost, fx, label := e.ACost, e.AEffects, e.ALabel
+	cost, fx, label, requirement := e.ACost, e.AEffects, e.ALabel, e.AFace
 	if choice == "b" && e.BLabel != "" && e.Kind != "combat" {
-		cost, fx, label = e.BCost, e.BEffects, e.BLabel
+		cost, fx, label, requirement = e.BCost, e.BEffects, e.BLabel, e.BFace
 	} else if choice != "a" {
 		return errors.New("Invalid encounter option.")
+	}
+	if !requirement.allows(s.Face) {
+		return fmt.Errorf("This option requires %s.", requirement.label())
 	}
 	if s.Gold < cost {
 		return errors.New("Not enough gold.")
 	}
 	s.Gold -= cost
 	s.Encounter = id
-	s.Roads = nil
+	s.discardRoads(id)
 	s.LastFight = nil
 	s.msg(e.Name + ": " + label)
 	if e.Kind == "combat" {
@@ -551,6 +584,9 @@ func (c *Catalog) reward(s *Run, a Action) error {
 			if !contains(r.Offers, a.Ability) {
 				return errors.New("Technique not offered.")
 			}
+			if req := c.Abilities[a.Ability].LearnFace; !req.allows(s.Face) {
+				return fmt.Errorf("Learning this technique requires %s.", req.label())
+			}
 			s.add(a.Ability)
 			s.msg("Learned " + c.Abilities[a.Ability].Name)
 		case "upgrade", "remove":
@@ -587,6 +623,9 @@ func (c *Catalog) shop(s *Run, a Action) error {
 	case "learn":
 		if !contains(sh.Offers, a.Ability) {
 			return errors.New("Technique not in stock.")
+		}
+		if req := c.Abilities[a.Ability].LearnFace; !req.allows(s.Face) {
+			return fmt.Errorf("Learning this technique requires %s.", req.label())
 		}
 		key = "learn:" + a.Ability
 		price = map[string]int{"common": 4, "uncommon": 7, "rare": 10}[c.Abilities[a.Ability].Rarity]
@@ -634,7 +673,16 @@ func (c *Catalog) next(s *Run) error {
 		s.Outcome = s.FinalResult
 		return nil
 	}
-	if s.Step == 4 {
+	// Old saves predate the longer campaign and retain four encounters per chapter.
+	length := s.ChapterLength
+	if length == 0 {
+		length = 4
+	}
+	if s.Vitality < maxVitality {
+		s.Vitality++
+		s.msg("Recover 1 vitality while travelling.")
+	}
+	if s.Step >= length {
 		s.Step = 0
 		s.Chapter++
 		s.Vitality = min(maxVitality, s.Vitality+4)
@@ -675,9 +723,9 @@ func (c *Catalog) act(s *Run, a Action) error {
 		return c.next(s)
 	case "skip_road":
 		if s.Phase != "travel" || c.affordable(s) {
-			return errors.New("You have an affordable road.")
+			return errors.New("You have an available road.")
 		}
-		s.Roads = nil
+		s.discardRoads("")
 		s.LastFight = nil
 		s.Encounter = ""
 		s.Log = append(s.Log, Entry{"Uneventful road", "Passed"})

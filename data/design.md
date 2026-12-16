@@ -28,12 +28,12 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 | Starting Face | 3 (range 0–10) |
 | Travel choices per step | 3 |
 | Chapters | 3 + final challenge |
-| Encounters resolved per chapter | 4 |
-| Total encounters in a normal run | 13 |
-| Ability designs | 114 |
+| Encounters resolved per chapter | 16 |
+| Total encounters in a normal run | 49 |
+| Ability designs | 120 |
 | Travel card designs | 69 |
 
-These are initial tuning values, not playtested balance targets. A run is intended to be short enough for repeated experimentation. Physical play can use the same numbers as the browser prototype.
+These are initial tuning values, not playtested balance targets. New runs are intended to last roughly 50 encounters. Older saved journeys still follow the previous 13-encounter format. Physical play can use the same numbers as the browser prototype.
 
 ## 3. The nine-zone grid
 
@@ -173,7 +173,7 @@ Persistent example: Horse Stance (2 energy) produces persistent ML/MR. Wide Atta
 
 ## 7. Ability catalog and progression
 
-`ability.csv` contains 114 designs: nine starter designs, 44 common, 39 uncommon and 22 rare. The starter deck contains 12 physical cards:
+`ability.csv` contains 120 designs: nine starter designs, 46 common, 41 uncommon and 24 rare. The starter deck contains 12 physical cards:
 
 | Card | Copies |
 |---|---:|
@@ -187,7 +187,7 @@ Persistent example: Horse Stance (2 energy) produces persistent ML/MR. Wide Atta
 | Low Sweep | 1 |
 | Jump | 1 |
 
-The other 105 techniques are learnable through travel or shops. Categories are descriptive in v0.1 (no hidden class bonuses). They support future design and browser filtering.
+The other 111 techniques are learnable through travel or shops. Categories are descriptive in v0.1 (no hidden class bonuses). They support future design and browser filtering.
 
 | Category | Purpose | Example |
 |---|---|---|
@@ -243,13 +243,13 @@ The player maximum vitality is 20; each opponent uses its own listed vitality as
 
 `travel.csv` contains 22 encounters in each of three chapters, plus three alternative final challenges. There are 27 combat, 19 event, 10 training, seven rest and six shop cards. The travel deck is completely separate from the player's ability deck.
 
-1. Shuffle the 22 Chapter 1 cards separately. Draw three, reveal all three names, options, entry fees and potential consequences. The player chooses one encounter. Resolve it, then discard all three (including the two unchosen roads). If only two travel choices are desired for a shorter physical layout, draw two instead; the standard is three.
-2. Repeat until four encounters have been resolved in that chapter. Move to the next chapter and abandon unused cards from the previous chapter. Chapters 2 and 3 are progressively harder. No mandatory combat quota exists yet; avoidance is a possible strategy to evaluate. Heal 4 vitality when entering a new regular chapter and once more before the final challenge.
+1. Shuffle the 22 Chapter 1 cards separately. Draw three, reveal all three names, options, entry fees, Face requirements and potential consequences. The player chooses one available encounter. Resolve it and retire the chosen card for this chapter; discard the unchosen cards to a recyclable pile. If only two travel choices are desired for a shorter physical layout, draw two instead; the standard is three.
+2. Repeat until sixteen encounters have been resolved in that chapter. Move to the next chapter and abandon unused cards from the previous chapter. Chapters 2 and 3 are progressively harder. No mandatory combat quota exists yet; avoidance is a possible strategy to evaluate. Heal 1 vitality when travelling between encounters, capped at 20, and retain the additional 4 vitality when entering a new regular chapter or the final challenge.
 3. After Chapter 3, reveal the three final opponents and choose one. All final challenges are free and have different styles. Win to complete the run successfully. The result screen should also report Face, gold, final deck, defeated challenges and losses, without combining them into an untested numerical scoring formula.
 
-All normal chapters have enough cards for the planned four three-card draws without recycling. A future campaign with more encounters could reshuffle discarded cards when needed. Each travel card is a destination, so unselected encounters provide no reward or penalty.
+When fewer than three cards remain in the draw pile, shuffle the unchosen discard pile and append it to the draw pile. Draw three distinct roads. A resolved encounter is never recycled within its chapter; the 22 designs suffice for 16 resolved steps. Unselected encounters provide no reward or penalty. Final opponents remain free and unrestricted.
 
-For training, events and rest encounters choose action A or B on the card; for combat choose to enter and pay the fee if listed, then win or lose. Shops use the shop procedure below, or their listed alternative action. Entry fees must be affordable and are paid upfront, not returned on loss. If no revealed destination has an affordable legal action, take a free uneventful travel step, discard the offers and count it as one encounter resolved. This is a safety valve against a stalled journey.
+For training, events and rest encounters choose action A or B on the card; for combat choose to enter and pay the fee if listed, then win or lose. Shops use the shop procedure below, or their listed alternative action. Entry fees must be affordable and are paid upfront, not returned on loss. If no revealed destination has an affordable legal action satisfying Face requirements, take a free uneventful travel step, recycle the unchosen offers and count it as one encounter resolved. This is a safety valve against a stalled journey.
 
 Examples:
 
@@ -267,7 +267,18 @@ Examples:
 
 Start with a single **Face** track: public reputation, credibility and recognition by other martial artists. It is not a moral alignment score. Losing a friendly duel may cost Face without making the character dishonorable. Returning a lost purse can improve reputation, while keeping it earns gold and may harm Face.
 
-For v0.1, Face is capped at 10 and cannot be spent. At Face 6 or higher, receive a one-gold discount on each shop purchase or service (minimum price 1). Low Face has no extra shop surcharge. Face 0 does not end the run. This makes sparring and social events useful without imposing another resource economy.
+Face is capped at 10 and cannot be spent. At Face 6 or higher, receive a one-gold discount on each shop purchase or service (minimum price 1). Low Face has no extra shop surcharge. Face 0 does not end the run. This makes sparring and social events useful without imposing another resource economy.
+
+**Face requirements (v0.2.3).** Individual A and B options may require an inclusive minimum and/or maximum Face. Show locked options and their requirements rather than hiding them. The player may pick another legal option or road; if none are legal and affordable, continue uneventfully. Some techniques have Face requirements at acquisition (reward or purchase), including named offers. Once a technique is owned, it remains playable, upgradeable and removable at any Face. Do not check these requirements during combat or undo. Technique offers may include locked cards so players can inspect what different reputations unlock; learning is optional. Six of 120 techniques have such requirements:
+
+| Technique | Face to learn |
+|---|---:|
+| Poised Salute | 5+ |
+| Presence of the Master | 7+ |
+| Imperial Dragon Palm | 9+ |
+| Desperate Counter | 0–3 |
+| Fallen Phoenix | 0–2 |
+| Beggar’s Last Stand | 0–1 |
 
 **Open decision:** if roleplaying and ethical consequences become central, split Face (what others think of you) from Honor (integrity, obligations and personal conduct). A dishonorable victor and an honorable defeated student should then be mechanically distinguishable. Do not split these tracks until there are enough encounters where their difference matters.
 
@@ -298,7 +309,7 @@ Face discount applies to the purchase prices, not non-shop fees. Do not charge f
 
 The files are UTF-8, comma-separated, with a single header line. Use a proper CSV parser rather than splitting on commas; descriptive text may contain commas and is quoted as needed. Empty fields mean not applicable. All IDs use stable lower-case snake_case. No external dependencies are required to read the files. A browser importer should convert numeric fields to integers and retain blank fields as null or empty strings.
 
-### `ability.csv` (114 rows of card designs)
+### `ability.csv` (120 rows of card designs)
 
 | Column | Meaning |
 |---|---|
@@ -319,6 +330,7 @@ The files are UTF-8, comma-separated, with a single header line. Use a proper CS
 | `upgrade_amount` | Signed integer delta for attack, defense, cost, or target_amount |
 | `upgrade_mask` | Zone mask to union into the specified synergy output on upgrade |
 | `inspiration`, `flavor` | Thematic labels and descriptive copy; not mechanical instructions |
+| `min_face`, `max_face` | Optional inclusive Face bounds for acquisition only; blank = unrestricted |
 
 For `fixed`, all attack values come from `attack_grid`. For other target rules the current dataset has an all-zero fixed attack grid and the dynamic amount supplies the attack. The target amount adds to the chosen zone; it is not spread across the eligible mask. To apply an upgrade, copy the base record into a card instance, modify the appropriate field and mark the instance as upgraded. `upgrade_cell` and `upgrade_mask` are blank when irrelevant. Display synergy from data, not by interpreting the flavor text.
 
@@ -335,6 +347,7 @@ For `fixed`, all attack values come from `attack_grid`. For other target rules t
 | `win_or_a_effects` | Effects on combat victory, or primary action effects for noncombat |
 | `loss_effects` | Combat non-win effects, blank for noncombat |
 | `option_b_label`, `option_b_cost`, `option_b_effects` | Alternative noncombat action (blank label means no B option) |
+| `option_a_min_face`, `option_a_max_face`, `option_b_min_face`, `option_b_max_face` | Optional inclusive Face bounds for each choice; blank = unrestricted |
 
 Example pattern: `jump>high_chop>somersault_kick@TM`.
 
@@ -359,7 +372,7 @@ Empty effect string = no effect. Learning, upgrading and removal are optional; g
 RunState:
   chapter, travel_step, gold, face, vitality, max_vitality
   deck: list of {instance_id, ability_id, upgraded}
-  travel_draw_pile, travel_discard, encounter_log
+  chapter_length, travel_draw_pile, recyclable_unchosen_roads, encounter_log
 
 CombatantState:
   vitality, max_vitality, energy

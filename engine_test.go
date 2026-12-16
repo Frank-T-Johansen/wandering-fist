@@ -17,7 +17,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 114 || len(c.Encounters) != 69 {
+	if len(c.Abilities) != 120 || len(c.Encounters) != 69 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -120,7 +120,17 @@ func TestShop(t *testing.T) {
 	if e := c.effects(s, "shop:roadside"); e != nil {
 		t.Fatal(e)
 	}
-	a := Action{Choice: "learn", Ability: s.Shop.Offers[0]}
+	offer := ""
+	for _, id := range s.Shop.Offers {
+		if c.Abilities[id].Rarity == "common" && c.Abilities[id].LearnFace.allows(s.Face) {
+			offer = id
+			break
+		}
+	}
+	if offer == "" {
+		t.Fatal("no eligible common shop offer")
+	}
+	a := Action{Choice: "learn", Ability: offer}
 	if e := c.shop(s, a); e != nil {
 		t.Fatal(e)
 	}
@@ -181,6 +191,16 @@ func TestAllEncounters(t *testing.T) {
 			}
 			s := c.newRun(1)
 			s.Gold = 100
+			req := e.AFace
+			if choice == "b" {
+				req = e.BFace
+			}
+			for face := 0; face <= 10; face++ {
+				if req.allows(face) {
+					s.Face = face
+					break
+				}
+			}
 			s.Roads = []string{id}
 			if err := c.encounter(s, id, choice); err != nil {
 				t.Fatalf("%s %s: %v", id, choice, err)
@@ -215,26 +235,32 @@ func TestJourneys(t *testing.T) {
 	for seed := int64(0); seed < 100; seed++ {
 		s := c.newRun(seed)
 		seen := map[string]bool{}
-		for k := 0; k < 500 && s.Phase != "finished"; k++ {
+		for k := 0; k < 3000 && s.Phase != "finished"; k++ {
 			var a Action
 			switch s.Phase {
 			case "travel":
+				if len(s.Roads) != 3 {
+					t.Fatal("expected three roads")
+				}
+				offered := map[string]bool{}
 				for _, id := range s.Roads {
-					if seen[id] {
-						t.Fatal("repeated road")
+					if seen[id] || offered[id] {
+						t.Fatal("completed road returned or duplicate in current draw")
 					}
-					seen[id] = true
+					offered[id] = true
 				}
 				ids := append([]string{}, s.Roads...)
 				r.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
 				a.Type = "skip_road"
 				for _, id := range ids {
 					e := c.Encounters[id]
-					if e.ACost <= s.Gold {
+					if e.canChoose(s, "a") {
+						seen[id] = true
 						a = Action{Type: "encounter", Encounter: id, Choice: "a"}
 						break
 					}
-					if e.BLabel != "" && e.BCost <= s.Gold {
+					if e.canChoose(s, "b") {
+						seen[id] = true
 						a = Action{Type: "encounter", Encounter: id, Choice: "b"}
 						break
 					}
@@ -262,8 +288,13 @@ func TestJourneys(t *testing.T) {
 				a = Action{Type: "reward", Choice: "skip"}
 				switch s.Reward.Kind {
 				case "learn":
-					a.Choice = ""
-					a.Ability = s.Reward.Offers[0]
+					for _, id := range s.Reward.Offers {
+						if c.Abilities[id].LearnFace.allows(s.Face) {
+							a.Choice = ""
+							a.Ability = id
+							break
+						}
+					}
 				case "upgrade":
 					for _, card := range s.Deck {
 						if !card.Upgraded {
@@ -281,7 +312,7 @@ func TestJourneys(t *testing.T) {
 			case "shop":
 				a = Action{Type: "shop", Choice: "leave"}
 				for _, id := range s.Shop.Offers {
-					if !contains(s.Shop.Used, "learn:"+id) && s.Gold >= s.price(map[string]int{"common": 4, "uncommon": 7, "rare": 10}[c.Abilities[id].Rarity]) {
+					if c.Abilities[id].LearnFace.allows(s.Face) && !contains(s.Shop.Used, "learn:"+id) && s.Gold >= s.price(map[string]int{"common": 4, "uncommon": 7, "rare": 10}[c.Abilities[id].Rarity]) {
 						a.Choice = "learn"
 						a.Ability = id
 						break
@@ -299,7 +330,7 @@ func TestJourneys(t *testing.T) {
 				t.Fatalf("invalid resources %+v", s)
 			}
 		}
-		if s.Phase != "finished" || len(s.Log) != 13 || s.Outcome == "" {
+		if s.Phase != "finished" || len(s.Log) != 49 || s.Outcome == "" {
 			t.Fatalf("incomplete journey %d %s %d", seed, s.Phase, len(s.Log))
 		}
 	}
@@ -431,5 +462,138 @@ func TestUndoLegacySave(t *testing.T) {
 	}
 	if len(s.Combat.Hand) != 2 || s.Combat.Hand[1] != card || !reflect.DeepEqual(s.Combat.Player, freshTurn()) {
 		t.Fatal("legacy save undo did not restore the card and turn")
+	}
+}
+
+func TestFaceRequirementParsing(t *testing.T) {
+	for _, input := range []map[string]string{
+		{"min_face": "-1"}, {"max_face": "11"}, {"min_face": "bad"},
+		{"min_face": "6", "max_face": "4"},
+	} {
+		if _, err := parseFaceRequirement(input, ""); err == nil {
+			t.Fatalf("accepted invalid bounds: %v", input)
+		}
+	}
+	req, err := parseFaceRequirement(map[string]string{"max_face": "0"}, "")
+	if err != nil || !req.allows(0) || req.allows(1) {
+		t.Fatal("explicit zero upper bound not enforced")
+	}
+	req, err = parseFaceRequirement(map[string]string{"min_face": "3", "max_face": "7"}, "")
+	if err != nil || req.allows(2) || !req.allows(3) || !req.allows(7) || req.allows(8) {
+		t.Fatal("inclusive interval not enforced")
+	}
+}
+
+func TestEncounterFaceOptions(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(1)
+	s.Face = 4
+	s.Gold = 20
+	s.Roads = []string{"the_silent_master"}
+	before := undoSnapshot(t, s)
+	if err := c.act(s, Action{Type: "encounter", Encounter: "the_silent_master", Choice: "a"}); err == nil || undoSnapshot(t, s) != before {
+		t.Fatal("locked choice mutated state")
+	}
+	if !c.affordable(s) {
+		t.Fatal("free alternative should be available")
+	}
+	if err := c.act(s, Action{Type: "encounter", Encounter: "the_silent_master", Choice: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	s = c.newRun(2)
+	s.Face = 5
+	s.Roads = []string{"the_silent_master"}
+	if err := c.act(s, Action{Type: "encounter", Encounter: "the_silent_master", Choice: "a"}); err != nil {
+		t.Fatal("minimum boundary should allow option:", err)
+	}
+	s = c.newRun(3)
+	s.Face = 6
+	s.Roads = []string{"the_proud_apprentice"}
+	if c.affordable(s) {
+		t.Fatal("maximum boundary should lock road")
+	}
+	if err := c.act(s, Action{Type: "skip_road"}); err != nil {
+		t.Fatal("no legal road must permit travelling:", err)
+	}
+}
+
+func TestFaceLearningOnly(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(4)
+	s.Face = 6
+	s.Gold = 20
+	s.Phase = "reward"
+	s.Reward = &Reward{Kind: "learn", Offers: []string{"presence_of_the_master"}}
+	before := undoSnapshot(t, s)
+	if err := c.act(s, Action{Type: "reward", Ability: "presence_of_the_master"}); err == nil || undoSnapshot(t, s) != before {
+		t.Fatal("locked learn mutated state")
+	}
+	s.Face = 7
+	if err := c.act(s, Action{Type: "reward", Ability: "presence_of_the_master"}); err != nil {
+		t.Fatal(err)
+	}
+	owned := s.Deck[len(s.Deck)-1]
+	s.Face = 0
+	s.Phase = "combat"
+	s.Combat = &Combat{Hand: []Card{owned}, Player: freshTurn()}
+	if err := c.act(s, Action{Type: "play", Card: owned.ID}); err != nil {
+		t.Fatal("owned technique must work even after Face changes:", err)
+	}
+	if err := c.act(s, Action{Type: "undo"}); err != nil {
+		t.Fatal(err)
+	}
+	s.Phase = "shop"
+	s.Combat = nil
+	s.Shop = &Shop{Offers: []string{"fallen_phoenix"}, Used: []string{}}
+	s.Face = 3
+	before = undoSnapshot(t, s)
+	if err := c.act(s, Action{Type: "shop", Choice: "learn", Ability: "fallen_phoenix"}); err == nil || undoSnapshot(t, s) != before {
+		t.Fatal("locked purchase mutated state")
+	}
+	s.Face = 2
+	if err := c.act(s, Action{Type: "shop", Choice: "learn", Ability: "fallen_phoenix"}); err != nil {
+		t.Fatal(err)
+	}
+	owned = s.Deck[len(s.Deck)-1]
+	s.Face = 10
+	s.Phase = "combat"
+	s.Combat = &Combat{Hand: []Card{owned}, Player: freshTurn()}
+	if err := c.act(s, Action{Type: "play", Card: owned.ID}); err != nil {
+		t.Fatal("low-Face acquisition must remain usable at high Face:", err)
+	}
+}
+
+func TestTravelRecoveryAndLegacyLength(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(5)
+	s.Vitality = 10
+	s.Phase = "aftermath"
+	if err := c.next(s); err != nil || s.Vitality != 11 || s.Step != 1 || s.Chapter != 1 {
+		t.Fatal("expected one vitality on road")
+	}
+	s.Phase = "aftermath"
+	s.Vitality = 20
+	if err := c.next(s); err != nil || s.Vitality != 20 {
+		t.Fatal("travel recovery must cap at max vitality")
+	}
+	s.Step = encountersPerChapter - 1
+	s.Phase = "aftermath"
+	s.Vitality = 10
+	if err := c.next(s); err != nil || s.Chapter != 2 || s.Step != 0 || s.Vitality != 15 {
+		t.Fatal("expected travel recovery and existing chapter bonus")
+	}
+	s.Chapter = 4
+	s.Phase = "aftermath"
+	s.FinalResult = "Victory"
+	s.Vitality = 10
+	if err := c.next(s); err != nil || s.Phase != "finished" || s.Vitality != 10 {
+		t.Fatal("no travel recovery after final challenge")
+	}
+	old := c.newRun(6)
+	old.ChapterLength = 0
+	old.Step = 3
+	old.Phase = "aftermath"
+	if err := c.next(old); err != nil || old.Chapter != 2 {
+		t.Fatal("legacy journey length should remain four")
 	}
 }

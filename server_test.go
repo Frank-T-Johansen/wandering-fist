@@ -69,7 +69,22 @@ func TestHTTPPersistenceAndSecurity(t *testing.T) {
 	if w.Code != 400 {
 		t.Fatal("illegal state transition accepted")
 	}
-	w = req(h2, "POST", "/api/action", fmt.Sprintf(`{"type":"encounter","revision":1,"encounter":%q,"choice":"a"}`, run.Roads[0]), cookie, "http://localhost", "1")
+	road, choice := "", ""
+	for _, id := range run.Roads {
+		for _, candidate := range []string{"a", "b"} {
+			if c.Encounters[id].canChoose(&run, candidate) {
+				road, choice = id, candidate
+				break
+			}
+		}
+		if road != "" {
+			break
+		}
+	}
+	if road == "" {
+		t.Fatal("no eligible road in test seed")
+	}
+	w = req(h2, "POST", "/api/action", fmt.Sprintf(`{"type":"encounter","revision":1,"encounter":%q,"choice":%q}`, road, choice), cookie, "http://localhost", "1")
 	if w.Code != 200 {
 		t.Fatalf("choose road: %d %s", w.Code, w.Body.String())
 	}

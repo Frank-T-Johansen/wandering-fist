@@ -34,3 +34,8 @@ Run `go test ./...` locally or use the deployment playbook to repeat the backend
 Added regression tests for seven-card draws and reshuffling, exact repeated undo across ordinary, discounted, upgraded and targeted cards, save/reload of undo history, legacy saves, replaying an undone sequence, and rejecting undo outside the current round. The HTTP/frontend smoke test now verifies seven-card hands, enabled/disabled Undo rendering, and round-state restoration through the API.
 
 The JavaScript syntax and patch were checked in the update environment. The Go compiler was not available there, so the new Go tests and live HTTP smoke test must still be run (the Ansible installer runs the Go tests before installing the replacement binary).
+
+
+## v0.2.3 — Face acquisition, travel healing, and extended journey
+
+Regression tests cover inclusive/blank/zero bounds, invalid ranges, rejected encounter choices and purchases without side effects, acquiring a technique then using it at a different Face, travel recovery and caps, legacy campaign length, and 100 seeded 49-encounter journeys with unique completed encounters and no duplicate current offers. The frontend smoke test now follows legal Face options and checks the longer run. JavaScript syntax and offline mock rendering were checked; the Go compiler is unavailable in the update environment, so the backend tests and live HTTP smoke test must be executed on the target. Game balance over 49 encounters has not been playtested.

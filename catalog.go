@@ -101,27 +101,74 @@ func (m Mask) first() int {
 	return -1
 }
 
+// FaceRequirement contains inclusive, optional reputation bounds.
+// A nil bound imposes no restriction; explicit zero is meaningful.
+type FaceRequirement struct {
+	Min *int `json:"min,omitempty"`
+	Max *int `json:"max,omitempty"`
+}
+
+func parseFaceRequirement(row map[string]string, prefix string) (FaceRequirement, error) {
+	var req FaceRequirement
+	for _, bound := range []struct {
+		name string
+		dest **int
+	}{{prefix + "min_face", &req.Min}, {prefix + "max_face", &req.Max}} {
+		raw := strings.TrimSpace(row[bound.name])
+		if raw == "" {
+			continue
+		}
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 || n > 10 {
+			return req, fmt.Errorf("invalid %s %q: expected 0–10 or blank", bound.name, raw)
+		}
+		*bound.dest = &n
+	}
+	if req.Min != nil && req.Max != nil && *req.Min > *req.Max {
+		return req, fmt.Errorf("minimum Face exceeds maximum Face")
+	}
+	return req, nil
+}
+
+func (r FaceRequirement) allows(face int) bool {
+	return (r.Min == nil || face >= *r.Min) && (r.Max == nil || face <= *r.Max)
+}
+
+func (r FaceRequirement) label() string {
+	switch {
+	case r.Min != nil && r.Max != nil:
+		return fmt.Sprintf("Face %d–%d", *r.Min, *r.Max)
+	case r.Min != nil:
+		return fmt.Sprintf("Face %d+", *r.Min)
+	case r.Max != nil:
+		return fmt.Sprintf("Face %d or below", *r.Max)
+	default:
+		return "Any Face"
+	}
+}
+
 type Ability struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	Category      string `json:"category"`
-	Rarity        string `json:"rarity"`
-	Starter       int    `json:"starter"`
-	Cost          int    `json:"cost"`
-	Affinity      Mask   `json:"affinity"`
-	Next          Mask   `json:"next"`
-	Persistent    Mask   `json:"persistent"`
-	Attack        Grid   `json:"attack"`
-	Defense       Grid   `json:"defense"`
-	TargetRule    string `json:"targetRule"`
-	TargetMask    Mask   `json:"targetMask"`
-	TargetAmount  int    `json:"targetAmount"`
-	UpgradeKind   string `json:"upgradeKind"`
-	UpgradeCell   int    `json:"upgradeCell"`
-	UpgradeAmount int    `json:"upgradeAmount"`
-	UpgradeMask   Mask   `json:"upgradeMask"`
-	Inspiration   string `json:"inspiration"`
-	Flavor        string `json:"flavor"`
+	ID            string          `json:"id"`
+	Name          string          `json:"name"`
+	Category      string          `json:"category"`
+	Rarity        string          `json:"rarity"`
+	Starter       int             `json:"starter"`
+	Cost          int             `json:"cost"`
+	Affinity      Mask            `json:"affinity"`
+	Next          Mask            `json:"next"`
+	Persistent    Mask            `json:"persistent"`
+	Attack        Grid            `json:"attack"`
+	Defense       Grid            `json:"defense"`
+	TargetRule    string          `json:"targetRule"`
+	TargetMask    Mask            `json:"targetMask"`
+	TargetAmount  int             `json:"targetAmount"`
+	UpgradeKind   string          `json:"upgradeKind"`
+	UpgradeCell   int             `json:"upgradeCell"`
+	UpgradeAmount int             `json:"upgradeAmount"`
+	UpgradeMask   Mask            `json:"upgradeMask"`
+	Inspiration   string          `json:"inspiration"`
+	Flavor        string          `json:"flavor"`
+	LearnFace     FaceRequirement `json:"learnFace"`
 }
 
 func (a Ability) upgraded() Ability {
@@ -143,22 +190,24 @@ func (a Ability) upgraded() Ability {
 }
 
 type Encounter struct {
-	ID          string     `json:"id"`
-	Chapter     string     `json:"chapter"`
-	Name        string     `json:"name"`
-	Kind        string     `json:"kind"`
-	Description string     `json:"description"`
-	ALabel      string     `json:"aLabel"`
-	ACost       int        `json:"aCost"`
-	Opponent    string     `json:"opponent"`
-	Vitality    int        `json:"vitality"`
-	RoundLimit  int        `json:"roundLimit"`
-	Patterns    [][]string `json:"patterns"`
-	AEffects    string     `json:"aEffects"`
-	Loss        string     `json:"loss"`
-	BLabel      string     `json:"bLabel"`
-	BCost       int        `json:"bCost"`
-	BEffects    string     `json:"bEffects"`
+	ID          string          `json:"id"`
+	Chapter     string          `json:"chapter"`
+	Name        string          `json:"name"`
+	Kind        string          `json:"kind"`
+	Description string          `json:"description"`
+	ALabel      string          `json:"aLabel"`
+	ACost       int             `json:"aCost"`
+	Opponent    string          `json:"opponent"`
+	Vitality    int             `json:"vitality"`
+	RoundLimit  int             `json:"roundLimit"`
+	Patterns    [][]string      `json:"patterns"`
+	AEffects    string          `json:"aEffects"`
+	Loss        string          `json:"loss"`
+	BLabel      string          `json:"bLabel"`
+	BCost       int             `json:"bCost"`
+	BEffects    string          `json:"bEffects"`
+	AFace       FaceRequirement `json:"aFace"`
+	BFace       FaceRequirement `json:"bFace"`
 }
 type Catalog struct {
 	Abilities      map[string]Ability   `json:"abilities"`
@@ -223,6 +272,10 @@ func loadCatalog() (c *Catalog, err error) {
 			*p = v
 		}
 		var e error
+		a.LearnFace, e = parseFaceRequirement(m, "")
+		if e != nil {
+			return e
+		}
 		a.Attack, e = parseGrid(m["attack_grid"])
 		if e != nil {
 			return e
@@ -268,6 +321,18 @@ func loadCatalog() (c *Catalog, err error) {
 	}
 	err = readCSV("data/travel.csv", func(m map[string]string) error {
 		e := Encounter{ID: m["id"], Chapter: m["chapter"], Name: m["name"], Kind: m["kind"], Description: m["description"], ALabel: m["option_a_label"], ACost: num(m, "option_a_cost"), Opponent: m["opponent"], Vitality: num(m, "vitality"), RoundLimit: num(m, "round_limit"), AEffects: m["win_or_a_effects"], Loss: m["loss_effects"], BLabel: m["option_b_label"], BCost: num(m, "option_b_cost"), BEffects: m["option_b_effects"]}
+		var faceErr error
+		e.AFace, faceErr = parseFaceRequirement(m, "option_a_")
+		if faceErr != nil {
+			return faceErr
+		}
+		e.BFace, faceErr = parseFaceRequirement(m, "option_b_")
+		if faceErr != nil {
+			return faceErr
+		}
+		if e.Chapter == "final" && (e.ACost != 0 || e.AFace.Min != nil || e.AFace.Max != nil) {
+			return fmt.Errorf("final challenge must remain free and unrestricted")
+		}
 		if e.ID == "" || c.Encounters[e.ID].ID != "" || e.ACost < 0 || e.BCost < 0 || e.ALabel == "" {
 			return fmt.Errorf("invalid encounter %s", e.ID)
 		}

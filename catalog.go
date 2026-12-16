@@ -130,6 +130,8 @@ func parseFaceRequirement(row map[string]string, prefix string) (FaceRequirement
 	return req, nil
 }
 
+func (r FaceRequirement) defined() bool { return r.Min != nil || r.Max != nil }
+
 func (r FaceRequirement) allows(face int) bool {
 	return (r.Min == nil || face >= *r.Min) && (r.Max == nil || face <= *r.Max)
 }
@@ -169,6 +171,9 @@ type Ability struct {
 	Inspiration   string          `json:"inspiration"`
 	Flavor        string          `json:"flavor"`
 	LearnFace     FaceRequirement `json:"learnFace"`
+	StanceSynergy Mask `json:"stanceSynergy"`
+	StanceAttack Mask `json:"stanceAttack"`
+	StanceDefense Mask `json:"stanceDefense"`
 }
 
 func (a Ability) upgraded() Ability {
@@ -185,6 +190,10 @@ func (a Ability) upgraded() Ability {
 		a.Next |= a.UpgradeMask
 	case "round":
 		a.Persistent |= a.UpgradeMask
+	case "stance_attack":
+		a.StanceAttack |= a.UpgradeMask
+	case "stance_defense":
+		a.StanceDefense |= a.UpgradeMask
 	}
 	return a
 }
@@ -208,6 +217,9 @@ type Encounter struct {
 	BEffects    string          `json:"bEffects"`
 	AFace       FaceRequirement `json:"aFace"`
 	BFace       FaceRequirement `json:"bFace"`
+	ForcedFace FaceRequirement `json:"forcedFace"`
+	EnemyEnergy int `json:"enemyEnergy"`
+	KnockoutOnly bool `json:"knockoutOnly"`
 }
 type Catalog struct {
 	Abilities      map[string]Ability   `json:"abilities"`
@@ -264,7 +276,7 @@ func loadCatalog() (c *Catalog, err error) {
 	c = &Catalog{Abilities: map[string]Ability{}, Encounters: map[string]Encounter{}}
 	err = readCSV("data/ability.csv", func(m map[string]string) error {
 		a := Ability{ID: m["id"], Name: m["name"], Category: m["category"], Rarity: m["rarity"], Starter: num(m, "starter_copies"), Cost: num(m, "cost"), TargetRule: m["target_rule"], TargetAmount: num(m, "target_amount"), UpgradeKind: m["upgrade_kind"], UpgradeCell: zone(m["upgrade_cell"]), UpgradeAmount: num(m, "upgrade_amount"), Inspiration: m["inspiration"], Flavor: m["flavor"]}
-		for k, p := range map[string]*Mask{"affinity": &a.Affinity, "next_synergy": &a.Next, "round_synergy": &a.Persistent, "target_mask": &a.TargetMask, "upgrade_mask": &a.UpgradeMask} {
+		for k, p := range map[string]*Mask{"affinity": &a.Affinity, "next_synergy": &a.Next, "round_synergy": &a.Persistent, "target_mask": &a.TargetMask, "upgrade_mask": &a.UpgradeMask, "stance_synergy": &a.StanceSynergy, "stance_attack": &a.StanceAttack, "stance_defense": &a.StanceDefense} {
 			v, e := parseMask(m[k])
 			if e != nil {
 				return e
@@ -308,9 +320,21 @@ func loadCatalog() (c *Catalog, err error) {
 			if a.UpgradeCell < 0 {
 				return fmt.Errorf("bad upgrade cell")
 			}
-		case "cost", "target_amount", "next", "round":
+		case "cost", "target_amount", "next", "round", "stance_attack", "stance_defense":
 		default:
 			return fmt.Errorf("bad upgrade type")
+		}
+		if a.Category == "stance" {
+			if a.StanceSynergy.count() != 1 || (a.StanceAttack == 0) == (a.StanceDefense == 0) ||
+				a.Attack != (Grid{}) || a.Defense != (Grid{}) || a.TargetRule != "fixed" || a.Next != 0 || a.Persistent != 0 {
+				return fmt.Errorf("invalid combat stance %s", a.ID)
+			}
+			if a.UpgradeKind != "cost" && !(a.UpgradeKind == "stance_attack" && a.StanceAttack != 0 && a.UpgradeMask != 0) &&
+				!(a.UpgradeKind == "stance_defense" && a.StanceDefense != 0 && a.UpgradeMask != 0) {
+				return fmt.Errorf("invalid stance upgrade %s", a.ID)
+			}
+		} else if a.StanceSynergy != 0 || a.StanceAttack != 0 || a.StanceDefense != 0 || strings.HasPrefix(a.UpgradeKind, "stance_") {
+			return fmt.Errorf("stance effect on nonstance %s", a.ID)
 		}
 		c.Abilities[a.ID] = a
 		c.AbilityOrder = append(c.AbilityOrder, a.ID)
@@ -329,6 +353,22 @@ func loadCatalog() (c *Catalog, err error) {
 		e.BFace, faceErr = parseFaceRequirement(m, "option_b_")
 		if faceErr != nil {
 			return faceErr
+		}
+		e.ForcedFace, faceErr = parseFaceRequirement(m, "forced_")
+		if faceErr != nil { return faceErr }
+		e.EnemyEnergy = num(m, "enemy_energy")
+		if e.EnemyEnergy == 0 { e.EnemyEnergy = energy }
+		if m["knockout_only"] != "" {
+			e.KnockoutOnly, faceErr = strconv.ParseBool(m["knockout_only"])
+			if faceErr != nil { return faceErr }
+		}
+		if e.EnemyEnergy < 1 || e.EnemyEnergy > 10 { return fmt.Errorf("invalid enemy energy") }
+		if !contains([]string{"1","2","3","common","final"}, e.Chapter) { return fmt.Errorf("invalid encounter deck %q", e.Chapter) }
+		if e.ForcedFace.defined() {
+			if e.Kind != "combat" || e.ACost != 0 || e.Chapter == "final" { return fmt.Errorf("forced encounter must be a free nonfinal combat") }
+			for face:=0; face<=10; face++ {
+				if e.ForcedFace.allows(face) && !e.AFace.allows(face) { return fmt.Errorf("forced encounter must be available at triggering Face") }
+			}
 		}
 		if e.Chapter == "final" && (e.ACost != 0 || e.AFace.Min != nil || e.AFace.Max != nil) {
 			return fmt.Errorf("final challenge must remain free and unrestricted")
@@ -354,7 +394,7 @@ func loadCatalog() (c *Catalog, err error) {
 	for _, id := range c.EncounterOrder {
 		e := c.Encounters[id]
 		for _, p := range e.Patterns {
-			if _, err := c.pattern(p); err != nil {
+			if _, err := c.pattern(p, e.EnemyEnergy); err != nil {
 				return nil, fmt.Errorf("%s: %w", id, err)
 			}
 		}

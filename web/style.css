@@ -6,3 +6,12 @@
 .ability .face-req.locked{color:#902f20}
 .ability .face-req.owned{color:#52614e;font-weight:500}
 .timeline{gap:2px}
+
+/* Combat piles and long-lived stances */
+.piles{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 8px}
+.pile{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line,#b2a58d);border-radius:8px;background:var(--panel,#fff9ed)}
+.pile strong{display:grid;place-items:center;min-width:34px;min-height:42px;border:1px solid currentColor;border-radius:5px;box-shadow:2px 2px 0 currentColor;font-size:1.15rem}
+.pile span{font-size:.85rem}
+.active-stances{border-top:1px solid var(--line,#b2a58d);padding-top:12px;margin-top:12px}
+.active-stances p{margin:4px 0 10px}
+.forced-mark{color:var(--red);font-weight:700}

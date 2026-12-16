@@ -17,7 +17,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 120 || len(c.Encounters) != 69 {
+	if len(c.Abilities) != 127 || len(c.Encounters) != 91 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -253,13 +253,12 @@ func TestJourneys(t *testing.T) {
 				r.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
 				a.Type = "skip_road"
 				for _, id := range ids {
-					e := c.Encounters[id]
-					if e.canChoose(s, "a") {
+					if c.roadChoiceAllowed(s, id, "a") {
 						seen[id] = true
 						a = Action{Type: "encounter", Encounter: id, Choice: "a"}
 						break
 					}
-					if e.canChoose(s, "b") {
+					if c.roadChoiceAllowed(s, id, "b") {
 						seen[id] = true
 						a = Action{Type: "encounter", Encounter: id, Choice: "b"}
 						break
@@ -595,5 +594,124 @@ func TestTravelRecoveryAndLegacyLength(t *testing.T) {
 	old.Phase = "aftermath"
 	if err := c.next(old); err != nil || old.Chapter != 2 {
 		t.Fatal("legacy journey length should remain four")
+	}
+}
+
+func TestCombatStances(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(42)
+	// A tiny controlled deck: the stance must be absent from the next draw, even after recycling.
+	s.Deck = []Card{{ID: 1, Ability: "tiger_prowl_stance"}, {ID: 2, Ability: "wide_attack"}, {ID: 3, Ability: "rooted_horse_stance"}}
+	e := c.Encounters["bridge_toll_bully"]
+	s.Encounter = e.ID
+	if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+	f := s.Combat
+	before := undoSnapshot(t, s)
+	if err := c.play(s, 1, ""); err != nil { t.Fatal(err) }
+	if f.Player.effectiveAttack() != (Grid{}) || f.Player.price(c.Abilities["wide_attack"]) != 1 {
+		t.Fatal("stance generated an attack or did not discount")
+	}
+	if err := c.undo(s); err != nil || undoSnapshot(t, s) != before { t.Fatal("stance undo failed", err) }
+	if err := c.play(s, 1, ""); err != nil { t.Fatal(err) }
+	if err := c.play(s, 2, ""); err != nil { t.Fatal(err) }
+	if f.Player.effectiveAttack() != (Grid{0,0,0,3,0,3}) { t.Fatal("attack bonus missing", f.Player.effectiveAttack()) }
+	if err := c.play(s, 3, ""); err != nil { t.Fatal(err) }
+	if f.Player.effectiveDefense() != (Grid{0,0,0,0,0,0,1,1,1}) { t.Fatal("defense bonus missing") }
+	// Resolve with the enemy unable to harm the player, and plenty of vitality to survive.
+	f.Enemy.Attack = Grid{}
+	f.EnemyVitality = 100
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	if len(f.Stances) != 2 || len(f.Hand) != 1 || f.Hand[0].ID != 2 || len(f.Draw) != 0 || len(f.Discard) != 0 {
+		t.Fatal("active stances incorrectly returned to draw cycle")
+	}
+	if f.Player.price(c.Abilities["wide_attack"]) != 0 || f.Player.effectiveAttack() != (Grid{}) ||
+		f.Player.effectiveDefense() != (Grid{0,0,0,0,0,0,1,1,1}) { t.Fatal("stance did not survive round transition") }
+	before = undoSnapshot(t, s)
+	if err := c.play(s, 2, ""); err != nil { t.Fatal(err) }
+	if err := c.undo(s); err != nil || undoSnapshot(t, s) != before { t.Fatal("undo lost committed stances") }
+	if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+	if len(s.Combat.Hand) != 3 || len(s.Combat.Stances) != 0 || s.Combat.Player.StanceSynergy != 0 { t.Fatal("stances did not reset") }
+	// Overlapping masks are a union, not an unlimited stacking bonus.
+	p := freshTurn()
+	a := c.Abilities["tiger_prowl_stance"]
+	p.Attack[3] = 2
+	p.applyStance(a)
+	p.applyStance(a)
+	if p.effectiveAttack()[3] != 3 || p.price(c.Abilities["wide_attack"]) != 1 {
+		t.Fatal("duplicate stance stacked")
+	}
+	if a.upgraded().StanceAttack.count() != a.StanceAttack.count()+1 { t.Fatal("stance upgrade missing") }
+}
+
+func TestForcedRoads(t *testing.T) {
+	c := testCatalog(t)
+	for _, tc := range []struct { face int; first, second string }{
+		{3, "patrol_village", "roadside_sparrer"},
+		{7, "bandits_village", "wayside_robbers"},
+	} {
+		s := c.newRun(1)
+		s.Face = tc.face
+		s.Roads = []string{tc.first, tc.second, "bridge_toll_bully"}
+		if !c.hasForcedRoad(s) || !c.roadChoiceAllowed(s, tc.first, "a") || !c.roadChoiceAllowed(s, tc.second, "a") ||
+			c.roadChoiceAllowed(s, "bridge_toll_bully", "a") { t.Fatal("wrong forced road restriction") }
+		before := undoSnapshot(t, s)
+		if c.act(s, Action{Type: "skip_road"}) == nil ||
+			c.act(s, Action{Type: "encounter", Encounter: "bridge_toll_bully", Choice: "a"}) == nil ||
+			undoSnapshot(t, s) != before { t.Fatal("forced road bypass") }
+		if err := c.encounter(s, tc.second, "a"); err != nil { t.Fatal(err) }
+	}
+	s := c.newRun(1)
+	s.Face = 5
+	s.Roads = []string{"patrol_village", "bandits_village", "bridge_toll_bully"}
+	if c.hasForcedRoad(s) || !c.roadChoiceAllowed(s, "bridge_toll_bully", "a") { t.Fatal("neutral face forced a road") }
+}
+
+func TestFixedEnemyOpeningAndBossKnockout(t *testing.T) {
+	c := testCatalog(t)
+	e := c.Encounters["the_master_of_the_nine_gates"]
+	a, b := c.newRun(1), c.newRun(2)
+	for _, s := range []*Run{a,b} {
+		s.Chapter = 4
+		s.Encounter = e.ID
+		if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+	}
+	if !reflect.DeepEqual(a.Combat.Enemy, b.Combat.Enemy) || a.Combat.Pattern != 0 || !e.KnockoutOnly { t.Fatal("boss opening or knockout rule") }
+	a.Combat.Round = e.RoundLimit
+	a.Combat.EnemyVitality = 1
+	a.Combat.Enemy.Attack = Grid{}
+	if err := c.endRound(a); err != nil { t.Fatal(err) }
+	if a.FinalResult != "Defeat" { t.Fatal("boss won by points without knockout") }
+}
+
+func TestIndependentTravelPilesAndJustInTimeDraw(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(13)
+	for _, id := range s.TravelPile {
+		if c.Encounters[id].Chapter != "1" {
+			t.Fatal("nonchapter card in chapter pile")
+		}
+	}
+	for _, id := range s.CommonPile {
+		if c.Encounters[id].Chapter != "common" {
+			t.Fatal("nonshared card in shared pile")
+		}
+	}
+	// Advance chapters without drawing shared cards: their state must not be reset.
+	s.CommonPile = []string{"market_day", "the_traveling_merchant"}
+	s.CommonDiscard = []string{"mountain_spring"}
+	s.Chapter = 2
+	c.enterChapter(s)
+	shared := append(append([]string{}, s.CommonPile...), s.CommonDiscard...)
+	for _, id := range s.Roads {
+		if c.Encounters[id].Chapter == "common" { shared = append(shared, id) }
+	}
+	if len(shared) != 3 || !contains(shared, "market_day") || !contains(shared, "the_traveling_merchant") || !contains(shared, "mountain_spring") {
+		t.Fatal("shared deck did not persist")
+	}
+	pile, discard := []string{"a"}, []string{"b", "c"}
+	counter := s.RandomCounter
+	if s.drawRoad(&pile, &discard) != "a" || len(discard) != 2 || s.RandomCounter != counter { t.Fatal("premature reshuffling") }
+	if got := s.drawRoad(&pile, &discard); (got != "b" && got != "c") || len(discard) != 0 || len(pile) != 1 || s.RandomCounter == counter {
+		t.Fatal("failed to recycle only when empty")
 	}
 }

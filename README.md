@@ -1,6 +1,6 @@
-# The Wandering Fist — browser prototype v0.2.3
+# The Wandering Fist — browser prototype v0.2.4
 
-A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 120 ability designs and 69 encounters, including six new Face-gated techniques and 17 encounters with Face requirements. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. All art is deliberately represented by clean card diagrams; the focus is the mechanics, not final artwork.
+A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 127 ability designs and 91 encounters, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. All art is deliberately represented by clean card diagrams; the focus is the mechanics, not final artwork.
 
 ## Architecture
 
@@ -100,15 +100,17 @@ To update the application, edit the archive's source or `data/*.csv`, then re-ru
 
 ## 3. Playing the prototype
 
-- Start a journey with an optional numeric seed. Travel presents three choices. Sixteen encounters are resolved per chapter, then one final challenge (49 total). Unchosen roads are recycled as needed; completed encounters never repeat in the same chapter. Existing pre-v0.2.3 saves retain the original four encounters per chapter.
+- Start a journey with an optional numeric seed. Travel presents three choices. Sixteen encounters are resolved per chapter, then one final challenge (49 total). Three chapter-specific decks contain 23, 24 and 26 encounters; a shared 15-card deck supplies one road on approximately 35% of draws. Unchosen roads are recycled only when their source pile empties; completed encounters never repeat. Three final challenges are offered separately. Existing pre-v0.2.3 saves retain the original four encounters per chapter.
 - In combat, the enemy's scripted sequence, total attack and defense are visible. Select cards from your seven-card hand. The green cost circle indicates a discounted card, and an outlined affinity cell identifies each matching zone. A zero-cost card can still be played with no energy left.
-- Three separate tracking grids show immediate synergy, persistent synergy and history-only target eligibility. Flexible attack cards open a target chooser. The cumulative combat grids and live damage preview update after every action.
+- Separate tracking grids show immediate, round-long and combat-long synergy and history-only target eligibility. Draw and discard counts appear below the hand. Flexible attack cards open a target chooser. The cumulative combat grids and live damage preview update after every action.
 - Undo the last played card any number of times before ending the round. Undo restores its hand position, energy, attack, defense, and all synergy masks. It also survives a reload. Existing saves finish their current round with the old hand size; the next round draws seven. Older played cards without a stored hand position return at the end of the hand.
-- End the round when ready; damage is simultaneous. If both fighters survive, the next round begins. Defeats incur encounter consequences rather than ending the journey prematurely.
-- Face limits are inclusive. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
+- Play stances for a single combat-long synergy zone and a +1 defense or conditional attack bonus in marked zones. Played stances leave the draw cycle until combat ends; overlapping bonuses never stack more than once per zone. Undo restores stance effects before commitment. End the round when ready; damage is simultaneous. If both fighters survive, the next round begins. Defeats incur encounter consequences rather than ending the journey prematurely. Opponents consistently begin with the first of their fixed cyclic patterns. Final challenges require a knockout and have 40–44 vitality, eight enemy energy and eight rounds.
+- Face limits are inclusive. Authorities can force a fight at Face 0–3 and bandits at Face 7–10; when multiple forced fights appear, only those fights are selectable. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
 - Travel restores one vitality between encounters (capped at 20), in addition to the existing four-point recovery when entering a new chapter or the final challenge.
 - Learning, refinement, forgetting, recovery and shop stock follow the CSV data. Rewards may be declined. My deck and Techniques views allow inspection and filtering without altering combat.
 - The game adds an explicit aftermath screen to allow reading consequences before the next road. The original game design does not require that extra screen; it is a browser UX choice. Face is the only reputation track. Equipment, Honor, multiplayer, account management and RPG-specific rules are not included yet.
+
+Basic Guard, Parry and Straight Punch now cost two energy and have stronger effects. Duck mirrors Jump, defending the upper row and preparing the lower row. A fresh journey is recommended after installing v0.2.4: IDs are preserved, but existing combat may have old costs and previously shuffled encounter decks.
 
 See `data/design.md` for the detailed rules, data format and balance questions. It is the original design document, not an updated deployment manual. The prototype implements the documented zero-cost rule, distinct-square discount, same-cell defense, synergy history, simultaneous combat, non-win effects and chapter recovery.
 

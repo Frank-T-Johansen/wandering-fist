@@ -72,7 +72,7 @@ func TestHTTPPersistenceAndSecurity(t *testing.T) {
 	road, choice := "", ""
 	for _, id := range run.Roads {
 		for _, candidate := range []string{"a", "b"} {
-			if c.Encounters[id].canChoose(&run, candidate) {
+			if c.roadChoiceAllowed(&run, id, candidate) {
 				road, choice = id, candidate
 				break
 			}

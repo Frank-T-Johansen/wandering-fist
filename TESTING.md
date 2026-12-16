@@ -39,3 +39,9 @@ The JavaScript syntax and patch were checked in the update environment. The Go c
 ## v0.2.3 — Face acquisition, travel healing, and extended journey
 
 Regression tests cover inclusive/blank/zero bounds, invalid ranges, rejected encounter choices and purchases without side effects, acquiring a technique then using it at a different Face, travel recovery and caps, legacy campaign length, and 100 seeded 49-encounter journeys with unique completed encounters and no duplicate current offers. The frontend smoke test now follows legal Face options and checks the longer run. JavaScript syntax and offline mock rendering were checked; the Go compiler is unavailable in the update environment, so the backend tests and live HTTP smoke test must be executed on the target. Game balance over 49 encounters has not been playtested.
+
+## v0.2.4 — Stances, encounter decks and difficulty
+
+New regression tests cover combat-long attack and defense masks, conditional attack bonuses, overlapping synergy and bonuses, stance upgrades, undo before and after committing a stance, just-in-time draw recycling and reset for the next fight. Forced challenges are checked at both inclusive Face thresholds, including multiple simultaneous forced roads, rejected bypass attempts, and normal choices at neutral Face. Fixed enemy openings and final knockout-only victory are also checked. The 100 seeded journey test now selects only legal roads, including forced challenges.
+
+Independent CSV checks validated all 127 abilities, 91 encounters and 144 opponent patterns, including energy and dynamic targeting, and JavaScript syntax and offline frontend-unit checks passed. The Go compiler is not available in this update environment; run `go test ./...` and the optional live frontend smoke test on the deployment host. Long-run difficulty and stance balance are not yet playtested.

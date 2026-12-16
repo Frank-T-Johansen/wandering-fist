@@ -34,12 +34,15 @@ type Turn struct {
 	Immediate  Mask     `json:"immediate"`
 	Persistent Mask     `json:"persistent"`
 	History    Mask     `json:"history"`
+	StanceSynergy Mask `json:"stanceSynergy,omitempty"`
+	StanceAttack Mask `json:"stanceAttack,omitempty"`
+	StanceDefense Mask `json:"stanceDefense,omitempty"`
 	Played     []Played `json:"played"`
 }
 
 func freshTurn() Turn { return Turn{Energy: energy, Played: []Played{}} }
 func (t Turn) price(a Ability) int {
-	return max(0, a.Cost-(a.Affinity&(t.Immediate|t.Persistent)).count())
+	return max(0, a.Cost-(a.Affinity&(t.Immediate|t.Persistent|t.StanceSynergy)).count())
 }
 func (t Turn) targets(a Ability) Mask {
 	switch a.TargetRule {
@@ -49,6 +52,27 @@ func (t Turn) targets(a Ability) Mask {
 		return t.History
 	}
 	return 0
+}
+// A combat stance grants one bonus per covered zone; overlapping stances do not stack.
+func (t *Turn) applyStance(a Ability) {
+	t.StanceSynergy |= a.StanceSynergy
+	t.StanceAttack |= a.StanceAttack
+	t.StanceDefense |= a.StanceDefense
+	t.History |= a.StanceSynergy
+}
+func (t Turn) effectiveAttack() Grid {
+	g := t.Attack
+	for i := range g {
+		if g[i] > 0 && t.StanceAttack.has(i) { g[i]++ }
+	}
+	return g
+}
+func (t Turn) effectiveDefense() Grid {
+	g := t.Defense
+	for i := range g {
+		if t.StanceDefense.has(i) { g[i]++ }
+	}
+	return g
 }
 func (t *Turn) play(a Ability, card Card, target string) error {
 	cost := t.price(a)
@@ -72,15 +96,17 @@ func (t *Turn) play(a Ability, card Card, target string) error {
 	t.Immediate = a.Next
 	t.Persistent |= a.Persistent
 	t.History |= a.Next | a.Persistent
+	if a.Category == "stance" { t.applyStance(a) }
 	t.Played = append(t.Played, Played{Card: card, Cost: cost, Target: target})
 	return nil
 }
-func (c *Catalog) pattern(p []string) (Turn, error) {
+func (c *Catalog) pattern(p []string, budget int) (Turn, error) {
 	t := freshTurn()
+	t.Energy = budget
 	for _, v := range p {
 		parts := strings.Split(v, "@")
 		a, ok := c.Abilities[parts[0]]
-		if !ok || len(parts) > 2 {
+		if !ok || len(parts) > 2 || a.Category == "stance" {
 			return t, fmt.Errorf("bad enemy technique %s", v)
 		}
 		target := ""
@@ -124,6 +150,7 @@ type Combat struct {
 	Draw          []Card       `json:"draw"`
 	Hand          []Card       `json:"hand"`
 	Discard       []Card       `json:"discard"`
+	Stances []Card `json:"stances,omitempty"`
 	Player        Turn         `json:"player"`
 	Enemy         Turn         `json:"enemy"`
 	Last          *RoundResult `json:"last,omitempty"`
@@ -158,6 +185,9 @@ type Run struct {
 	Roads         []string     `json:"roads"`
 	TravelPile    []string     `json:"travelPile"`
 	TravelDiscard []string     `json:"travelDiscard,omitempty"`
+	CommonPile []string `json:"commonPile,omitempty"`
+	CommonDiscard []string `json:"commonDiscard,omitempty"`
+	CommonReady bool `json:"commonReady,omitempty"`
 	ChapterLength int          `json:"chapterLength,omitempty"`
 	Encounter     string       `json:"encounter,omitempty"`
 	Combat        *Combat      `json:"combat,omitempty"`
@@ -201,6 +231,17 @@ func (c *Catalog) newRun(seed int64) *Run {
 	return s
 }
 func (c *Catalog) enterChapter(s *Run) {
+	if !s.CommonReady {
+		// Legacy saves start using the common deck at their next chapter. Do not reoffer a completed encounter.
+		seen := map[string]bool{}
+		for _, entry := range s.Log { seen[entry.Name] = true }
+		for _, id := range c.EncounterOrder {
+			e := c.Encounters[id]
+			if e.Chapter == "common" && !seen[e.Name] { s.CommonPile = append(s.CommonPile, id) }
+		}
+		s.rng().Shuffle(len(s.CommonPile), func(i,j int){s.CommonPile[i],s.CommonPile[j]=s.CommonPile[j],s.CommonPile[i]})
+		s.CommonReady = true
+	}
 	s.TravelPile = []string{}
 	s.TravelDiscard = nil
 	chapter := strconv.Itoa(s.Chapter)
@@ -217,16 +258,37 @@ func (c *Catalog) enterChapter(s *Run) {
 	}
 	c.roads(s)
 }
-// Only unchosen roads are recycled; completed encounters never return in this chapter.
-func (c *Catalog) roads(s *Run) {
-	if len(s.TravelPile) < 3 && len(s.TravelDiscard) > 0 {
-		s.rng().Shuffle(len(s.TravelDiscard), func(i, j int) { s.TravelDiscard[i], s.TravelDiscard[j] = s.TravelDiscard[j], s.TravelDiscard[i] })
-		s.TravelPile = append(s.TravelPile, s.TravelDiscard...)
-		s.TravelDiscard = nil
+// Recycle only unchosen roads when a source pile runs out. Shared cards remain across chapters.
+func (s *Run) drawRoad(pile, discard *[]string) string {
+	if len(*pile) == 0 && len(*discard) > 0 {
+		*pile = *discard
+		*discard = nil
+		s.rng().Shuffle(len(*pile), func(i,j int){(*pile)[i],(*pile)[j]=(*pile)[j],(*pile)[i]})
 	}
-	n := min(3, len(s.TravelPile))
-	s.Roads = append([]string{}, s.TravelPile[:n]...)
-	s.TravelPile = s.TravelPile[n:]
+	if len(*pile) == 0 { return "" }
+	id := (*pile)[0]
+	*pile = (*pile)[1:]
+	return id
+}
+
+func (c *Catalog) roads(s *Run) {
+	s.Roads = []string{}
+	if s.Chapter == 4 {
+		s.Roads = append(s.Roads, s.TravelPile...)
+		s.TravelPile = nil
+		s.Phase = "travel"
+		return
+	}
+	// 65% full chapter draws; otherwise replace one of three roads with a shared encounter.
+	shared := s.CommonReady && s.rng().Intn(100) < 35
+	for i:=0; i<3; i++ {
+		id := ""
+		if i == 2 && shared { id = s.drawRoad(&s.CommonPile, &s.CommonDiscard) }
+		if id == "" { id = s.drawRoad(&s.TravelPile, &s.TravelDiscard) }
+		if id == "" && s.CommonReady { id = s.drawRoad(&s.CommonPile, &s.CommonDiscard) }
+		if id != "" { s.Roads = append(s.Roads, id) }
+	}
+	s.rng().Shuffle(len(s.Roads), func(i,j int){s.Roads[i],s.Roads[j]=s.Roads[j],s.Roads[i]})
 	s.Phase = "travel"
 }
 func contains(xs []string, x string) bool {
@@ -264,10 +326,27 @@ func (e Encounter) canChoose(s *Run, choice string) bool {
 	}
 }
 
-func (s *Run) discardRoads(chosen string) {
+func (e Encounter) forced(face int) bool { return e.ForcedFace.defined() && e.ForcedFace.allows(face) }
+
+func (c *Catalog) hasForcedRoad(s *Run) bool {
+	for _, id := range s.Roads {
+		if c.Encounters[id].forced(s.Face) { return true }
+	}
+	return false
+}
+
+func (c *Catalog) roadChoiceAllowed(s *Run, id, choice string) bool {
+	e := c.Encounters[id]
+	if c.hasForcedRoad(s) && !e.forced(s.Face) { return false }
+	return e.canChoose(s, choice)
+}
+
+func (c *Catalog) discardRoads(s *Run, chosen string) {
 	for _, id := range s.Roads {
 		if id != chosen {
-			s.TravelDiscard = append(s.TravelDiscard, id)
+			if s.CommonReady && c.Encounters[id].Chapter == "common" {
+				s.CommonDiscard = append(s.CommonDiscard, id)
+			} else { s.TravelDiscard = append(s.TravelDiscard, id) }
 		}
 	}
 	s.Roads = nil
@@ -275,8 +354,7 @@ func (s *Run) discardRoads(chosen string) {
 
 func (c *Catalog) affordable(s *Run) bool {
 	for _, id := range s.Roads {
-		e := c.Encounters[id]
-		if e.canChoose(s, "a") || e.canChoose(s, "b") {
+		if c.roadChoiceAllowed(s, id, "a") || c.roadChoiceAllowed(s, id, "b") {
 			return true
 		}
 	}
@@ -287,6 +365,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 		return errors.New("This road is not available.")
 	}
 	e := c.Encounters[id]
+	if c.hasForcedRoad(s) && !e.forced(s.Face) { return errors.New("You must choose one of the forced fights.") }
 	cost, fx, label, requirement := e.ACost, e.AEffects, e.ALabel, e.AFace
 	if choice == "b" && e.BLabel != "" && e.Kind != "combat" {
 		cost, fx, label, requirement = e.BCost, e.BEffects, e.BLabel, e.BFace
@@ -301,7 +380,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	}
 	s.Gold -= cost
 	s.Encounter = id
-	s.discardRoads(id)
+	c.discardRoads(s, id)
 	s.LastFight = nil
 	s.msg(e.Name + ": " + label)
 	if e.Kind == "combat" {
@@ -311,15 +390,20 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	return c.effects(s, fx)
 }
 func (c *Catalog) startCombat(s *Run, e Encounter) error {
-	f := &Combat{Encounter: e.ID, Round: 1, Pattern: s.rng().Intn(len(e.Patterns)), EnemyVitality: e.Vitality, StartVitality: s.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
+	f := &Combat{Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
 	s.Combat = f
 	s.Phase = "combat"
 	s.rng().Shuffle(len(f.Draw), func(i, j int) { f.Draw[i], f.Draw[j] = f.Draw[j], f.Draw[i] })
 	return c.startRound(s)
 }
+func (c *Catalog) roundWithStances(f *Combat) Turn {
+	t := freshTurn()
+	for _, card := range f.Stances { t.applyStance(c.ability(card)) }
+	return t
+}
 func (c *Catalog) startRound(s *Run) error {
 	f := s.Combat
-	f.Player = freshTurn()
+	f.Player = c.roundWithStances(f)
 	f.Hand = []Card{}
 	for len(f.Hand) < handSize {
 		if len(f.Draw) == 0 {
@@ -334,7 +418,8 @@ func (c *Catalog) startRound(s *Run) error {
 		f.Draw = f.Draw[1:]
 	}
 	var err error
-	f.Enemy, err = c.pattern(c.Encounters[f.Encounter].Patterns[f.Pattern])
+	e := c.Encounters[f.Encounter]
+	f.Enemy, err = c.pattern(e.Patterns[f.Pattern % len(e.Patterns)], e.EnemyEnergy)
 	return err
 }
 func (c *Catalog) play(s *Run, id int, target string) error {
@@ -367,7 +452,7 @@ func (c *Catalog) undo(s *Run) error {
 		return errors.New("No technique to undo this round.")
 	}
 	last := f.Player.Played[n-1]
-	restored := freshTurn()
+	restored := c.roundWithStances(f)
 	for _, move := range f.Player.Played[:n-1] {
 		if err := restored.play(c.ability(move.Card), move.Card, move.Target); err != nil {
 			return fmt.Errorf("Could not reconstruct the round: %w", err)
@@ -392,8 +477,8 @@ func (c *Catalog) endRound(s *Run) error {
 	}
 	f := s.Combat
 	e := c.Encounters[f.Encounter]
-	gp, dp := damage(f.Enemy.Attack, f.Player.Defense)
-	ge, de := damage(f.Player.Attack, f.Enemy.Defense)
+	gp, dp := damage(f.Enemy.effectiveAttack(), f.Player.effectiveDefense())
+	ge, de := damage(f.Player.effectiveAttack(), f.Enemy.effectiveDefense())
 	s.Vitality = max(0, s.Vitality-dp)
 	f.EnemyVitality = max(0, f.EnemyVitality-de)
 	result := &RoundResult{Round: f.Round, ToPlayer: gp, ToEnemy: ge, PlayerDamage: dp, EnemyDamage: de, PlayerVitality: s.Vitality, EnemyVitality: f.EnemyVitality}
@@ -406,7 +491,7 @@ func (c *Catalog) endRound(s *Run) error {
 		outcome := "Defeat"
 		if f.EnemyVitality == 0 && s.Vitality == 0 {
 			outcome = "Draw"
-		} else if s.Vitality > 0 && f.EnemyVitality > 0 {
+		} else if !e.KnockoutOnly && s.Vitality > 0 && f.EnemyVitality > 0 {
 			a := (e.Vitality - f.EnemyVitality) * maxVitality
 			b := (f.StartVitality - s.Vitality) * e.Vitality
 			win = a > b
@@ -431,7 +516,11 @@ func (c *Catalog) endRound(s *Run) error {
 		return c.effects(s, fx)
 	}
 	for _, p := range f.Player.Played {
-		f.Discard = append(f.Discard, p.Card)
+		if c.ability(p.Card).Category == "stance" {
+			f.Stances = append(f.Stances, p.Card)
+		} else {
+			f.Discard = append(f.Discard, p.Card)
+		}
 	}
 	f.Discard = append(f.Discard, f.Hand...)
 	f.Round++
@@ -725,7 +814,7 @@ func (c *Catalog) act(s *Run, a Action) error {
 		if s.Phase != "travel" || c.affordable(s) {
 			return errors.New("You have an available road.")
 		}
-		s.discardRoads("")
+		c.discardRoads(s, "")
 		s.LastFight = nil
 		s.Encounter = ""
 		s.Log = append(s.Log, Entry{"Uneventful road", "Passed"})

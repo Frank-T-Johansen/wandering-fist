@@ -1,0 +1,40 @@
+[Unit]
+Description=The Wandering Fist browser card game
+After=network.target
+
+[Service]
+Type=simple
+User={{ wf_user }}
+Group={{ wf_user }}
+WorkingDirectory={{ wf_root }}
+ExecStart={{ wf_root }}/wandering-fist -listen {{ '[' ~ wf_listen_host ~ ']' if ':' in wf_listen_host else wf_listen_host }}:{{ wf_port }} -data-dir {{ wf_state }}{% if wf_secure_cookie | bool %} -secure-cookie{% endif %}
+
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+StateDirectory=wandering-fist
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+TasksMax=128
+MemoryMax=256M
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

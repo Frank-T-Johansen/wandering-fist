@@ -1,0 +1,25 @@
+// Optional development test: Node.js only; no third-party modules.
+// Validates rendering and client calculations against real API responses.
+// Usage: node tests/frontend-smoke.js http://127.0.0.1:8080
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const base=process.argv[2]||'http://127.0.0.1:8080';
+const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
+const stripped=source.slice(0,source.lastIndexOf('(async()=>{try{[catalog,state]'));
+const mock={querySelector(){return {};},addEventListener(){},querySelectorAll(){return [];}};
+const ctx=vm.createContext({document:mock,console});
+vm.runInContext(stripped+'\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,reward,shop,aftermath,finished,collection,rules,actual,cost,targets};',ctx);
+let cookie='',s,c,phases=new Set();
+async function request(url,body){const r=await fetch(base+url,body?{method:'POST',headers:{'Content-Type':'application/json','X-WF-Action':'1','Cookie':cookie},body:JSON.stringify(body)}:{headers:{'Cookie':cookie}});assert.equal(r.status,200,await r.clone().text());if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return r.json();}
+async function act(a){s=await request('/api/action',{revision:s?.revision||0,...a});ctx.test.set(c,s);return s;}
+(async()=>{c=await request('/api/catalog');assert.equal(c.abilityOrder.length,114);await act({type:'new',seed:123});assert.match(ctx.test.collection(false),/114 designs/);assert.match(ctx.test.collection(true),/12 cards/);assert.match(ctx.test.rules(),/Immediate synergy/);
+for(let i=0;i<500&&s.phase!=='finished';i++){phases.add(s.phase);const html=ctx.test[s.phase]();assert.ok(html.length>100);assert.ok(!html.includes('undefined'));let a;
+ switch(s.phase){case 'travel':{let id=s.roads.find(id=>c.encounters[id].kind==='combat'&&c.encounters[id].aCost<=s.gold)||s.roads.find(id=>c.encounters[id].aCost<=s.gold||c.encounters[id].bLabel&&c.encounters[id].bCost<=s.gold);a=id?{type:'encounter',encounter:id,choice:c.encounters[id].aCost<=s.gold?'a':'b'}:{type:'skip_road'};break;}
+ case 'combat':{let t=s.combat.player,card=s.combat.hand.find(card=>{let b=ctx.test.actual(card);return ctx.test.cost(b,t)<=t.energy&&(b.targetRule==='fixed'||ctx.test.targets(b,t));});a={type:'end_round'};if(card){let b=ctx.test.actual(card),target='';if(b.targetRule!=='fixed'){let m=ctx.test.targets(b,t);target=['TL','TM','TR','ML','MM','MR','BL','BM','BR'].find((_,i)=>m&(1<<i));}a={type:'play',card:card.id,target};}break;}
+ case 'reward':a=s.reward.kind==='learn'?{type:'reward',ability:s.reward.offers[0]}:{type:'reward',choice:'skip'};break;
+ case 'shop':a={type:'shop',choice:'leave'};break;
+ case 'aftermath':a={type:'continue'};break;default:throw Error(s.phase);}
+ await act(a);
+}assert.equal(s.phase,'finished');assert.equal(s.log.length,13);assert.match(ctx.test.finished(),/Journey complete/);const resumed=await request('/api/state');assert.equal(resumed.revision,s.revision);// Start another isolated test journey with a shop on the first road.
+let shopID;for(let seed=0;seed<100&&!shopID;seed++){await act({type:'new',seed});shopID=s.roads.find(id=>c.encounters[id].kind==='shop'&&c.encounters[id].aCost<=s.gold);}
+assert.ok(shopID);await act({type:'encounter',encounter:shopID,choice:'a'});assert.equal(s.phase,'shop');assert.match(ctx.test.shop(),/Techniques for sale/);phases.add('shop');const offer=s.shop.offers[0];await act({type:'shop',choice:'learn',ability:offer});assert.ok(s.shop.used.includes('learn:'+offer));assert.match(ctx.test.shop(),/Sold/);await act({type:'shop',choice:'leave'});assert.equal(s.phase,'aftermath');
+console.log('Frontend render + real HTTP smoke passed. Phases:',[...phases,'finished'].join(', '));})().catch(e=>{console.error(e);process.exitCode=1;});

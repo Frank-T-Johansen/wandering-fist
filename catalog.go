@@ -1,0 +1,305 @@
+package main
+
+import (
+	"embed"
+	"encoding/csv"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+)
+
+//go:embed data/*.csv web/*
+var assets embed.FS
+
+var zones = [9]string{"TL", "TM", "TR", "ML", "MM", "MR", "BL", "BM", "BR"}
+
+type Mask uint16
+type Grid [9]int
+
+func zone(s string) int {
+	for i, v := range zones {
+		if s == v {
+			return i
+		}
+	}
+	return -1
+}
+func parseMask(s string) (Mask, error) {
+	var m Mask
+	for _, v := range strings.Fields(s) {
+		i := zone(v)
+		if i < 0 {
+			return 0, fmt.Errorf("invalid zone %q", v)
+		}
+		m |= 1 << i
+	}
+	return m, nil
+}
+func parseGrid(s string) (Grid, error) {
+	var g Grid
+	p := strings.Split(s, "/")
+	if len(p) != 3 {
+		return g, fmt.Errorf("invalid grid %q", s)
+	}
+	for r, row := range p {
+		if len(row) != 3 {
+			return g, fmt.Errorf("invalid grid %q", s)
+		}
+		for c, ch := range row {
+			if ch < '0' || ch > '9' {
+				return g, fmt.Errorf("invalid grid %q", s)
+			}
+			g[r*3+c] = int(ch - '0')
+		}
+	}
+	return g, nil
+}
+func (g Grid) add(h Grid) Grid {
+	for i := range g {
+		g[i] += h[i]
+	}
+	return g
+}
+func damage(a, d Grid) (Grid, int) {
+	var g Grid
+	n := 0
+	for i := range g {
+		g[i] = max(0, a[i]-d[i])
+		n += g[i]
+	}
+	return g, n
+}
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+func max(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+func (m Mask) has(i int) bool { return i >= 0 && i < 9 && m&(1<<i) != 0 }
+func (m Mask) count() int {
+	n := 0
+	for i := 0; i < 9; i++ {
+		if m.has(i) {
+			n++
+		}
+	}
+	return n
+}
+func (m Mask) first() int {
+	for i := 0; i < 9; i++ {
+		if m.has(i) {
+			return i
+		}
+	}
+	return -1
+}
+
+type Ability struct {
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Category      string `json:"category"`
+	Rarity        string `json:"rarity"`
+	Starter       int    `json:"starter"`
+	Cost          int    `json:"cost"`
+	Affinity      Mask   `json:"affinity"`
+	Next          Mask   `json:"next"`
+	Persistent    Mask   `json:"persistent"`
+	Attack        Grid   `json:"attack"`
+	Defense       Grid   `json:"defense"`
+	TargetRule    string `json:"targetRule"`
+	TargetMask    Mask   `json:"targetMask"`
+	TargetAmount  int    `json:"targetAmount"`
+	UpgradeKind   string `json:"upgradeKind"`
+	UpgradeCell   int    `json:"upgradeCell"`
+	UpgradeAmount int    `json:"upgradeAmount"`
+	UpgradeMask   Mask   `json:"upgradeMask"`
+	Inspiration   string `json:"inspiration"`
+	Flavor        string `json:"flavor"`
+}
+
+func (a Ability) upgraded() Ability {
+	switch a.UpgradeKind {
+	case "attack":
+		a.Attack[a.UpgradeCell] += a.UpgradeAmount
+	case "defense":
+		a.Defense[a.UpgradeCell] += a.UpgradeAmount
+	case "cost":
+		a.Cost += a.UpgradeAmount
+	case "target_amount":
+		a.TargetAmount += a.UpgradeAmount
+	case "next":
+		a.Next |= a.UpgradeMask
+	case "round":
+		a.Persistent |= a.UpgradeMask
+	}
+	return a
+}
+
+type Encounter struct {
+	ID          string     `json:"id"`
+	Chapter     string     `json:"chapter"`
+	Name        string     `json:"name"`
+	Kind        string     `json:"kind"`
+	Description string     `json:"description"`
+	ALabel      string     `json:"aLabel"`
+	ACost       int        `json:"aCost"`
+	Opponent    string     `json:"opponent"`
+	Vitality    int        `json:"vitality"`
+	RoundLimit  int        `json:"roundLimit"`
+	Patterns    [][]string `json:"patterns"`
+	AEffects    string     `json:"aEffects"`
+	Loss        string     `json:"loss"`
+	BLabel      string     `json:"bLabel"`
+	BCost       int        `json:"bCost"`
+	BEffects    string     `json:"bEffects"`
+}
+type Catalog struct {
+	Abilities      map[string]Ability   `json:"abilities"`
+	Encounters     map[string]Encounter `json:"encounters"`
+	AbilityOrder   []string             `json:"abilityOrder"`
+	EncounterOrder []string             `json:"encounterOrder"`
+}
+
+func readCSV(name string, fn func(map[string]string) error) error {
+	f, e := assets.Open(name)
+	if e != nil {
+		return e
+	}
+	defer f.Close()
+	r := csv.NewReader(f)
+	h, e := r.Read()
+	if e != nil {
+		return e
+	}
+	for n := 2; ; n++ {
+		v, e := r.Read()
+		if e == io.EOF {
+			return nil
+		}
+		if e != nil {
+			return e
+		}
+		m := map[string]string{}
+		for i, k := range h {
+			m[k] = v[i]
+		}
+		if e = fn(m); e != nil {
+			return fmt.Errorf("%s line %d: %w", name, n, e)
+		}
+	}
+}
+func num(m map[string]string, k string) int {
+	if m[k] == "" {
+		return 0
+	}
+	n, e := strconv.Atoi(m[k])
+	if e != nil {
+		panic(fmt.Sprintf("invalid numeric field %s: %s", k, m[k]))
+	}
+	return n
+}
+func loadCatalog() (c *Catalog, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			c = nil
+			err = fmt.Errorf("catalog: %v", r)
+		}
+	}()
+	c = &Catalog{Abilities: map[string]Ability{}, Encounters: map[string]Encounter{}}
+	err = readCSV("data/ability.csv", func(m map[string]string) error {
+		a := Ability{ID: m["id"], Name: m["name"], Category: m["category"], Rarity: m["rarity"], Starter: num(m, "starter_copies"), Cost: num(m, "cost"), TargetRule: m["target_rule"], TargetAmount: num(m, "target_amount"), UpgradeKind: m["upgrade_kind"], UpgradeCell: zone(m["upgrade_cell"]), UpgradeAmount: num(m, "upgrade_amount"), Inspiration: m["inspiration"], Flavor: m["flavor"]}
+		for k, p := range map[string]*Mask{"affinity": &a.Affinity, "next_synergy": &a.Next, "round_synergy": &a.Persistent, "target_mask": &a.TargetMask, "upgrade_mask": &a.UpgradeMask} {
+			v, e := parseMask(m[k])
+			if e != nil {
+				return e
+			}
+			*p = v
+		}
+		var e error
+		a.Attack, e = parseGrid(m["attack_grid"])
+		if e != nil {
+			return e
+		}
+		a.Defense, e = parseGrid(m["defense_grid"])
+		if e != nil {
+			return e
+		}
+		if a.ID == "" || c.Abilities[a.ID].ID != "" || a.Cost < 1 || a.Cost > 5 || a.Affinity == 0 || a.Starter < 0 {
+			return fmt.Errorf("invalid ability %s", a.ID)
+		}
+		switch a.TargetRule {
+		case "fixed":
+			if a.TargetAmount != 0 {
+				return fmt.Errorf("fixed target amount")
+			}
+		case "choose_mask":
+			if a.TargetMask == 0 || a.TargetAmount < 1 {
+				return fmt.Errorf("empty target mask")
+			}
+		case "synergy_history":
+			if a.TargetAmount < 1 {
+				return fmt.Errorf("empty target attack")
+			}
+		default:
+			return fmt.Errorf("unknown target rule")
+		}
+		switch a.UpgradeKind {
+		case "attack", "defense":
+			if a.UpgradeCell < 0 {
+				return fmt.Errorf("bad upgrade cell")
+			}
+		case "cost", "target_amount", "next", "round":
+		default:
+			return fmt.Errorf("bad upgrade type")
+		}
+		c.Abilities[a.ID] = a
+		c.AbilityOrder = append(c.AbilityOrder, a.ID)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = readCSV("data/travel.csv", func(m map[string]string) error {
+		e := Encounter{ID: m["id"], Chapter: m["chapter"], Name: m["name"], Kind: m["kind"], Description: m["description"], ALabel: m["option_a_label"], ACost: num(m, "option_a_cost"), Opponent: m["opponent"], Vitality: num(m, "vitality"), RoundLimit: num(m, "round_limit"), AEffects: m["win_or_a_effects"], Loss: m["loss_effects"], BLabel: m["option_b_label"], BCost: num(m, "option_b_cost"), BEffects: m["option_b_effects"]}
+		if e.ID == "" || c.Encounters[e.ID].ID != "" || e.ACost < 0 || e.BCost < 0 || e.ALabel == "" {
+			return fmt.Errorf("invalid encounter %s", e.ID)
+		}
+		if e.Kind == "combat" {
+			if e.Vitality < 1 || e.RoundLimit < 1 || m["opponent_patterns"] == "" {
+				return fmt.Errorf("invalid combat")
+			}
+			for _, p := range strings.Split(m["opponent_patterns"], ";") {
+				e.Patterns = append(e.Patterns, strings.Split(p, ">"))
+			}
+		}
+		c.Encounters[e.ID] = e
+		c.EncounterOrder = append(c.EncounterOrder, e.ID)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range c.EncounterOrder {
+		e := c.Encounters[id]
+		for _, p := range e.Patterns {
+			if _, err := c.pattern(p); err != nil {
+				return nil, fmt.Errorf("%s: %w", id, err)
+			}
+		}
+		for _, fx := range []string{e.AEffects, e.Loss, e.BEffects} {
+			for _, t := range splitEffects(fx) {
+				if err := c.validateEffect(t); err != nil {
+					return nil, fmt.Errorf("%s: %w", id, err)
+				}
+			}
+		}
+	}
+	return c, nil
+}

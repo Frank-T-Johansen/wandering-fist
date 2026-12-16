@@ -1,0 +1,272 @@
+package main
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Server struct {
+	catalog *Catalog
+	dir     string
+	secure  bool
+	mu      sync.Mutex
+}
+
+const cookieName = "wandering_fist"
+
+func sessionID(r *http.Request) string {
+	c, e := r.Cookie(cookieName)
+	if e != nil || len(c.Value) != 64 {
+		return ""
+	}
+	if _, e = hex.DecodeString(c.Value); e != nil {
+		return ""
+	}
+	return c.Value
+}
+func newSessionID() (string, error) {
+	var b [32]byte
+	_, e := rand.Read(b[:])
+	return hex.EncodeToString(b[:]), e
+}
+func (s *Server) read(id string) (*Run, error) {
+	if id == "" {
+		return nil, nil
+	}
+	f, e := os.Open(filepath.Join(s.dir, id+".json"))
+	if os.IsNotExist(e) {
+		return nil, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	defer f.Close()
+	var run Run
+	if e = json.NewDecoder(io.LimitReader(f, 512*1024)).Decode(&run); e != nil {
+		return nil, e
+	}
+	if run.Version != 1 {
+		return nil, errors.New("unsupported save version")
+	}
+	return &run, nil
+}
+func (s *Server) save(id string, run *Run) error {
+	f, e := os.CreateTemp(s.dir, ".save-*")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	if e = json.NewEncoder(f).Encode(run); e != nil {
+		return e
+	}
+	if e = f.Sync(); e != nil {
+		return e
+	}
+	if e = f.Close(); e != nil {
+		return e
+	}
+	return os.Rename(f.Name(), filepath.Join(s.dir, id+".json"))
+}
+func reply(w http.ResponseWriter, status int, v interface{}) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if e := json.NewEncoder(w).Encode(v); e != nil {
+		log.Printf("response: %v", e)
+	}
+}
+func fail(w http.ResponseWriter, status int, msg string) {
+	reply(w, status, map[string]string{"error": msg})
+}
+func method(w http.ResponseWriter, r *http.Request, want string) bool {
+	if r.Method != want {
+		w.Header().Set("Allow", want)
+		fail(w, 405, "Method not allowed.")
+		return false
+	}
+	return true
+}
+func (s *Server) internal(w http.ResponseWriter, e error) {
+	log.Printf("server error: %v", e)
+	fail(w, 500, "Could not access the saved game. Check the server log.")
+}
+func sameOrigin(r *http.Request) bool {
+	if r.Header.Get("X-WF-Action") != "1" || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		return false
+	}
+	if origin := r.Header.Get("Origin"); origin != "" {
+		u, e := url.Parse(origin)
+		if e != nil || u.Host != r.Host || (u.Scheme != "https" && u.Scheme != "http") {
+			return false
+		}
+	}
+	return true
+}
+func (s *Server) action(w http.ResponseWriter, r *http.Request) {
+	if !method(w, r, "POST") {
+		return
+	}
+	if !sameOrigin(r) {
+		fail(w, 403, "Cross-origin action rejected.")
+		return
+	}
+	if strings.Split(r.Header.Get("Content-Type"), ";")[0] != "application/json" {
+		fail(w, 415, "Expected application/json.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+	defer r.Body.Close()
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	var a Action
+	if e := d.Decode(&a); e != nil {
+		fail(w, 400, "Invalid action.")
+		return
+	}
+	if e := d.Decode(new(interface{})); e != io.EOF {
+		fail(w, 400, "Invalid action body.")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id := sessionID(r)
+	run, e := s.read(id)
+	if e != nil {
+		s.internal(w, e)
+		return
+	}
+	if a.Type == "new" {
+		if run != nil && a.Revision != run.Revision {
+			fail(w, 409, "Game changed in another tab. Refresh and try again.")
+			return
+		}
+		seed := randomSeed()
+		if a.Seed != nil {
+			if *a.Seed < 0 || *a.Seed > (1<<53)-1 {
+				fail(w, 400, "Seed out of range.")
+				return
+			}
+			seed = *a.Seed
+		}
+		next := s.catalog.newRun(seed)
+		if run != nil {
+			next.Revision = run.Revision + 1
+		} else {
+			next.Revision = 1
+			id, e = newSessionID()
+			if e != nil {
+				s.internal(w, e)
+				return
+			}
+		}
+		run = next
+	} else {
+		if run == nil {
+			fail(w, 409, "Start a journey first.")
+			return
+		}
+		if a.Revision != run.Revision {
+			fail(w, 409, "Game changed in another tab. Refresh and try again.")
+			return
+		}
+		if e = s.catalog.act(run, a); e != nil {
+			fail(w, 400, e.Error())
+			return
+		}
+		run.Revision++
+	}
+	if e = s.save(id, run); e != nil {
+		s.internal(w, e)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 90})
+	reply(w, 200, run)
+}
+func (s *Server) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
+		if !method(w, r, "GET") {
+			return
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		run, e := s.read(sessionID(r))
+		if e != nil {
+			s.internal(w, e)
+			return
+		}
+		reply(w, 200, run)
+	})
+	mux.HandleFunc("/api/action", s.action)
+	mux.HandleFunc("/api/catalog", func(w http.ResponseWriter, r *http.Request) {
+		if method(w, r, "GET") {
+			reply(w, 200, s.catalog)
+		}
+	})
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if method(w, r, "GET") {
+			reply(w, 200, map[string]string{"status": "ok"})
+		}
+	})
+	web, _ := fs.Sub(assets, "web")
+	static := http.FileServer(http.FS(web))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != "GET" && r.Method != "HEAD" {
+			w.WriteHeader(405)
+			return
+		}
+		static.ServeHTTP(w, r)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Cache-Control", "no-store")
+		if s.secure {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+func main() {
+	listen := flag.String("listen", "127.0.0.1:8080", "HTTP listen address")
+	dir := flag.String("data-dir", "./saves", "directory for server-side saves")
+	secure := flag.Bool("secure-cookie", false, "require HTTPS session cookies (behind HTTPS proxy)")
+	check := flag.Bool("check", false, "validate embedded game catalog and exit")
+	flag.Parse()
+	c, e := loadCatalog()
+	if e != nil {
+		log.Fatal(e)
+	}
+	if *check {
+		fmt.Printf("Validated %d abilities and %d encounters.\n", len(c.Abilities), len(c.Encounters))
+		return
+	}
+	if e = os.MkdirAll(*dir, 0700); e != nil {
+		log.Fatal(e)
+	}
+	s := &Server{catalog: c, dir: *dir, secure: *secure}
+	server := &http.Server{Addr: *listen, Handler: s.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
+	log.Printf("Wandering Fist listening on %s", *listen)
+	log.Fatal(server.ListenAndServe())
+}

@@ -1,0 +1,419 @@
+# The Wandering Fist
+
+**Working title · Prototype v0.1 · 15 December 2026**
+
+A martial-arts journey deckbuilder for a solo physical card game, browser game and, eventually, tabletop RPG combat. The central mechanic is not simply finding powerful attacks: it is learning to connect techniques into efficient sequences while defending the right parts of the body.
+
+## 1. Design pillars
+
+- **A martial artist's repertoire is their deck.** A new technique represents something learned; an upgrade represents refining it; removing a card represents abandoning a habit or technique.
+- **Technique order matters.** A defensive movement can prepare an attack, an attack can open the next defense, and a stance can support several techniques in a round.
+- **Spatial combat without a movement board.** The nine body zones determine what hits, what is blocked and which transitions are efficient. No distance, facing or movement tokens are required in v0.1.
+- **The journey matters.** Choose between three encounters at every travel step. A duel, a lesson, a merchant and a quiet rest can all be valuable, for different reasons.
+- **Defeat changes the journey rather than ending it immediately.** Loss of money, Face and vitality can be more interesting than restarting a run.
+- **One rules engine, different presentations.** The CSV files are the source of truth for physical cards, browser data and an eventual RPG adaptation.
+
+The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus wrestling and acrobatics. They are game abstractions, not claims about authentic technique execution or teaching lineages. No equipment or weapons are included yet.
+
+## 2. Prototype at a glance
+
+| Parameter | Initial value |
+|---|---:|
+| Energy per round | 5 |
+| Cards drawn per round | 5 |
+| Starting deck size | 12 |
+| Minimum deck size after removals | 8 |
+| Player maximum and starting vitality | 20 |
+| Starting gold | 12 |
+| Starting Face | 3 (range 0–10) |
+| Travel choices per step | 3 |
+| Chapters | 3 + final challenge |
+| Encounters resolved per chapter | 4 |
+| Total encounters in a normal run | 13 |
+| Ability designs | 114 |
+| Travel card designs | 69 |
+
+These are initial tuning values, not playtested balance targets. A run is intended to be short enough for repeated experimentation. Physical play can use the same numbers as the browser prototype.
+
+## 3. The nine-zone grid
+
+All combat and synergy data use the same coordinates, in row-major order:
+
+```text
+       Left  Middle Right
+High    TL     TM     TR
+Mid     ML     MM     MR
+Low     BL     BM     BR
+```
+
+The attack grid is interpreted in the **defender's own reference frame**. Defense uses the defending character's own grid. TL always matches TL when comparing an attack against a defense; do not mirror columns. This prevents a physical layout ambiguity. These are broad abstract lines of attack, rather than literal injury locations or a footwork map.
+
+An ability can attack several squares, defend several squares, both attack and defend, or neither. A synergy symbol represents a transition into a line of technique, not necessarily the location attacked. For example, Jump has affinity BM but prepares all three top zones; Low Block has affinity BM but prepares TM. This separation creates combinations beyond merely repeating attacks at the same location.
+
+## 4. Anatomy of an ability card
+
+Each card has a name, base energy cost, category, rarity, affinity mask, attack grid, defense grid, immediate synergy mask, persistent synergy mask, one upgrade and optional target-selection rule. Affinity is the card's incoming synergy requirement; its output masks are what it offers to following techniques. A mask can contain more than one zone.
+
+Suggested physical layout (monospace mock-up, not final artwork):
+
+```text
++-------------------------------------------+
+| JUMP                             3 ENERGY |
+| Movement                       Starter    |
+|                                           |
+| ATTACK    DEFENSE   AFFINITY    SYNERGY   |
+| . . .     . . .     . . .       ● ● ●    |
+| . . .     . . .     . . .       . . .    |
+| . . .     3 3 3     . ● .       . . .    |
+|                                           |
+| Lift clear of low attacks.                |
+| Upgrade: base energy cost becomes 2.      |
++-------------------------------------------+
+```
+
+Suggested symbol language: attack = red numbers, defense = blue numbers, affinity = hollow circle, immediate output = solid circle, persistent output = underlined solid circle. Always retain labels and symbol distinctions; color is supplementary. If both output kinds occur on one cell, show two symbols or an explicit combined icon. A card's right edge contains the outgoing synergy grid. On a physical table, use one reusable nine-zone tracking strip for immediate synergy, another for persistent synergy and, when needed, one for synergy history. A browser can show these as overlays and calculate the cost of each card in hand.
+
+## 5. Combat round
+
+### 5.1 Setup and draw
+
+1. At the start of an encounter, shuffle the player's current deck (including upgrades). Initialize the encounter opponent with its listed vitality. The player's current vitality persists from travel.
+2. At the beginning of each round, reset energy to 5, both attack and defense grids to zero, immediate and persistent synergy to empty, and synergy history to empty.
+3. Draw five cards. If the draw pile runs out, shuffle the discard pile and continue drawing. Cards in the current hand or already played this round do not enter that reshuffle.
+4. For solo prototype play, reveal the opponent's scripted attack and defense intent for this round (see §8).
+5. Play cards from hand in any order, as long as the effective cost is affordable and any target rule is satisfied. Each card is played once; there are no interrupts or card-draw effects in v0.1. Choose a target at play time if required.
+6. When done, resolve both combatants' total attack and defense grids simultaneously. Then place all played and unplayed cards in the discard pile. Repeat if the fight is not over.
+
+You may voluntarily stop even with energy remaining. Unused energy never carries over. A zero-cost card can be played even after all five energy have been spent.
+
+### 5.2 Synergy: the signature mechanic
+
+Every ability belongs to one or more cells in the affinity grid. There are two types of output:
+
+- **Immediate (non-underlined):** available only to the very next card played by that combatant, whether that card uses the bonus or not. Playing any card replaces the immediate mask with that card's immediate output. A card without such output clears it.
+- **Persistent (underlined):** available to every subsequent card played by that combatant in the same round. Persistent masks accumulate as a union until the round ends.
+
+For a card with base cost `C`, affinity mask `F`, immediate mask `I` and persistent mask `P`:
+
+```text
+active = I ∪ P
+matched = F ∩ active
+cost = max(0, C − count(matched))
+```
+
+One point of energy is saved for **each distinct overlapping square**, not simply one per matching card. If the same square is in both immediate and persistent masks, it still saves only one energy. A card cannot discount itself with its own output. Neither active synergy nor unused discounts persist into the next round.
+
+Examples:
+
+- Jump prepares TL, TM and TR. High Chop has TM affinity, so its cost drops from 2 to 1.
+- With active TL and TR, Crescent Kick (affinity TL TR, base cost 2) costs zero.
+- Horse Stance gives persistent ML and MR. A following Wide Attack costs zero; later lateral techniques in the same round also receive their applicable discounts.
+
+Zero cost is deliberately allowed to reward fluent combinations. A five-card hand provides a natural limit on the number of cards per round, even if all become free. If later expansions add drawing, card recovery or replay effects, infinite-loop prevention must be designed before adding those effects.
+
+### 5.3 Synergy history (special targeting only)
+
+The proposed kick example requires a way to refer to an earlier synergy even after its immediate discount has expired. For this purpose maintain a third mask, **synergy history H**, initially empty. After each card resolves, add its immediate and persistent output squares to H; it records all output offered earlier in the current round, not just discounts actually taken. H never contributes to a cost discount. It is erased at round end.
+
+Cards with `target_rule=synergy_history` must choose one square already in H **before** playing the card. They cannot select a square from their own new output. If H is empty, they cannot be played. Their normal affinity is still used for cost calculation, independently of the target selected. This is a deliberate interpretation of the original example; another viable version would track only squares that were actually used for a discount.
+
+Cards with `target_rule=choose_mask` choose exactly one square from their listed target mask. Ordinary fixed-grid cards do not choose a target. No other target-selection mechanics are necessary for v0.1.
+
+### 5.4 Resolution order for a single card
+
+```text
+1. Check target availability, choose target if required.
+2. Calculate effective cost from incoming affinity and active masks.
+3. Verify energy and deduct effective cost.
+4. Add the card's fixed attack and defense values to your round grids.
+5. If it has a target rule, add its target amount to the chosen attack square.
+6. Replace I with the card's immediate mask.
+7. Union the card's persistent mask into P.
+8. Union both output masks into H.
+```
+
+Grid values add normally across played cards, including multiple strikes or blocks in the same square. A successful defense does not consume energy or get individually assigned to attacks; it is a total per-zone value for the round. All attack and defense values reset next round. Parry is initially a proactive defensive card, not an interrupt or a separate opposed check.
+
+### 5.5 Calculate damage
+
+For each cell `s`:
+
+```text
+incoming_to_player[s] = max(0, enemy_attack[s] − player_defense[s])
+incoming_to_enemy[s]  = max(0, player_attack[s] − enemy_defense[s])
+```
+
+Sum the nine cell results separately for each side. Both lose the resulting vitality simultaneously. Excess defense in a cell does not protect another cell, carry over to next round or generate healing. A player who attacks the wrong line may inflict no damage despite having spent energy.
+
+## 6. Worked example: Jump → High Chop → Somersault Kick
+
+This reproduces the original proposed sequence. Somersault Kick is a learnable common card, not part of the starting deck.
+
+| Card | Base cost | Active matches | Paid | Energy left | Result |
+|---|---:|---|---:|---:|---|
+| Jump | 3 | none | 3 | 2 | Defense 3 in BL/BM/BR; immediate TL/TM/TR |
+| High Chop | 2 | TM | 1 | 1 | Attack 3 in TM; clears immediate synergy |
+| Somersault Kick | 1 | none | 1 | 0 | Choose TM from history, attack 1 there; defense 1 everywhere |
+
+High Chop has no outgoing synergy, so Somersault Kick does **not** receive an energy discount from Jump. Its base cost is one. It can still target TM because Jump previously put TM into synergy history. This preserves the original sequence while respecting the next-card-only rule.
+
+Final round grids:
+
+```text
+Player attack     Player defense
+ 0  4  0           1  1  1
+ 0  0  0           1  1  1
+ 0  0  0           4  4  4
+```
+
+Suppose the opponent attacks TM for 3, MR for 4 and BM for 5, and has defense 2 in TM only. The player suffers `(3−1) + (4−1) + (5−4) = 6` damage. The opponent suffers `4−2 = 2` damage. The two outcomes are simultaneous.
+
+Persistent example: Horse Stance (2 energy) produces persistent ML/MR. Wide Attack (base 2) then costs 0 because both cells overlap. Double Palm (base 2) also costs 0: Wide Attack's immediate BM output did not erase Horse Stance's persistent effect. There are still 3 energy, but at most two cards remain in the original five-card hand. This is the kind of sequence worth building a deck around.
+
+## 7. Ability catalog and progression
+
+`ability.csv` contains 114 designs: nine starter designs, 44 common, 39 uncommon and 22 rare. The starter deck contains 12 physical cards:
+
+| Card | Copies |
+|---|---:|
+| Basic Guard | 2 |
+| Low Block | 1 |
+| High Block | 1 |
+| Parry | 2 |
+| Straight Punch | 2 |
+| High Chop | 1 |
+| Wide Attack | 1 |
+| Low Sweep | 1 |
+| Jump | 1 |
+
+The other 105 techniques are learnable through travel or shops. Categories are descriptive in v0.1 (no hidden class bonuses). They support future design and browser filtering.
+
+| Category | Purpose | Example |
+|---|---|---|
+| Strike | Convert energy or setup into damage | One-Inch Punch, Sweeping Dragon Tail |
+| Guard | Block a narrow or wide set of zones | Iron Gate, Diamond Guard |
+| Movement | Avoid one attack line, prepare another | Duck, Circle Step |
+| Stance | Create persistent transitions, usually with modest defense | Horse Stance, Still Water |
+| Setup | Sacrifice immediate damage for future efficiency | Feint High, Open the Gate |
+| Hybrid | Combine offense and defense | Brush Knee, Returning Tide |
+
+Potential builds emerge from affinities rather than fixed character classes:
+
+- **Crane / aerial:** Jump, Crane Stance, Crane Beak, High Chop, White Crane Spreads Wings, Phoenix Descends. Upper-line transitions and protection from low strikes.
+- **Tiger / lateral pressure:** Horse Stance, Tiger Crouch, Wide Attack, Double Palm, Tiger Claw, Twin Dragons. Multi-affinity cards exploit two simultaneous discounts.
+- **Dragon / centerline:** Dragon Coils, Straight Punch, Dragon Palm, One-Inch Punch, Nine Gates Palm. Central and vertical chains, concentrated damage.
+- **Water / counter:** Water Flow, Cloud Hands, Returning Tide, Seamless Counter. Defense and flexible counterpressure in the same round.
+- **Footwork / sweeping:** Cat Stance, Lotus Step, Low Sweep, Low Round Kick, Scissor Sweep. Low-line control and transitions.
+
+These names are suggested archetypes, not card restrictions. Any learned technique can be mixed into the deck. Common and uncommon cards should remain desirable even after rare cards become available.
+
+### Learning, upgrading and forgetting
+
+- `learn:rarity:3` means offer three distinct randomly selected designs of exactly that rarity; choose one to add, or decline all. Return unchosen designs to the pool. Starter designs are not offered unless a future event explicitly names one. The pool is a catalog, not a depleted run-wide deck.
+- `learn_named:id` offers the specified card, which may be accepted or declined. Multiple copies of a technique are legal. Physical games need duplicate copies, sleeves with paper inserts, or a technique reference card plus numbered proxy tokens. Each copy is independently upgradeable.
+- `upgrade:1` lets the player select one not-yet-upgraded card instance in their deck. Apply its listed upgrade once; the original card ID and rarity stay unchanged. Upgrades can be declined and never stack on the same copy.
+- `remove:1` lets the player permanently remove one owned card instance, as long as the deck remains at least eight cards. This includes starter cards. Removal is optional.
+- Acquired, removed and upgraded cards take effect before the next fight. There is no mid-combat deck editing.
+
+The CSV encodes only one upgrade per design to limit printed rules overhead. An upgraded attack or defense may exceed 9 in a cell; base grid digits are single-digit values, not a cap on runtime or upgraded values.
+
+## 8. Opponents and fight outcomes
+
+All 27 combat encounters contain scripted sequences using actual ability IDs, including the same energy and synergy rules as the player. This avoids needing a separate enemy rules system or a full second deck in the first prototype.
+
+At combat start, select a starting pattern uniformly at random from the encounter's `opponent_patterns` (use a die with rerolls or shuffle numbered slips). Advance cyclically through its listed patterns each round, wrapping to the start. A pattern is the complete enemy turn. The enemy receives 5 energy, independently of the player. It plays its listed techniques in order, without drawing a hand. All listed patterns are legal and fit the energy budget. Patterns do not use upgraded cards.
+
+**Default solo intent:** reveal the chosen pattern and compute its final attack and defense totals before the player's turn. This deliberately resembles telegraphed intent in a deckbuilder, avoids hidden bookkeeping in a physical game and is suitable for testing combat arithmetic. A future difficulty mode could reveal only the dominant attack row, only the opening technique, or hide the entire pattern. The browser can support these modes without changing the ability data.
+
+For a target-selecting scripted card, `@TM` (for example) names its chosen attack square. Where the suffix is omitted, select the first legal square in TL-to-BR order. The selection never changes the card's affinity. In multiplayer or RPG play, a human opponent chooses their own cards and targets instead.
+
+### Victory, defeat and ties
+
+- If only the opponent reaches zero vitality, the player wins.
+- If only the player reaches zero, the player loses.
+- If both reach zero in the same round, this is a draw, resolved using the encounter's non-win/loss effects in v0.1.
+- If neither reaches zero by the listed round limit, compare vitality damage received as a proportion of each character's maximum vitality during that encounter (do not include vitality already missing before the fight). The side that inflicted the larger proportion wins; an exact tie is a non-win for the player. This keeps sparring bounded and discourages endless blocking.
+- Apply `win_or_a_effects` after a win; otherwise apply `loss_effects`. Gold is never negative. Face is clamped to 0–10. If a loss leaves the player at zero vitality, restore them to 6 vitality before applying encounter effects: they were defeated, not killed. If they survived a timed defeat, keep their actual remaining vitality. Do not grant automatic healing for victory.
+- The final challenge ends the run whether won or lost. A regular defeat does not end the journey. A harsh optional mode may later add permadeath or injuries.
+
+The player maximum vitality is 20; each opponent uses its own listed vitality as its maximum. Damage comparison at the round limit uses actual vitality lost (clamped to the amount available), not overkill. All combatants begin with no existing attack, defense, synergy or energy carryover.
+
+## 9. The road and the encounter deck
+
+`travel.csv` contains 22 encounters in each of three chapters, plus three alternative final challenges. There are 27 combat, 19 event, 10 training, seven rest and six shop cards. The travel deck is completely separate from the player's ability deck.
+
+1. Shuffle the 22 Chapter 1 cards separately. Draw three, reveal all three names, options, entry fees and potential consequences. The player chooses one encounter. Resolve it, then discard all three (including the two unchosen roads). If only two travel choices are desired for a shorter physical layout, draw two instead; the standard is three.
+2. Repeat until four encounters have been resolved in that chapter. Move to the next chapter and abandon unused cards from the previous chapter. Chapters 2 and 3 are progressively harder. No mandatory combat quota exists yet; avoidance is a possible strategy to evaluate. Heal 4 vitality when entering a new regular chapter and once more before the final challenge.
+3. After Chapter 3, reveal the three final opponents and choose one. All final challenges are free and have different styles. Win to complete the run successfully. The result screen should also report Face, gold, final deck, defeated challenges and losses, without combining them into an untested numerical scoring formula.
+
+All normal chapters have enough cards for the planned four three-card draws without recycling. A future campaign with more encounters could reshuffle discarded cards when needed. Each travel card is a destination, so unselected encounters provide no reward or penalty.
+
+For training, events and rest encounters choose action A or B on the card; for combat choose to enter and pay the fee if listed, then win or lose. Shops use the shop procedure below, or their listed alternative action. Entry fees must be affordable and are paid upfront, not returned on loss. If no revealed destination has an affordable legal action, take a free uneventful travel step, discard the offers and count it as one encounter resolved. This is a safety valve against a stalled journey.
+
+Examples:
+
+| Encounter | Choice / situation | Consequence |
+|---|---|---|
+| Village Sparring Ring | Win a friendly duel | +2 Face; offer three common techniques |
+| Roadside Cutpurse | Confront a thief | Win +7 gold and heal 1; lose up to 6 gold |
+| A Quiet Dojo | Pay 3 gold | Upgrade a technique; free alternative earns Face |
+| An Overgrown Shrine | Clear the shrine or reflect | +2 Face or remove a technique |
+| The Wandering Performer | Learn the flourish or perform | Somersault Kick or +3 gold and +1 Face |
+| The Forgotten Master | Pay 7 gold or demonstrate basics | Offer three rare techniques or upgrade a card |
+| The Keeper of Still Water | Choose a final challenge | Fight a master of yielding defense and counters |
+
+### Face, honor and money
+
+Start with a single **Face** track: public reputation, credibility and recognition by other martial artists. It is not a moral alignment score. Losing a friendly duel may cost Face without making the character dishonorable. Returning a lost purse can improve reputation, while keeping it earns gold and may harm Face.
+
+For v0.1, Face is capped at 10 and cannot be spent. At Face 6 or higher, receive a one-gold discount on each shop purchase or service (minimum price 1). Low Face has no extra shop surcharge. Face 0 does not end the run. This makes sparring and social events useful without imposing another resource economy.
+
+**Open decision:** if roleplaying and ethical consequences become central, split Face (what others think of you) from Honor (integrity, obligations and personal conduct). A dishonorable victor and an honorable defeated student should then be mechanically distinguishable. Do not split these tracks until there are enough encounters where their difference matters.
+
+Gold buys learning, upgrades, deck thinning and recovery. It is gained from encounters or performances and lost through theft, fees and purchases. Gold never falls below zero. All gold values are abstract; no historical currency is implied.
+
+### Shops
+
+A shop action opens a menu. Draw three distinct technique offers according to its profile; offers are sampled from the ability catalog with the specified rarity counts. Each named offer is purchasable once per visit. Each listed service is also usable at most once per visit. A player can buy multiple items if affordable, or leave without buying. No stock rerolls in v0.1.
+
+| Profile | Technique offers | Available services |
+|---|---|---|
+| `roadside` | 2 common, 1 uncommon | Upgrade, remove, heal |
+| `town` | 1 common, 2 uncommon | Upgrade, remove, heal |
+| `capital` | 1 uncommon, 2 rare | Upgrade, remove, heal |
+
+| Purchase | Gold |
+|---|---:|
+| Common technique | 4 |
+| Uncommon technique | 7 |
+| Rare technique | 10 |
+| Upgrade one card | 5 |
+| Remove one card (min deck 8) | 5 |
+| Heal 6 vitality | 4 |
+
+Face discount applies to the purchase prices, not non-shop fees. Do not charge for unavailable services (no eligible upgrades/removals, or already at full vitality). Named alternative actions on a shop encounter replace the whole visit and cannot be taken after shopping.
+
+## 10. File formats and engine contract
+
+The files are UTF-8, comma-separated, with a single header line. Use a proper CSV parser rather than splitting on commas; descriptive text may contain commas and is quoted as needed. Empty fields mean not applicable. All IDs use stable lower-case snake_case. No external dependencies are required to read the files. A browser importer should convert numeric fields to integers and retain blank fields as null or empty strings.
+
+### `ability.csv` (114 rows of card designs)
+
+| Column | Meaning |
+|---|---|
+| `id`, `name` | Stable key and display name |
+| `category` | `strike`, `guard`, `movement`, `stance`, `setup`, `hybrid` |
+| `rarity` | `starter`, `common`, `uncommon`, `rare` |
+| `starter_copies` | Number of copies initially in player deck (zero otherwise) |
+| `cost` | Base energy (1–5) |
+| `affinity` | Nonempty space-separated zone codes |
+| `next_synergy` | Immediate output mask; blank if none |
+| `round_synergy` | Persistent/underlined output mask; blank if none |
+| `attack_grid`, `defense_grid` | Three slash-separated strings of three digits; e.g. `030/000/000` = 3 in TM only |
+| `target_rule` | `fixed`, `choose_mask`, or `synergy_history` |
+| `target_mask` | Allowed squares for `choose_mask`; blank otherwise |
+| `target_amount` | Additional attack placed on selected square; 0 for fixed |
+| `upgrade_kind` | `attack`, `defense`, `cost`, `target_amount`, `next`, or `round` |
+| `upgrade_cell` | Square for attack/defense upgrade |
+| `upgrade_amount` | Signed integer delta for attack, defense, cost, or target_amount |
+| `upgrade_mask` | Zone mask to union into the specified synergy output on upgrade |
+| `inspiration`, `flavor` | Thematic labels and descriptive copy; not mechanical instructions |
+
+For `fixed`, all attack values come from `attack_grid`. For other target rules the current dataset has an all-zero fixed attack grid and the dynamic amount supplies the attack. The target amount adds to the chosen zone; it is not spread across the eligible mask. To apply an upgrade, copy the base record into a card instance, modify the appropriate field and mark the instance as upgraded. `upgrade_cell` and `upgrade_mask` are blank when irrelevant. Display synergy from data, not by interpreting the flavor text.
+
+### `travel.csv` (69 rows of encounters)
+
+| Column | Meaning |
+|---|---|
+| `id`, `chapter`, `name` | Stable key; `1`, `2`, `3` or `final`; display name |
+| `kind` | `combat`, `training`, `event`, `rest`, `shop` |
+| `description` | Narrative premise |
+| `option_a_label`, `option_a_cost` | Primary action and upfront gold cost |
+| `opponent`, `vitality`, `round_limit` | Combatant name, maximum/starting vitality, round cap |
+| `opponent_patterns` | Semicolon-delimited alternative turns; `>` separates ordered card IDs; optional `@ZONE` supplies target |
+| `win_or_a_effects` | Effects on combat victory, or primary action effects for noncombat |
+| `loss_effects` | Combat non-win effects, blank for noncombat |
+| `option_b_label`, `option_b_cost`, `option_b_effects` | Alternative noncombat action (blank label means no B option) |
+
+Example pattern: `jump>high_chop>somersault_kick@TM`.
+
+Effects are semicolon-separated and applied in listed order. Each token has colon-separated fields:
+
+| Token | Behavior |
+|---|---|
+| `gold:5` / `gold:-4` | Add or subtract gold; floor at zero |
+| `face:2` / `face:-1` | Adjust Face, clamp 0–10 |
+| `heal:6` | Restore up to 6 vitality, capped at maximum |
+| `learn:common:3` | Choose up to one card from three distinct common offers |
+| `learn_named:somersault_kick` | Offer the exact design ID |
+| `upgrade:1` | Offer one eligible card upgrade |
+| `remove:1` | Offer one card removal, respecting minimum deck size |
+| `shop:roadside` | Open the shop menu for that profile |
+
+Empty effect string = no effect. Learning, upgrading and removal are optional; gold, Face and healing adjustments apply automatically. The current file only uses one upgrade/removal per effect, but the numeric field allows extension. If an upgrade or removal is impossible, skip that effect without compensation (except shops, which never charge for unavailable services). The travel fee and effects are separate; do not deduct an entry cost twice.
+
+### Minimal state model
+
+```text
+RunState:
+  chapter, travel_step, gold, face, vitality, max_vitality
+  deck: list of {instance_id, ability_id, upgraded}
+  travel_draw_pile, travel_discard, encounter_log
+
+CombatantState:
+  vitality, max_vitality, energy
+  attack[9], defense[9]
+  immediate_mask, persistent_mask, history_mask
+  draw_pile, hand, played_this_round, discard_pile
+
+CombatState:
+  round, encounter_id, current_enemy_pattern_index
+  player, opponent, start_vitalities
+```
+
+Masks can be stored as nine-bit integers in a browser, with bit 0 = TL and bit 8 = BR. Use integer arrays for grid values; never concatenate digits to compute damage. The opponent does not need the player's draw-pile fields in solo scripted mode. Track separate card instance IDs so two copies of one design can have different upgrade states. A deterministic random seed is useful for browser tests, reproducible journeys and encounter offers.
+
+## 11. Physical, browser and RPG versions
+
+### Physical prototype
+
+Print the 12 starter card instances, or sleeve paper proxies. Make a common, uncommon and rare reference/offer deck, plus separate travel decks for each chapter. To own duplicate techniques, use additional printed copies or proxy cards. Use small tokens or pencil marks for energy, Face, gold and vitality. Print reusable attack and defense grids for both sides and synergy trackers for the player. Nine-cell masks can be recorded with transparent counters or dry-erase marks. Opponent pattern lists can be printed on travel card backs or a lookup sheet. Use a die for the initial enemy pattern. No equipment, miniatures or movement board required.
+
+### Browser version
+
+Display hand, draw/discard counts, health, energy, enemy intent, both cumulative combat grids and the three synergy masks. Before card play, calculate effective cost and highlight matched squares. Clearly distinguish history-only target eligibility from active cost discounts. Let users inspect cumulative attack/defense and prospective damage. Provide an explicit End Round button and select a target for dynamic techniques. A local single-player implementation can start with plain JavaScript/TypeScript and CSV parsing; multiplayer can come later. Do not use the user's current browser as the only source of saved progress if persistence is added.
+
+### Tabletop RPG version
+
+Use the same ability and combat data as a modular martial-combat subsystem. The deck represents trained techniques from character advancement, while ordinary roleplaying controls travel and social encounters. The GM can replace scripted enemy patterns with enemy hands or a human-controlled sequence. For two human combatants, default to hidden simultaneous planning: independently commit ordered card sequences and dynamic targets, verify energy and then reveal together. No reaction interrupts are supported yet. A physical screen or a browser commit/reveal interface is sufficient. RPG initiative, multiple combatants, range, armor, injury, weapons, magical effects and how skill ranks modify abilities require further design; they are not assumed to work under the solo rules.
+
+## 12. Balance questions and next playtest
+
+The CSVs were structurally validated: IDs are unique, all named technique references exist, every affinity and synergy mask uses legal cells, and all scripted opponent sequences are within five energy with legal targeting. This is a design prototype, not a demonstrated balanced game. No human playtest or full stochastic simulation has been performed.
+
+| Risk | What to test | Possible tuning lever (not yet enabled) |
+|---|---|---|
+| Low Sweep and other wide attacks overwhelm concentrated strikes | Damage per energy against varied guards | Reduce wide values; improve concentrated attack payoffs |
+| Persistent multi-zone discounts create automatic free turns | Average effective energy cost, free cards/round | Reduce output masks or increase stance cost |
+| Broad defense plus visible intent trivializes fights | Win rate and vitality lost with full information | Reduce guard values or reveal partial intent only |
+| Early defense-heavy hands cannot win within round limits | Frequency of hands without adequate attack | Adjust starter copies, starting draw or round cap |
+| Five-card hand makes costly stance investment unreliable | How often a stance has enough followers | Increase stance defense or change starting deck mix |
+| Deck thinning dominates learning | Win rate at deck sizes 8–20 | Raise removal price or limit frequency |
+| Too much travel avoidance leads to easy or boring progression | Fight frequency across three-choice runs | Add chapter gate challenge or reward better combat |
+| Face and gold are too easy to accumulate or too punishing to lose | Gold at shops, Face at final challenge | Change fees, rewards, shop discount threshold |
+| Final opponents are too predictable or overwhelming | Final-win rate and chosen opponent | Vary scripts, vitality and telegraph precision |
+
+First playtest with the 12 starter cards against Village Sparring Ring and Bridge Toll Bully. Then add Somersault Kick, Horse Stance, Double Palm and one rare technique to test persistent versus immediate transitions. Test the grid and discount arithmetic separately before tuning vitality and damage. Record round counts, energy spent, free cards played, average damage dealt/received and how often a drawn card cannot be used. After that, run complete journeys with all 69 encounters and evaluate the economy. Do not add equipment until core combat is fun without it.
+
+### Decisions intentionally left open
+
+- Whether Face and Honor should eventually be separate tracks.
+- Whether a persistent square can stack with an immediate symbol on the same square (currently no).
+- Whether history should mean all previously offered synergy or only actually matched synergy (currently all offered).
+- Whether zero-cost cards, exact public enemy intent and simultaneous resolution are the best defaults.
+- Whether progress should include a compulsory chapter challenge or other form of boss gate before the final.
+- Whether repeated duels should inflict injuries beyond vitality, and whether there should be a harsher defeat mode.
+- Whether the starter cards should use a fixed deck or allow a choice of starting martial school.
+- Equipment, distinct player characters, multiplayer, and RPG-specific mechanics are deferred.
+
+The aim for the next revision is not more content, but finding which of these decisions make the sequencing system tactically interesting while keeping a physical turn fast and intuitive.

@@ -1,0 +1,215 @@
+---
+- name: Install The Wandering Fist
+  hosts: wandering_fist
+  become: true
+  gather_facts: true
+  vars:
+    wf_user: wandering-fist
+    wf_root: /opt/wandering-fist
+    wf_state: /var/lib/wandering-fist
+    wf_listen_host: '127.0.0.1'
+    wf_port: 8080
+    wf_secure_cookie: false
+    # Explicitly opt in to binding cleartext HTTP outside loopback.
+    wf_allow_remote_http: false
+    wf_health_host: "{{ '127.0.0.1' if wf_listen_host == '0.0.0.0' else ('::1' if wf_listen_host == '::' else wf_listen_host) }}"
+    wf_source_files:
+      - go.mod
+      - main.go
+      - catalog.go
+      - engine.go
+      - engine_test.go
+      - server_test.go
+      - data/ability.csv
+      - data/travel.csv
+      - web/index.html
+      - web/app.js
+      - web/style.css
+  pre_tasks:
+    - name: Verify source files exist on the Ansible controller
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../{{ item }}"
+      delegate_to: localhost
+      become: false
+      run_once: true
+      loop: "{{ wf_source_files + ['ansible/templates/wandering-fist.service.j2'] }}"
+      register: wf_local_files
+
+    - name: Require complete project directory before installation
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg | default(false)
+        fail_msg: "Missing {{ item.item }}. Extract the full archive and keep install.yml in ansible/."
+      loop: "{{ wf_local_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      run_once: true
+    - name: Verify deployment parameters
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution in ['Fedora', 'Debian', 'Ubuntu']
+          - ansible_service_mgr == 'systemd'
+          - wf_port | int >= 1024
+          - wf_port | int <= 65535
+          - wf_listen_host is match('^[0-9A-Fa-f:.]+$')
+          - wf_listen_host in ['127.0.0.1', '::1'] or wf_allow_remote_http | bool
+          - wf_user is match('^[a-z_][a-z0-9_-]*$')
+          - wf_root == '/opt/wandering-fist'
+          - wf_state == '/var/lib/wandering-fist'
+        fail_msg: Use a systemd-based Fedora, Debian or Ubuntu host. Remote HTTP binding requires explicit opt-in.
+  tasks:
+    - name: Install compiler (Debian or Ubuntu)
+      ansible.builtin.apt:
+        name: golang-go
+        install_recommends: false
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_os_family == 'Debian'
+
+    - name: Install compiler (Fedora)
+      ansible.builtin.dnf:
+        name: golang
+        state: present
+      when: ansible_distribution == 'Fedora'
+
+    - name: Check Go version
+      ansible.builtin.command: go version
+      register: wf_go_version
+      changed_when: false
+
+    - name: Require Go 1.19 or newer
+      ansible.builtin.assert:
+        that:
+          - (wf_go_version.stdout | regex_search('go[0-9]+\.[0-9]+') | regex_replace('^go', '')) is version('1.19', '>=')
+        fail_msg: Install Go 1.19 or newer from a maintained distribution repository (or use a newer OS release).
+
+    - name: Create system group
+      ansible.builtin.group:
+        name: "{{ wf_user }}"
+        system: true
+
+    - name: Create unprivileged service account
+      ansible.builtin.user:
+        name: "{{ wf_user }}"
+        group: "{{ wf_user }}"
+        system: true
+        create_home: false
+        home: "{{ wf_state }}"
+        shell: /usr/sbin/nologin
+
+    - name: Create root-owned source and binary directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - "{{ wf_root }}"
+        - "{{ wf_root }}/src"
+        - "{{ wf_root }}/src/data"
+        - "{{ wf_root }}/src/web"
+
+    - name: Create private persistent state directory
+      ansible.builtin.file:
+        path: "{{ wf_state }}"
+        state: directory
+        owner: "{{ wf_user }}"
+        group: "{{ wf_user }}"
+        mode: '0700'
+
+    - name: Deploy source, data and browser assets
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item }}"
+        dest: "{{ wf_root }}/src/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop: "{{ wf_source_files }}"
+
+    - name: Test and build application (Go caches unchanged work)
+      environment:
+        CGO_ENABLED: '0'
+        GOPROXY: 'off'
+        GOSUMDB: 'off'
+        GOTOOLCHAIN: 'local'
+        GOFLAGS: '-mod=readonly'
+      block:
+        - name: Run Go unit and HTTP integration tests
+          ansible.builtin.command: go test ./...
+          args:
+            chdir: "{{ wf_root }}/src"
+          changed_when: false
+
+        - name: Compile standalone binary
+          ansible.builtin.command: go build -trimpath -buildvcs=false -o {{ wf_root }}/wandering-fist.new .
+          args:
+            chdir: "{{ wf_root }}/src"
+          changed_when: false
+
+        - name: Validate embedded card catalog
+          ansible.builtin.command: "{{ wf_root }}/wandering-fist.new -check"
+          changed_when: false
+
+        - name: Inspect installed executable
+          ansible.builtin.stat:
+            path: "{{ wf_root }}/wandering-fist"
+            checksum_algorithm: sha256
+          register: wf_binary
+
+        - name: Inspect compiled executable
+          ansible.builtin.stat:
+            path: "{{ wf_root }}/wandering-fist.new"
+            checksum_algorithm: sha256
+          register: wf_new_binary
+
+        - name: Replace executable atomically when content differs
+          ansible.builtin.command: mv -f {{ wf_root }}/wandering-fist.new {{ wf_root }}/wandering-fist
+          when: not wf_binary.stat.exists or wf_binary.stat.checksum != wf_new_binary.stat.checksum
+          notify: Restart Wandering Fist
+
+        - name: Remove redundant compiled executable
+          ansible.builtin.file:
+            path: "{{ wf_root }}/wandering-fist.new"
+            state: absent
+          changed_when: false
+
+    - name: Install systemd unit
+      ansible.builtin.template:
+        src: wandering-fist.service.j2
+        dest: /etc/systemd/system/wandering-fist.service
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart Wandering Fist
+
+    - name: Enable and start the game
+      ansible.builtin.systemd:
+        name: wandering-fist.service
+        daemon_reload: true
+        enabled: true
+        state: started
+
+    - name: Apply restart before checking health
+      ansible.builtin.meta: flush_handlers
+
+    - name: Confirm HTTP health endpoint
+      ansible.builtin.uri:
+        url: "http://{{ '[' ~ wf_health_host ~ ']' if ':' in wf_health_host else wf_health_host }}:{{ wf_port }}/healthz"
+        status_code: 200
+        return_content: true
+        use_proxy: false
+      register: wf_health
+      retries: 5
+      delay: 2
+      until: wf_health.status | default(0) == 200
+      changed_when: false
+
+  handlers:
+    - name: Restart Wandering Fist
+      ansible.builtin.systemd:
+        name: wandering-fist.service
+        daemon_reload: true
+        state: restarted

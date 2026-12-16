@@ -1,0 +1,654 @@
+package main
+
+import (
+	"crypto/rand"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	mathrand "math/rand"
+	"strconv"
+	"strings"
+)
+
+const maxVitality = 20
+const minDeck = 8
+const energy = 5
+const handSize = 5
+
+type Card struct {
+	ID       int    `json:"id"`
+	Ability  string `json:"ability"`
+	Upgraded bool   `json:"upgraded"`
+}
+type Played struct {
+	Card   Card   `json:"card"`
+	Cost   int    `json:"cost"`
+	Target string `json:"target,omitempty"`
+}
+type Turn struct {
+	Energy     int      `json:"energy"`
+	Attack     Grid     `json:"attack"`
+	Defense    Grid     `json:"defense"`
+	Immediate  Mask     `json:"immediate"`
+	Persistent Mask     `json:"persistent"`
+	History    Mask     `json:"history"`
+	Played     []Played `json:"played"`
+}
+
+func freshTurn() Turn { return Turn{Energy: energy, Played: []Played{}} }
+func (t Turn) price(a Ability) int {
+	return max(0, a.Cost-(a.Affinity&(t.Immediate|t.Persistent)).count())
+}
+func (t Turn) targets(a Ability) Mask {
+	switch a.TargetRule {
+	case "choose_mask":
+		return a.TargetMask
+	case "synergy_history":
+		return t.History
+	}
+	return 0
+}
+func (t *Turn) play(a Ability, card Card, target string) error {
+	cost := t.price(a)
+	if cost > t.Energy {
+		return errors.New("Not enough energy.")
+	}
+	i := zone(target)
+	if a.TargetRule != "fixed" {
+		if !t.targets(a).has(i) {
+			return errors.New("Choose a legal target.")
+		}
+	} else if target != "" {
+		return errors.New("This technique does not select a target.")
+	}
+	t.Energy -= cost
+	t.Attack = t.Attack.add(a.Attack)
+	t.Defense = t.Defense.add(a.Defense)
+	if i >= 0 {
+		t.Attack[i] += a.TargetAmount
+	}
+	t.Immediate = a.Next
+	t.Persistent |= a.Persistent
+	t.History |= a.Next | a.Persistent
+	t.Played = append(t.Played, Played{Card: card, Cost: cost, Target: target})
+	return nil
+}
+func (c *Catalog) pattern(p []string) (Turn, error) {
+	t := freshTurn()
+	for _, v := range p {
+		parts := strings.Split(v, "@")
+		a, ok := c.Abilities[parts[0]]
+		if !ok || len(parts) > 2 {
+			return t, fmt.Errorf("bad enemy technique %s", v)
+		}
+		target := ""
+		if len(parts) == 2 {
+			target = parts[1]
+		} else if a.TargetRule != "fixed" {
+			i := t.targets(a).first()
+			if i >= 0 {
+				target = zones[i]
+			}
+		}
+		if err := t.play(a, Card{Ability: a.ID}, target); err != nil {
+			return t, fmt.Errorf("enemy technique %s: %w", v, err)
+		}
+	}
+	return t, nil
+}
+func (c *Catalog) ability(card Card) Ability {
+	a := c.Abilities[card.Ability]
+	if card.Upgraded {
+		return a.upgraded()
+	}
+	return a
+}
+
+type RoundResult struct {
+	Round          int  `json:"round"`
+	ToPlayer       Grid `json:"toPlayer"`
+	ToEnemy        Grid `json:"toEnemy"`
+	PlayerDamage   int  `json:"playerDamage"`
+	EnemyDamage    int  `json:"enemyDamage"`
+	PlayerVitality int  `json:"playerVitality"`
+	EnemyVitality  int  `json:"enemyVitality"`
+}
+type Combat struct {
+	Encounter     string       `json:"encounter"`
+	Round         int          `json:"round"`
+	Pattern       int          `json:"pattern"`
+	EnemyVitality int          `json:"enemyVitality"`
+	StartVitality int          `json:"startVitality"`
+	Draw          []Card       `json:"draw"`
+	Hand          []Card       `json:"hand"`
+	Discard       []Card       `json:"discard"`
+	Player        Turn         `json:"player"`
+	Enemy         Turn         `json:"enemy"`
+	Last          *RoundResult `json:"last,omitempty"`
+}
+type Reward struct {
+	Kind   string   `json:"kind"`
+	Offers []string `json:"offers"`
+	Count  int      `json:"count"`
+}
+type Shop struct {
+	Profile string   `json:"profile"`
+	Offers  []string `json:"offers"`
+	Used    []string `json:"used"`
+}
+type Entry struct {
+	Name    string `json:"name"`
+	Outcome string `json:"outcome"`
+}
+type Run struct {
+	Version       int          `json:"version"`
+	Revision      int          `json:"revision"`
+	Seed          int64        `json:"seed"`
+	RandomCounter int64        `json:"randomCounter"`
+	Phase         string       `json:"phase"`
+	Chapter       int          `json:"chapter"`
+	Step          int          `json:"step"`
+	Gold          int          `json:"gold"`
+	Face          int          `json:"face"`
+	Vitality      int          `json:"vitality"`
+	NextID        int          `json:"nextId"`
+	Deck          []Card       `json:"deck"`
+	Roads         []string     `json:"roads"`
+	TravelPile    []string     `json:"travelPile"`
+	Encounter     string       `json:"encounter,omitempty"`
+	Combat        *Combat      `json:"combat,omitempty"`
+	Pending       []string     `json:"pending"`
+	Reward        *Reward      `json:"reward,omitempty"`
+	Shop          *Shop        `json:"shop,omitempty"`
+	Log           []Entry      `json:"log"`
+	Messages      []string     `json:"messages"`
+	Outcome       string       `json:"outcome,omitempty"`
+	FinalResult   string       `json:"finalResult,omitempty"`
+	LastFight     *RoundResult `json:"lastFight,omitempty"`
+}
+
+func randomSeed() int64 {
+	var b [8]byte
+	if _, e := rand.Read(b[:]); e != nil {
+		panic(e)
+	}
+	return int64(binary.LittleEndian.Uint64(b[:]) & ((1 << 53) - 1))
+}
+func (s *Run) rng() *mathrand.Rand {
+	s.RandomCounter++
+	return mathrand.New(mathrand.NewSource(s.Seed + s.RandomCounter*7919))
+}
+func (s *Run) msg(v string) {
+	s.Messages = append(s.Messages, v)
+	if len(s.Messages) > 18 {
+		s.Messages = s.Messages[len(s.Messages)-18:]
+	}
+}
+func (s *Run) add(id string) { s.NextID++; s.Deck = append(s.Deck, Card{ID: s.NextID, Ability: id}) }
+func (c *Catalog) newRun(seed int64) *Run {
+	s := &Run{Version: 1, Seed: seed, Chapter: 1, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
+	for _, id := range c.AbilityOrder {
+		for n := 0; n < c.Abilities[id].Starter; n++ {
+			s.add(id)
+		}
+	}
+	s.msg("Your journey begins. Choose a road.")
+	c.enterChapter(s)
+	return s
+}
+func (c *Catalog) enterChapter(s *Run) {
+	s.TravelPile = []string{}
+	chapter := strconv.Itoa(s.Chapter)
+	if s.Chapter == 4 {
+		chapter = "final"
+	}
+	for _, id := range c.EncounterOrder {
+		if c.Encounters[id].Chapter == chapter {
+			s.TravelPile = append(s.TravelPile, id)
+		}
+	}
+	if s.Chapter < 4 {
+		s.rng().Shuffle(len(s.TravelPile), func(i, j int) { s.TravelPile[i], s.TravelPile[j] = s.TravelPile[j], s.TravelPile[i] })
+	}
+	c.roads(s)
+}
+func (c *Catalog) roads(s *Run) {
+	n := min(3, len(s.TravelPile))
+	s.Roads = append([]string{}, s.TravelPile[:n]...)
+	s.TravelPile = s.TravelPile[n:]
+	s.Phase = "travel"
+}
+func contains(xs []string, x string) bool {
+	for _, v := range xs {
+		if v == x {
+			return true
+		}
+	}
+	return false
+}
+func (s *Run) cardIndex(id int) int {
+	for i, v := range s.Deck {
+		if v.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+func (s *Run) upgradable() bool {
+	for _, x := range s.Deck {
+		if !x.Upgraded {
+			return true
+		}
+	}
+	return false
+}
+func (c *Catalog) affordable(s *Run) bool {
+	for _, id := range s.Roads {
+		e := c.Encounters[id]
+		if e.ACost <= s.Gold || (e.BLabel != "" && e.BCost <= s.Gold) {
+			return true
+		}
+	}
+	return false
+}
+func (c *Catalog) encounter(s *Run, id, choice string) error {
+	if s.Phase != "travel" || !contains(s.Roads, id) {
+		return errors.New("This road is not available.")
+	}
+	e := c.Encounters[id]
+	cost, fx, label := e.ACost, e.AEffects, e.ALabel
+	if choice == "b" && e.BLabel != "" && e.Kind != "combat" {
+		cost, fx, label = e.BCost, e.BEffects, e.BLabel
+	} else if choice != "a" {
+		return errors.New("Invalid encounter option.")
+	}
+	if s.Gold < cost {
+		return errors.New("Not enough gold.")
+	}
+	s.Gold -= cost
+	s.Encounter = id
+	s.Roads = nil
+	s.LastFight = nil
+	s.msg(e.Name + ": " + label)
+	if e.Kind == "combat" {
+		return c.startCombat(s, e)
+	}
+	s.Log = append(s.Log, Entry{e.Name, label})
+	return c.effects(s, fx)
+}
+func (c *Catalog) startCombat(s *Run, e Encounter) error {
+	f := &Combat{Encounter: e.ID, Round: 1, Pattern: s.rng().Intn(len(e.Patterns)), EnemyVitality: e.Vitality, StartVitality: s.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
+	s.Combat = f
+	s.Phase = "combat"
+	s.rng().Shuffle(len(f.Draw), func(i, j int) { f.Draw[i], f.Draw[j] = f.Draw[j], f.Draw[i] })
+	return c.startRound(s)
+}
+func (c *Catalog) startRound(s *Run) error {
+	f := s.Combat
+	f.Player = freshTurn()
+	f.Hand = []Card{}
+	for len(f.Hand) < handSize {
+		if len(f.Draw) == 0 {
+			if len(f.Discard) == 0 {
+				break
+			}
+			f.Draw = f.Discard
+			f.Discard = []Card{}
+			s.rng().Shuffle(len(f.Draw), func(i, j int) { f.Draw[i], f.Draw[j] = f.Draw[j], f.Draw[i] })
+		}
+		f.Hand = append(f.Hand, f.Draw[0])
+		f.Draw = f.Draw[1:]
+	}
+	var err error
+	f.Enemy, err = c.pattern(c.Encounters[f.Encounter].Patterns[f.Pattern])
+	return err
+}
+func (c *Catalog) play(s *Run, id int, target string) error {
+	if s.Phase != "combat" || s.Combat == nil {
+		return errors.New("No active combat.")
+	}
+	f := s.Combat
+	for i, card := range f.Hand {
+		if card.ID == id {
+			if err := f.Player.play(c.ability(card), card, target); err != nil {
+				return err
+			}
+			f.Hand = append(f.Hand[:i], f.Hand[i+1:]...)
+			return nil
+		}
+	}
+	return errors.New("That card is not in your hand.")
+}
+func (c *Catalog) endRound(s *Run) error {
+	if s.Phase != "combat" || s.Combat == nil {
+		return errors.New("No active combat.")
+	}
+	f := s.Combat
+	e := c.Encounters[f.Encounter]
+	gp, dp := damage(f.Enemy.Attack, f.Player.Defense)
+	ge, de := damage(f.Player.Attack, f.Enemy.Defense)
+	s.Vitality = max(0, s.Vitality-dp)
+	f.EnemyVitality = max(0, f.EnemyVitality-de)
+	result := &RoundResult{Round: f.Round, ToPlayer: gp, ToEnemy: ge, PlayerDamage: dp, EnemyDamage: de, PlayerVitality: s.Vitality, EnemyVitality: f.EnemyVitality}
+	f.Last = result
+	s.LastFight = result
+	s.msg(fmt.Sprintf("Round %d: dealt %d, received %d damage.", f.Round, de, dp))
+	over := s.Vitality == 0 || f.EnemyVitality == 0 || f.Round == e.RoundLimit
+	if over {
+		win := f.EnemyVitality == 0 && s.Vitality > 0
+		outcome := "Defeat"
+		if f.EnemyVitality == 0 && s.Vitality == 0 {
+			outcome = "Draw"
+		} else if s.Vitality > 0 && f.EnemyVitality > 0 {
+			a := (e.Vitality - f.EnemyVitality) * maxVitality
+			b := (f.StartVitality - s.Vitality) * e.Vitality
+			win = a > b
+			if a == b {
+				outcome = "Draw"
+			}
+		}
+		fx := e.Loss
+		if win {
+			outcome = "Victory"
+			fx = e.AEffects
+		} else if s.Vitality == 0 {
+			s.Vitality = 6
+			s.msg("You recover to 6 vitality after being defeated.")
+		}
+		s.Log = append(s.Log, Entry{e.Name, outcome})
+		s.msg(e.Name + " — " + outcome)
+		s.Combat = nil
+		if s.Chapter == 4 {
+			s.FinalResult = outcome
+		}
+		return c.effects(s, fx)
+	}
+	for _, p := range f.Player.Played {
+		f.Discard = append(f.Discard, p.Card)
+	}
+	f.Discard = append(f.Discard, f.Hand...)
+	f.Round++
+	f.Pattern = (f.Pattern + 1) % len(e.Patterns)
+	return c.startRound(s)
+}
+func splitEffects(x string) []string {
+	if x == "" {
+		return nil
+	}
+	return strings.Split(x, ";")
+}
+func (c *Catalog) validateEffect(t string) error {
+	p := strings.Split(t, ":")
+	bad := fmt.Errorf("invalid effect %q", t)
+	if len(p) < 2 {
+		return bad
+	}
+	switch p[0] {
+	case "gold", "face", "heal", "upgrade", "remove":
+		if len(p) != 2 {
+			return bad
+		}
+		n, e := strconv.Atoi(p[1])
+		if e != nil || ((p[0] == "heal" || p[0] == "upgrade" || p[0] == "remove") && n < 1) {
+			return bad
+		}
+	case "learn":
+		if len(p) != 3 || !contains([]string{"common", "uncommon", "rare"}, p[1]) {
+			return bad
+		}
+		n, e := strconv.Atoi(p[2])
+		if e != nil || n < 1 {
+			return bad
+		}
+	case "learn_named":
+		if len(p) != 2 || c.Abilities[p[1]].ID == "" {
+			return bad
+		}
+	case "shop":
+		if len(p) != 2 || !contains([]string{"roadside", "town", "capital"}, p[1]) {
+			return bad
+		}
+	default:
+		return bad
+	}
+	return nil
+}
+func (c *Catalog) sample(s *Run, rarity string, n int) []string {
+	ids := []string{}
+	for _, id := range c.AbilityOrder {
+		if c.Abilities[id].Rarity == rarity {
+			ids = append(ids, id)
+		}
+	}
+	s.rng().Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
+	return ids[:min(n, len(ids))]
+}
+func (c *Catalog) effects(s *Run, fx string) error {
+	s.Pending = splitEffects(fx)
+	return c.advanceEffects(s)
+}
+func (c *Catalog) advanceEffects(s *Run) error {
+	for len(s.Pending) > 0 {
+		t := s.Pending[0]
+		s.Pending = s.Pending[1:]
+		p := strings.Split(t, ":")
+		n, _ := strconv.Atoi(p[1])
+		switch p[0] {
+		case "gold":
+			old := s.Gold
+			s.Gold = max(0, s.Gold+n)
+			s.msg(fmt.Sprintf("Gold %+d", s.Gold-old))
+		case "face":
+			old := s.Face
+			s.Face = max(0, min(10, s.Face+n))
+			s.msg(fmt.Sprintf("Face %+d", s.Face-old))
+		case "heal":
+			old := s.Vitality
+			s.Vitality = min(maxVitality, s.Vitality+n)
+			s.msg(fmt.Sprintf("Vitality +%d", s.Vitality-old))
+		case "learn":
+			k, _ := strconv.Atoi(p[2])
+			s.Reward = &Reward{Kind: "learn", Offers: c.sample(s, p[1], k), Count: 1}
+			s.Phase = "reward"
+			return nil
+		case "learn_named":
+			s.Reward = &Reward{Kind: "learn", Offers: []string{p[1]}, Count: 1}
+			s.Phase = "reward"
+			return nil
+		case "upgrade", "remove":
+			if (p[0] == "upgrade" && s.upgradable()) || (p[0] == "remove" && len(s.Deck) > minDeck) {
+				s.Reward = &Reward{Kind: p[0], Count: n}
+				s.Phase = "reward"
+				return nil
+			}
+			s.msg("No eligible card for " + p[0] + ".")
+		case "shop":
+			s.Shop = &Shop{Profile: p[1], Offers: []string{}, Used: []string{}}
+			switch p[1] {
+			case "roadside":
+				s.Shop.Offers = append(c.sample(s, "common", 2), c.sample(s, "uncommon", 1)...)
+			case "town":
+				s.Shop.Offers = append(c.sample(s, "common", 1), c.sample(s, "uncommon", 2)...)
+			case "capital":
+				s.Shop.Offers = append(c.sample(s, "uncommon", 1), c.sample(s, "rare", 2)...)
+			}
+			s.Phase = "shop"
+			return nil
+		default:
+			return fmt.Errorf("unknown effect %q", t)
+		}
+	}
+	// Pause so the player can read the outcome before travelling again.
+	s.Phase = "aftermath"
+	return nil
+}
+func (c *Catalog) changeCard(s *Run, kind string, id int) error {
+	i := s.cardIndex(id)
+	if i < 0 {
+		return errors.New("Card not found.")
+	}
+	x := s.Deck[i]
+	switch kind {
+	case "upgrade":
+		if x.Upgraded {
+			return errors.New("Already upgraded.")
+		}
+		s.Deck[i].Upgraded = true
+		s.msg("Refined " + c.Abilities[x.Ability].Name)
+	case "remove":
+		if len(s.Deck) <= minDeck {
+			return errors.New("Minimum deck size is eight.")
+		}
+		s.Deck = append(s.Deck[:i], s.Deck[i+1:]...)
+		s.msg("Forgot " + c.Abilities[x.Ability].Name)
+	default:
+		return errors.New("Invalid card service.")
+	}
+	return nil
+}
+func (c *Catalog) reward(s *Run, a Action) error {
+	if s.Phase != "reward" || s.Reward == nil {
+		return errors.New("No reward available.")
+	}
+	r := s.Reward
+	if a.Choice != "skip" {
+		switch r.Kind {
+		case "learn":
+			if !contains(r.Offers, a.Ability) {
+				return errors.New("Technique not offered.")
+			}
+			s.add(a.Ability)
+			s.msg("Learned " + c.Abilities[a.Ability].Name)
+		case "upgrade", "remove":
+			if err := c.changeCard(s, r.Kind, a.Card); err != nil {
+				return err
+			}
+			r.Count--
+			if r.Count > 0 && ((r.Kind == "upgrade" && s.upgradable()) || (r.Kind == "remove" && len(s.Deck) > minDeck)) {
+				return nil
+			}
+		}
+	}
+	s.Reward = nil
+	return c.advanceEffects(s)
+}
+func (s *Run) price(base int) int {
+	if s.Face >= 6 {
+		return max(1, base-1)
+	}
+	return base
+}
+func (c *Catalog) shop(s *Run, a Action) error {
+	if s.Phase != "shop" || s.Shop == nil {
+		return errors.New("No shop available.")
+	}
+	sh := s.Shop
+	if a.Choice == "leave" {
+		s.Shop = nil
+		return c.advanceEffects(s)
+	}
+	price := 0
+	key := a.Choice
+	switch a.Choice {
+	case "learn":
+		if !contains(sh.Offers, a.Ability) {
+			return errors.New("Technique not in stock.")
+		}
+		key = "learn:" + a.Ability
+		price = map[string]int{"common": 4, "uncommon": 7, "rare": 10}[c.Abilities[a.Ability].Rarity]
+	case "upgrade", "remove":
+		price = 5
+	case "heal":
+		price = 4
+		if s.Vitality == maxVitality {
+			return errors.New("Already at full vitality.")
+		}
+	default:
+		return errors.New("Unknown shop action.")
+	}
+	if contains(sh.Used, key) {
+		return errors.New("Already purchased this visit.")
+	}
+	price = s.price(price)
+	if s.Gold < price {
+		return errors.New("Not enough gold.")
+	}
+	switch a.Choice {
+	case "learn":
+		s.add(a.Ability)
+		s.msg("Purchased " + c.Abilities[a.Ability].Name)
+	case "upgrade", "remove":
+		if err := c.changeCard(s, a.Choice, a.Card); err != nil {
+			return err
+		}
+	case "heal":
+		s.Vitality = min(maxVitality, s.Vitality+6)
+		s.msg("Recovered vitality.")
+	}
+	s.Gold -= price
+	sh.Used = append(sh.Used, key)
+	return nil
+}
+func (c *Catalog) next(s *Run) error {
+	if s.Phase != "aftermath" {
+		return errors.New("Resolve the current encounter first.")
+	}
+	s.Encounter = ""
+	s.Step++
+	if s.Chapter == 4 {
+		s.Phase = "finished"
+		s.Outcome = s.FinalResult
+		return nil
+	}
+	if s.Step == 4 {
+		s.Step = 0
+		s.Chapter++
+		s.Vitality = min(maxVitality, s.Vitality+4)
+		s.msg("A new chapter begins. Recover up to 4 vitality.")
+		c.enterChapter(s)
+	} else {
+		c.roads(s)
+	}
+	return nil
+}
+
+type Action struct {
+	Type      string `json:"type"`
+	Revision  int    `json:"revision"`
+	Encounter string `json:"encounter"`
+	Choice    string `json:"choice"`
+	Card      int    `json:"card"`
+	Target    string `json:"target"`
+	Ability   string `json:"ability"`
+	Seed      *int64 `json:"seed,omitempty"`
+}
+
+func (c *Catalog) act(s *Run, a Action) error {
+	switch a.Type {
+	case "encounter":
+		return c.encounter(s, a.Encounter, a.Choice)
+	case "play":
+		return c.play(s, a.Card, a.Target)
+	case "end_round":
+		return c.endRound(s)
+	case "reward":
+		return c.reward(s, a)
+	case "shop":
+		return c.shop(s, a)
+	case "continue":
+		return c.next(s)
+	case "skip_road":
+		if s.Phase != "travel" || c.affordable(s) {
+			return errors.New("You have an affordable road.")
+		}
+		s.Roads = nil
+		s.LastFight = nil
+		s.Encounter = ""
+		s.Log = append(s.Log, Entry{"Uneventful road", "Passed"})
+		s.msg("You continue without an encounter.")
+		s.Phase = "aftermath"
+		return nil
+	default:
+		return errors.New("Unknown action.")
+	}
+}

@@ -1,0 +1,29 @@
+# Prototype v0.2 verification
+
+Verification was performed against the packaged source using Go 1.23.2 and Node.js 22.16.0 in the build environment. No external Go modules are required.
+
+| Check | Result |
+|---|---|
+| Offline-dependency Go build (`CGO_ENABLED=0 GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go build -trimpath -buildvcs=false`) | Passed |
+| Catalog startup validation | 114 abilities, 69 encounters, all scripted opponent turns and effect references validated |
+| `go test -race ./...` | Passed |
+| `go vet ./...` | Passed |
+| Exact Jump → High Chop → Somersault Kick example | Passed: 5 energy, correct attack and defense grids |
+| Persistent synergy, distinct overlap, history targeting and damage calculation | Passed |
+| Individual upgrades, deck minimum, shop price/stock and healing | Passed |
+| Simultaneous knockout/draw and recovery | Passed |
+| All 69 encounters and their available options exercised | Passed |
+| 100 seeded complete automated journeys, each with 13 encounters | Passed |
+| HTTP integration: saved state survives server-object recreation; separate sessions; invalid actions and stale revisions rejected; cross-origin action rejected | Passed |
+| JavaScript syntax (`node --check web/app.js`) | Passed |
+| Real local HTTP server + Node frontend rendering smoke test | Passed: travel, combat, reward, aftermath, shop, finished; completed run and reload of saved state via HTTP |
+| Ansible YAML parsed; source file references checked | Passed |
+| systemd Jinja template rendered with IPv4, IPv6 and both secure-cookie settings | Passed |
+
+## Limitations
+
+- Chromium was installed in the build environment, but navigation to the local HTTP test server was blocked by an administrator policy (`ERR_BLOCKED_BY_ADMINISTRATOR`). The frontend smoke test therefore exercises the actual API and the same rendering and card calculations in a mocked DOM, not browser click handling, layout, focus, CSS or screenshots. A real browser acceptance test remains necessary.
+- Ansible was not installed in the build environment and no Fedora, Debian or Ubuntu VM was available for provisioning. The YAML and unit template were checked, but `ansible-playbook --syntax-check`, a live deployment, systemd execution under its sandbox, SELinux behavior and OS-specific package installation were not tested. The playbook runs engine and HTTP tests on the target before replacing the executable, then checks service health.
+- Automated journeys are functional checks, not a balance simulation or a human playtest. There is no benchmark, load test, independent security audit or multiplayer test.
+
+Run `go test ./...` locally or use the deployment playbook to repeat the backend tests. The optional Node smoke script is documented in README.md. The manual acceptance checklist in README.md covers the remaining browser and deployment verification.

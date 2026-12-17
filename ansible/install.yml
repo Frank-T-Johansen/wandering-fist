@@ -229,6 +229,15 @@
       ansible.builtin.include_tasks: tasks/https.yml
       when: wf_https | bool
 
+    - name: Configure automatic OS updates
+      ansible.builtin.include_role:
+        name: auto_updates
+      vars:
+        auto_updates_reboot: "true"
+        auto_updates_reboot_with_users: "false"
+        auto_updates_reboot_time: "03:30"
+      when: ansible_facts['distribution'] == 'Debian'
+
   handlers:
     - name: Restart Wandering Fist
       ansible.builtin.systemd:

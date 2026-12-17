@@ -1,0 +1,9 @@
+---
+- name: Restart apt timers
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    daemon_reload: true
+    state: restarted
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer

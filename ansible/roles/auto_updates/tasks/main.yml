@@ -1,0 +1,89 @@
+---
+
+- name: Create apt timer override directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+
+- name: Configure apt package list refresh frequency
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/apt-daily.timer.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* 00/4:00:00
+      RandomizedDelaySec=5m
+      Persistent=true
+  notify: Restart apt timers
+
+- name: Configure unattended upgrade frequency
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/apt-daily-upgrade.timer.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* 00/4:15:00
+      RandomizedDelaySec=5m
+      Persistent=true
+  notify: Restart apt timers
+
+- name: Install unattended upgrade tooling
+  ansible.builtin.apt:
+    name:
+      - unattended-upgrades
+      - apt-listchanges
+      - needrestart
+    state: present
+    update_cache: true
+
+- name: Configure periodic apt updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "always";
+      APT::Periodic::Unattended-Upgrade "always";
+      APT::Periodic::Download-Upgradeable-Packages "0";
+      APT::Periodic::AutocleanInterval "7";
+
+- name: Configure unattended upgrades
+  ansible.builtin.template:
+    src: 50unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/50unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure needrestart for automatic service restarts
+  ansible.builtin.copy:
+    dest: /etc/needrestart/conf.d/99-ymera-auto.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Automatically restart services after library updates.
+      # Kernel updates are handled by unattended-upgrades automatic reboot.
+      $nrconf{restart} = 'a';
+
+- name: Enable apt daily timers
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer

@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.2.4
+# The Wandering Fist — browser prototype v0.2.5
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 127 ability designs and 91 encounters, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. All art is deliberately represented by clean card diagrams; the focus is the mechanics, not final artwork.
 
@@ -12,71 +12,69 @@ A playable, single-player implementation of the martial-arts deckbuilder in `dat
 
 ## 1. Deploy using Ansible
 
-### Local VM installation
+### Default: deploy from WSL to wander.ymera.com
 
-Keep the original directory structure intact. From the project root (the directory containing `go.mod` and `ansible.cfg`), run:
+The bundled inventory in `ansible/inventory.remote.ini` targets `ftj@wander.ymera.com` over normal OpenSSH. No key filename, passwords or GitHub credentials are embedded; use your existing WSL SSH configuration/agent. Host key verification remains enabled.
+
+Prerequisites:
+
+- A maintained systemd-based Fedora, Debian 12+ or Ubuntu 24.04+ VM with SSH, Python 3 and a user with sudo privileges.
+- DNS for `wander.ymera.com` must resolve to the VM's public IP. If an AAAA record exists, it must resolve to working public IPv6 on this VM.
+- Allow inbound TCP ports 80 (Let's Encrypt HTTP-01 challenge and HTTPS redirect) and 443 (HTTPS). Close the old public port 8080 rule; it is no longer needed. SSH access must remain available.
+- Egress HTTPS and DNS must work for package installation and ACME.
+- Ports 80/443 must be available to Nginx. The installer does not provision your DNS or modify host/cloud firewall rules; it does not replace existing unrelated virtual hosts.
+
+Keep the project in your WSL Linux home directory and install Ansible there if not already present. From the repository root:
 
 ```bash
+ssh ftj@wander.ymera.com
+# Exit the SSH session; continue on WSL:
+ansible wandering_fist -m ping
 ansible-playbook ansible/install.yml
 ```
 
-The bundled inventory defaults to localhost. Add `-K` if sudo needs a password. To deploy remotely, use the explicit inventory below. The installer checks the source tree before installing packages, and on Debian/Ubuntu skips recommended compiler packages because the game builds with CGO disabled.
+Use `-K` if remote sudo requires a password or `-k` if SSH actually requires a login password. There is no need to manually copy the source tree or use GitHub from the target server. The playbook transfers source files, runs Go tests, validates the embedded catalog, builds and starts the service, installs Nginx and Certbot, requests/reuses a public Let's Encrypt certificate, and verifies the HTTPS endpoint locally with full certificate/hostname validation. Re-running preserves saves and avoids unnecessary issuance.
 
-### Remote installation
+Open **https://wander.ymera.com/** from a browser. The Go application listens exclusively on 127.0.0.1:8080; the Nginx virtual host listens on 80/443. The HTTP virtual host exposes only ACME challenge files and an HTTPS redirect; before the certificate exists, ordinary HTTP requests receive 503. The application sets Secure, HttpOnly and SameSite cookies and HSTS in HTTPS mode. Nginx uses TLS 1.2/1.3, per-IP rate and concurrent-request limits, size and timeout limits. On Fedora with SELinux enabled, the playbook enables the documented web-server network-connect boolean for proxying and restores the webroot's standard labels; it does not disable SELinux.
 
-Use a currently maintained systemd-based VM: Debian 12 or newer, Ubuntu 24.04 LTS or newer, or a supported Fedora release. The playbook requires Go 1.19+ from the distribution's package repository, not a particular Go release. Prefer an OS with ongoing security support and apply package updates. A VM with 1–2 vCPU, 1–2 GB RAM and a few GB free for the compiler/build cache should be adequate for initial testing (not a measured capacity requirement). The runtime has a 256 MB systemd memory limit.
-
-On the **Ansible control machine** (Linux/WSL is suitable), install Ansible. Use a recent maintained ansible-core release; for modern Fedora, select one with DNF5 support. The remote VM needs SSH, Python 3 and a user with sudo privileges. No Python or Node application dependencies are installed by the playbook.
-
-From the extracted archive:
+Certbot generates and stores the private key on the VM under `/etc/letsencrypt`; it never transfers the key to your workstation. By default registration uses Certbot's no-email option because no contact address is specified. To register with a contact email on initial issuance, supply:
 
 ```bash
-cd wandering-fist
-cp ansible/inventory.ini.example ansible/inventory.ini
-# Edit ansible_host and ansible_user to match your VM.
-$EDITOR ansible/inventory.ini
-ansible -i ansible/inventory.ini wandering_fist -m ping
-ansible-playbook -i ansible/inventory.ini ansible/install.yml
+ansible-playbook ansible/install.yml -e wf_acme_email=YOUR_EMAIL
 ```
 
-If sudo requires a password, add `--ask-become-pass` (`-K`) to the last command. The playbook installs the distribution's Go compiler, copies source/data, runs the Go tests, builds with network dependency fetching disabled, validates the embedded catalog, installs the executable and systemd unit, enables the service, and checks `/healthz`. Re-running it preserves saves; it restarts the service if the executable or unit changes. Go caches unchanged compilation work. A fresh deployment can require substantial compiler disk space, even though the executable itself is small.
-
-### Access the game (secure default)
-
-By default the service binds to **127.0.0.1:8080 on the VM**, not a public interface. On your desktop (OpenSSH in Windows PowerShell works too):
+The renewer uses the installed distribution Certbot systemd timer, or a dedicated twice-daily timer if no packaged timer exists. An executable deploy hook validates and reloads Nginx after this site's certificate renews. Keep port 80 open and verify renewal after initial deployment:
 
 ```bash
-ssh -N -L 8080:127.0.0.1:8080 your_ssh_user@192.168.1.50
+ssh ftj@wander.ymera.com
+sudo certbot certificates
+sudo certbot renew --cert-name wander.ymera.com --dry-run
+systemctl list-timers --all | grep certbot
 ```
 
-Keep the SSH session open and browse to **http://127.0.0.1:8080/** on your desktop. If your local port is already used, map e.g. `-L 18080:127.0.0.1:8080` and open `http://127.0.0.1:18080/` instead. Use the same browser profile, host and port to resume normally (cookies are scoped to the host, not the port, so avoid serving multiple independent game instances on the same host).
+Check the external service from WSL with `curl -fsS https://wander.ymera.com/healthz`. If the initial issuance fails, check DNS, the cloud and host firewalls, Nginx logs and any existing port-80 service. Correct the issue before rerunning; repeated failed requests can hit ACME rate limits.
 
-### Optional: direct LAN access
+### Optional: install on another remote host
 
-For a trusted private LAN only, explicitly opt in to cleartext HTTP outside loopback:
+Copy `ansible/inventory.ini.example` to `ansible/inventory.ini`, edit host/user, and run with an explicit inventory and the desired public DNS name:
 
 ```bash
 ansible-playbook -i ansible/inventory.ini ansible/install.yml \
-  -e wf_listen_host=0.0.0.0 -e wf_allow_remote_http=true
+  -e wf_https_domain=game.example.org -e wf_acme_email=YOUR_EMAIL
 ```
 
-Then open `http://VM-IP:8080/`. The playbook intentionally does **not** modify firewalld/UFW, SELinux policy or external firewalls. Allow port 8080 only from your testing network if required. Do not expose this anonymous prototype directly to the internet. It does not authenticate users, encrypt direct HTTP, impose per-user quotas or rate-limit new sessions.
+### Optional: local-only test deployment
 
-### Optional: HTTPS reverse proxy
+For a **separate, fresh test VM**, explicitly select the original localhost inventory and disable automated HTTPS:
 
-For sharing the game, prefer an existing authenticated HTTPS reverse proxy or a VPN. Keep the Go service bound to loopback, run the playbook with `-e wf_secure_cookie=true`, and configure TLS and authentication at the proxy. Example location block for an **already configured** Nginx HTTPS virtual host (certificate and access controls are not provided by the playbook):
-
-```nginx
-location / {
-    proxy_pass http://127.0.0.1:8080;
-    proxy_set_header Host $http_host;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_http_version 1.1;
-    client_max_body_size 8k;
-}
+```bash
+ansible-playbook -i ansible/inventory.local.ini ansible/install.yml \
+  -e wf_https=false
 ```
 
-Preserve the original host including the port so origin validation works. Configure SELinux policy as appropriate for your existing reverse proxy; do not disable SELinux. Enable `wf_secure_cookie` only for HTTPS access; a browser on ordinary remote HTTP will not retain the session cookie. The service emits HSTS when this flag is enabled. Proxy-based authentication, rate limiting, certificate lifecycle and public hosting are outside this prototype.
+This reverts to loopback cleartext HTTP for local testing. A trusted LAN test can additionally use `-e wf_listen_host=0.0.0.0 -e wf_allow_remote_http=true`. Do not use cleartext public hosting. Disabling HTTPS on a previously deployed public server will not uninstall its existing Nginx configuration or renewal timer; this option is for fresh test environments or separately managed proxies. An existing HTTPS proxy can use `-e wf_https=false -e wf_secure_cookie=true` with the loopback backend.
+
+**Security boundary:** the game is still an anonymous prototype, without user authentication or saved-game quotas. HTTPS protects traffic; it does not constitute an application security audit. Rate limiting helps against basic abuse but does not guarantee availability. Monitor disk use, keep packages patched and back up saves.
 
 ## 2. Operating the service
 
@@ -149,6 +147,6 @@ This smoke test uses actual HTTP requests and the frontend rendering functions i
 
 ## 5. Security and production boundary
 
-The service uses HTTP request/body limits and timeouts, same-origin action checks with a custom request header, no CORS, strict session cookies, a Content Security Policy, output escaping, an unprivileged service account, root-owned code, private save storage and systemd restrictions. It never executes card text as code. These are baseline security measures, not an independent security audit. Keep the OS/compiler patched and redeploy after toolchain security updates. The runtime is single-instance; running multiple replicas against one save directory is not supported. Keep it behind SSH/VPN or authenticated TLS infrastructure. The browser has access to the public card catalog and solo run state, including planned draw/travel piles; it is not an adversarial or multiplayer anti-cheat design.
+The service uses HTTP request/body limits and timeouts, same-origin action checks with a custom request header, no CORS, strict session cookies, a Content Security Policy, output escaping, an unprivileged service account, root-owned code, private save storage and systemd restrictions. It never executes card text as code. These are baseline security measures, not an independent security audit. Keep the OS/compiler patched and redeploy after toolchain security updates. The runtime is single-instance; running multiple replicas against one save directory is not supported. The default installer now uses an HTTPS reverse proxy and loopback-only Go listener. For restricted playtests, add proxy authentication or put the site behind a VPN. The default public site remains anonymous. The browser has access to the public card catalog and solo run state, including planned draw/travel piles; it is not an adversarial or multiplayer anti-cheat design.
 
 No actual balance playtest has been performed. The automated journeys check mechanics and state transitions, not whether the game is fun or fair. Treat this as a playable testbed for iterating on your card combinations, not a finished game.

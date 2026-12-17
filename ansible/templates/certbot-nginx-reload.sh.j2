@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# Only reload Nginx after the game site's certificate was renewed.
+case " ${RENEWED_DOMAINS:-} " in
+    *" {{ wf_https_domain }} "*) nginx -t && systemctl reload nginx.service ;;
+esac

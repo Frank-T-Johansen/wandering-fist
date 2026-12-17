@@ -9,10 +9,23 @@
     wf_state: /var/lib/wandering-fist
     wf_listen_host: '127.0.0.1'
     wf_port: 8080
-    wf_secure_cookie: false
+    # Public deployment is the default. Use -e wf_https=false for local testing.
+    wf_https: true
+    wf_https_domain: wander.ymera.com
+    wf_acme_email: ''
+    wf_acme_webroot: /var/www/html/wandering-fist-acme
+    wf_nginx_ipv6: "{{ (ansible_all_ipv6_addresses | default([]) | length) > 0 }}"
+    wf_secure_cookie: "{{ wf_https | bool }}"
     # Explicitly opt in to binding cleartext HTTP outside loopback.
     wf_allow_remote_http: false
     wf_health_host: "{{ '127.0.0.1' if wf_listen_host == '0.0.0.0' else ('::1' if wf_listen_host == '::' else wf_listen_host) }}"
+    wf_https_files:
+      - ansible/tasks/https.yml
+      - ansible/tasks/nginx-config.yml
+      - ansible/templates/wandering-fist.nginx.conf.j2
+      - ansible/templates/certbot-nginx-reload.sh.j2
+      - ansible/templates/wandering-fist-certbot.service.j2
+      - ansible/templates/wandering-fist-certbot.timer
     wf_source_files:
       - go.mod
       - main.go
@@ -32,7 +45,7 @@
       delegate_to: localhost
       become: false
       run_once: true
-      loop: "{{ wf_source_files + ['ansible/templates/wandering-fist.service.j2'] }}"
+      loop: "{{ wf_source_files + ['ansible/templates/wandering-fist.service.j2'] + (wf_https_files if wf_https | bool else []) }}"
       register: wf_local_files
 
     - name: Require complete project directory before installation
@@ -54,10 +67,15 @@
           - wf_port | int <= 65535
           - wf_listen_host is match('^[0-9A-Fa-f:.]+$')
           - wf_listen_host in ['127.0.0.1', '::1'] or wf_allow_remote_http | bool
+          - not (wf_https | bool) or wf_listen_host == '127.0.0.1'
+          - not (wf_https | bool) or not (wf_allow_remote_http | bool)
+          - not (wf_https | bool) or wf_secure_cookie | bool
+          - not (wf_https | bool) or wf_https_domain is match('^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:[.][a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$')
+          - wf_acme_webroot == '/var/www/html/wandering-fist-acme'
           - wf_user is match('^[a-z_][a-z0-9_-]*$')
           - wf_root == '/opt/wandering-fist'
           - wf_state == '/var/lib/wandering-fist'
-        fail_msg: Use a systemd-based Fedora, Debian or Ubuntu host. Remote HTTP binding requires explicit opt-in.
+        fail_msg: Use a systemd-based Fedora, Debian or Ubuntu host. HTTPS requires a loopback-only Go listener, secure cookies and a valid DNS hostname. Remote HTTP binding requires explicit opt-in with HTTPS disabled.
   tasks:
     - name: Install compiler (Debian or Ubuntu)
       ansible.builtin.apt:
@@ -206,6 +224,10 @@
       delay: 2
       until: wf_health.status | default(0) == 200
       changed_when: false
+
+    - name: Install and configure public HTTPS
+      ansible.builtin.include_tasks: tasks/https.yml
+      when: wf_https | bool
 
   handlers:
     - name: Restart Wandering Fist

@@ -1,0 +1,190 @@
+---
+- name: Install Nginx and Certbot (Debian or Ubuntu)
+  ansible.builtin.apt:
+    name: [nginx, certbot, ca-certificates, curl]
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_os_family == 'Debian'
+
+- name: Install Nginx and Certbot (Fedora)
+  ansible.builtin.dnf:
+    name: [nginx, certbot, ca-certificates, curl, policycoreutils]
+    state: present
+  when: ansible_distribution == 'Fedora'
+
+- name: Allow Fedora's SELinux web-server policy to connect to the upstream
+  when: ansible_distribution == 'Fedora' and ansible_selinux.status | default('disabled') == 'enabled'
+  block:
+    - name: Inspect current SELinux reverse proxy setting
+      ansible.builtin.command: getsebool httpd_can_network_connect
+      register: wf_selinux_proxy
+      changed_when: false
+
+    - name: Enable SELinux reverse proxy connections persistently
+      ansible.builtin.command: setsebool -P httpd_can_network_connect on
+      when: "'--> on' not in wf_selinux_proxy.stdout"
+
+- name: Create ACME webroot (no private keys stored here)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - "{{ wf_acme_webroot }}"
+    - "{{ wf_acme_webroot }}/.well-known"
+    - "{{ wf_acme_webroot }}/.well-known/acme-challenge"
+
+- name: Restore default Fedora SELinux web-content labels
+  ansible.builtin.command:
+    argv: [restorecon, -R, "{{ wf_acme_webroot }}"]
+  changed_when: false
+  when: ansible_distribution == 'Fedora' and ansible_selinux.status | default('disabled') == 'enabled'
+
+- name: Inspect existing certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ wf_https_domain }}/fullchain.pem"
+    follow: true
+  register: wf_cert_before
+
+- name: Inspect existing key (do not read its contents)
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ wf_https_domain }}/privkey.pem"
+    follow: true
+    get_checksum: false
+    get_mime: false
+  register: wf_key_before
+
+- name: Determine whether TLS can already be configured
+  ansible.builtin.set_fact:
+    wf_tls_ready: "{{ wf_cert_before.stat.exists and wf_key_before.stat.exists }}"
+    wf_reload_for_cert: false
+
+- name: Bootstrap HTTP challenge or keep existing HTTPS live
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/nginx-config.yml"
+
+- name: Obtain or reuse publicly trusted Let's Encrypt certificate
+  ansible.builtin.command:
+    argv: "{{ ['certbot', 'certonly', '--webroot', '--webroot-path', wf_acme_webroot, '--cert-name', wf_https_domain, '--domain', wf_https_domain, '--server', 'https://acme-v02.api.letsencrypt.org/directory', '--non-interactive', '--agree-tos', '--keep-until-expiring'] + (['--email', wf_acme_email] if (wf_acme_email | length > 0) else ['--register-unsafely-without-email']) }}"
+  register: wf_certbot
+  changed_when: "'successfully received certificate' in (wf_certbot.stdout | lower) or 'new certificate deployed' in (wf_certbot.stdout | lower)"
+  # On failure the HTTP challenge server remains active, but does not expose
+  # the game until a valid certificate has been obtained.
+
+- name: Verify issued fullchain exists
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ wf_https_domain }}/fullchain.pem"
+    follow: true
+  register: wf_cert_after
+
+- name: Verify issued key exists
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ wf_https_domain }}/privkey.pem"
+    follow: true
+    get_checksum: false
+    get_mime: false
+  register: wf_key_after
+
+- name: Require both certificate and key before enabling TLS
+  ansible.builtin.assert:
+    that:
+      - wf_cert_after.stat.exists
+      - wf_key_after.stat.exists
+    fail_msg: "Certbot did not produce the expected certificate/key paths."
+
+- name: Enable TLS and detect renewed certificate
+  ansible.builtin.set_fact:
+    wf_tls_ready: true
+    wf_reload_for_cert: "{{ (wf_cert_before.stat.checksum | default('')) != wf_cert_after.stat.checksum }}"
+
+- name: Configure HTTPS listener and HTTP redirect
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/nginx-config.yml"
+
+- name: Create Certbot deploy hook directory
+  ansible.builtin.file:
+    path: /etc/letsencrypt/renewal-hooks/deploy
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Reload Nginx after this certificate is renewed
+  ansible.builtin.template:
+    src: certbot-nginx-reload.sh.j2
+    dest: /etc/letsencrypt/renewal-hooks/deploy/50-wandering-fist-nginx
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Discover installed distribution Certbot renewal timers
+  ansible.builtin.command: systemctl list-unit-files --type=timer --no-legend --no-pager certbot.timer certbot-renew.timer
+  register: wf_certbot_timers
+  changed_when: false
+
+- name: Select packaged Certbot renewal timer
+  ansible.builtin.set_fact:
+    wf_certbot_timer: "{{ (wf_certbot_timers.stdout | regex_findall('(?m)^(certbot(?:-renew)?[.]timer)[ \\t]')) | first | default('') }}"
+
+- name: Enable distribution certificate renewal timer
+  ansible.builtin.systemd:
+    name: "{{ wf_certbot_timer }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: wf_certbot_timer | length > 0
+
+- name: Install fallback renewal schedule if distribution has no timer
+  when: wf_certbot_timer | length == 0
+  block:
+    - name: Install dedicated renewal service
+      ansible.builtin.template:
+        src: wandering-fist-certbot.service.j2
+        dest: /etc/systemd/system/wandering-fist-certbot.service
+        owner: root
+        group: root
+        mode: '0644'
+    - name: Install dedicated renewal timer
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/templates/wandering-fist-certbot.timer"
+        dest: /etc/systemd/system/wandering-fist-certbot.timer
+        owner: root
+        group: root
+        mode: '0644'
+    - name: Enable dedicated renewal timer
+      ansible.builtin.systemd:
+        name: wandering-fist-certbot.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+- name: Verify HTTPS certificate trust, hostname and proxied health endpoint
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --noproxy
+      - '*'
+      - --resolve
+      - "{{ wf_https_domain }}:443:127.0.0.1"
+      - --fail
+      - --silent
+      - --show-error
+      - --max-time
+      - '15'
+      - "https://{{ wf_https_domain }}/healthz"
+  register: wf_https_health
+  changed_when: false
+
+- name: Verify HTTP redirects to the requested HTTPS hostname
+  ansible.builtin.uri:
+    url: http://127.0.0.1/healthz
+    headers:
+      Host: "{{ wf_https_domain }}"
+    follow_redirects: none
+    status_code: 301
+    use_proxy: false
+  register: wf_http_redirect
+  changed_when: false
+  failed_when: wf_http_redirect.status | default(0) != 301 or wf_http_redirect.location | default('') != 'https://' ~ wf_https_domain ~ '/healthz'

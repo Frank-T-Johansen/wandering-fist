@@ -1,0 +1,50 @@
+---
+# Validate before loading. On failure restore the previous file (or remove the
+# newly created one), keeping existing unrelated virtual hosts untouched.
+- name: Install and validate Wandering Fist virtual host
+  block:
+    - name: Render Nginx virtual host
+      ansible.builtin.template:
+        src: wandering-fist.nginx.conf.j2
+        dest: /etc/nginx/conf.d/wandering-fist.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      register: wf_nginx_config
+
+    - name: Check entire Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Enable and start Nginx
+      ansible.builtin.systemd:
+        name: nginx.service
+        enabled: true
+        state: started
+
+    - name: Reload Nginx if virtual host or certificate changed
+      ansible.builtin.systemd:
+        name: nginx.service
+        state: reloaded
+      when: wf_nginx_config.changed or (wf_reload_for_cert | default(false) | bool)
+  rescue:
+    - name: Restore previous virtual host after a failed configuration check
+      ansible.builtin.copy:
+        src: "{{ wf_nginx_config.backup_file }}"
+        dest: /etc/nginx/conf.d/wandering-fist.conf
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+      when: wf_nginx_config.changed | default(false) and wf_nginx_config.backup_file is defined
+
+    - name: Remove newly created virtual host if configuration failed
+      ansible.builtin.file:
+        path: /etc/nginx/conf.d/wandering-fist.conf
+        state: absent
+      when: wf_nginx_config.changed | default(false) and wf_nginx_config.backup_file is not defined
+
+    - name: Report original Nginx failure
+      ansible.builtin.fail:
+        msg: "Nginx setup failed; check existing virtual hosts and port conflicts: {{ ansible_failed_result.stderr | default(ansible_failed_result.msg | default('see previous task')) }}"

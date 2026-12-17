@@ -1,0 +1,68 @@
+# Managed by Ansible. Certbot uses webroot; it does not edit this file.
+{% if wf_tls_ready | bool %}
+limit_req_zone $binary_remote_addr zone=wf_requests:10m rate=15r/s;
+limit_conn_zone $binary_remote_addr zone=wf_connections:10m;
+{% endif %}
+
+server {
+    listen 80;
+{% if wf_nginx_ipv6 | bool %}
+    listen [::]:80;
+{% endif %}
+    server_name {{ wf_https_domain }};
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ wf_acme_webroot }};
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+{% if wf_tls_ready | bool %}
+        return 301 https://{{ wf_https_domain }}$request_uri;
+{% else %}
+        # No game or credentials served before trusted TLS is available.
+        return 503;
+{% endif %}
+    }
+}
+
+{% if wf_tls_ready | bool %}
+server {
+    listen 443 ssl;
+{% if wf_nginx_ipv6 | bool %}
+    listen [::]:443 ssl;
+{% endif %}
+    server_name {{ wf_https_domain }};
+    server_tokens off;
+    ssl_certificate /etc/letsencrypt/live/{{ wf_https_domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ wf_https_domain }}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:wf_tls:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    client_max_body_size 8k;
+    client_header_timeout 10s;
+    client_body_timeout 10s;
+    send_timeout 20s;
+    limit_req zone=wf_requests burst=30 nodelay;
+    limit_req_status 429;
+    limit_conn wf_connections 20;
+    limit_conn_status 429;
+
+    location / {
+        proxy_pass http://127.0.0.1:{{ wf_port }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 20s;
+        proxy_send_timeout 20s;
+    }
+}
+{% endif %}

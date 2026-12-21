@@ -123,3 +123,8 @@
   .combat-actions .status-live{flex:1}
   .combat-card{flex-basis:152px;min-width:152px}
 }
+
+/* About uses the existing readable reference-page style. */
+.about{max-width:760px;margin-inline:auto}
+.about a{color:var(--gold);text-underline-offset:.2em;overflow-wrap:anywhere}
+.about a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}

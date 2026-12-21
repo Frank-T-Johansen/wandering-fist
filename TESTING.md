@@ -82,3 +82,7 @@ Offline frontend regressions cover the compact layout markup, all stance and gea
 ## v0.3.3 encounter-completion hotfix
 
 Restored the shared `lastRound` renderer inadvertently removed in v0.3.2. The offline frontend regression reproduces the original error with a mocked successful Hermit’s Breathing Lesson action, then checks the resolved encounter, deck navigation, saved-aftermath rendering and continuation to encounter two. It also exercises reward and aftermath rendering with and without a fight summary. No server or save-format changes.
+
+## v0.3.4 About page
+
+Offline frontend tests verify the rightmost About navigation button, game description, GPL v3.0 notice, GitHub link, AI acknowledgment, and navigation back to an existing journey or the initial screen with no save changes.

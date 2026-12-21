@@ -146,6 +146,19 @@ async function testEncounterCompletion(){
     assert.match(appElement.innerHTML,/Encounter 2 of 16/);
     assert.match(statsElement.innerHTML,/1\/49/);
     assert.equal(calls,2);
+    // About is the rightmost navigation tab, accessible without modifying a save.
+    const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
+    assert.match(index,/data-view="about" class="nav">About<\/button><\/nav>/);
+    const saved=JSON.stringify(nextRoad);
+    nav('about');
+    assert.match(appElement.innerHTML,/The Wandering Fist/);
+    assert.match(appElement.innerHTML,/GNU General Public License v3\.0/);
+    assert.match(appElement.innerHTML,/href="https:\/\/github\.com\/Frank-T-Johansen\/wandering-fist" target="_blank" rel="noopener noreferrer"/);
+    assert.match(appElement.innerHTML,/AI was used extensively/);
+    nav('game');
+    assert.match(appElement.innerHTML,/Encounter 2 of 16/);
+    assert.equal(JSON.stringify(nextRoad),saved);
+    assert.equal(calls,2);
     // Both aftermath and reward use the same summary, with or without a fight.
     const fight={round:2,enemyDamage:4,playerDamage:1,playerVitality:19,enemyVitality:0};
     const battleResult={...resolved,encounter:'watch',lastFight:fight};
@@ -158,5 +171,11 @@ async function testEncounterCompletion(){
         assert.match(appElement.innerHTML,/Decline reward/);
         assert.equal(appElement.innerHTML.includes('Round 2 resolved:'),!!lastFight);
     }
+    t.set(c,null);
+    nav('about');
+    assert.match(appElement.innerHTML,/AI-assisted development/);
+    nav('game');
+    assert.match(appElement.innerHTML,/Begin journey/);
+    assert.equal(calls,2);
 }
-testEncounterCompletion().then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat and encounter-completion checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+testEncounterCompletion().then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

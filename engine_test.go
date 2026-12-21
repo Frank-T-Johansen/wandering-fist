@@ -17,7 +17,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 127 || len(c.Encounters) != 110 || len(c.Items) != 25 {
+	if len(c.Abilities) != 127 || len(c.Encounters) != 110 || len(c.Items) != 27 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -402,7 +402,7 @@ func TestUndoSequence(t *testing.T) {
 	}
 }
 
-func TestSevenCardHandAndUndoBoundary(t *testing.T) {
+func TestBaseHandAndUndoBoundary(t *testing.T) {
 	c := testCatalog(t)
 	s := c.newRun(21)
 	if err := c.act(s, Action{Type: "undo"}); err == nil {
@@ -413,7 +413,7 @@ func TestSevenCardHandAndUndoBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := s.Combat
-	if len(f.Hand) != 7 || len(f.Draw) != 5 || f.Player.Energy != baseRegenEnergy || f.MaxEnergy != baseMaxEnergy {
+	if len(f.Hand) != handSize || len(f.Draw) != len(s.Deck)-handSize || f.Player.Energy != baseRegenEnergy || f.MaxEnergy != baseMaxEnergy {
 		t.Fatal("wrong opening draw")
 	}
 	for _, card := range f.Hand {
@@ -431,7 +431,7 @@ func TestSevenCardHandAndUndoBoundary(t *testing.T) {
 	if err := c.act(s, Action{Type: "end_round"}); err != nil {
 		t.Fatal(err)
 	}
-	if f.Round != 2 || len(f.Hand) != 7 || f.Player.Energy != wantEnergy {
+	if f.Round != 2 || len(f.Hand) != handSize || f.Player.Energy != wantEnergy {
 		t.Fatal("wrong second round")
 	}
 	seen := map[int]bool{}
@@ -620,7 +620,7 @@ func TestStancesInOpeningHand(t *testing.T) {
 	if len(stances) != 7 {
 		t.Fatal("unexpected stance catalog size")
 	}
-	for _, n := range []int{0, 1, 3, 7, 9} {
+	for _, n := range []int{0, 1, 3, 6, 7, 9} {
 		for seed := int64(0); seed < 12; seed++ {
 			s := c.newRun(seed)
 			// Include all seven designs, an upgraded copy, and duplicate instances.
@@ -669,7 +669,7 @@ func TestStancesInOpeningHand(t *testing.T) {
 			}
 			checkPiles()
 			// Leave all cards unplayed. Round two must first consume the
-			// existing draw pile, and draw only seven even with >7 stances.
+			// existing draw pile, and draw only the normal hand size even with extra stances.
 			remaining := append([]Card{}, f.Draw...)
 			f.Enemy.Attack = Grid{}
 			if err := c.endRound(s); err != nil {
@@ -805,5 +805,76 @@ func TestIndependentTravelPilesAndJustInTimeDraw(t *testing.T) {
 	if s.drawRoad(&pile, &discard) != "a" || len(discard) != 2 || s.RandomCounter != counter { t.Fatal("premature reshuffling") }
 	if got := s.drawRoad(&pile, &discard); (got != "b" && got != "c") || len(discard) != 0 || len(pile) != 1 || s.RandomCounter == counter {
 		t.Fatal("failed to recycle only when empty")
+	}
+}
+
+func TestUpgradedEnemyPatterns(t *testing.T) {
+	c := testCatalog(t)
+	p, err := c.pattern([]string{"straight_punch+"}, 5)
+	if err != nil || p.Attack[4] != 6 || p.Energy != 3 || len(p.Played) != 1 || !p.Played[0].Card.Upgraded {
+		t.Fatal("upgraded fixed enemy technique", p, err)
+	}
+	p, err = c.pattern([]string{"jump+", "high_chop+", "somersault_kick+@TM"}, 4)
+	if err != nil || p.Attack[1] != 6 || p.Energy != 0 || len(p.Played) != 3 || p.Played[2].Target != "TM" || !p.Played[2].Card.Upgraded {
+		t.Fatal("upgraded and targeted enemy technique", p, err)
+	}
+	// Every regular mid/late pattern must actually spend the extra budget,
+	// and include upgraded attacking techniques, not merely extra capacity.
+	for _, e := range c.Encounters {
+		if e.Kind != "combat" { continue }
+		wantBudget, minSpend, minUpgradedAttacks := 0, 0, 0
+		switch e.Chapter {
+		case "2": wantBudget, minSpend, minUpgradedAttacks = 7, 5, 1
+		case "3": wantBudget, minSpend, minUpgradedAttacks = 8, 6, 2
+		}
+		if wantBudget > 0 && e.EnemyEnergy != wantBudget {
+			t.Fatal("enemy budget", e.ID, e.EnemyEnergy)
+		}
+		for _, seq := range e.Patterns {
+			turn, err := c.pattern(seq, e.EnemyEnergy)
+			if err != nil { t.Fatal(e.ID, seq, err) }
+			n := 0
+			for _, play := range turn.Played {
+				if !play.Card.Upgraded { continue }
+				if wantBudget == 0 { t.Fatal("early/shared/final pattern unexpectedly upgraded", e.ID) }
+				a := c.ability(play.Card)
+				for _, v := range a.Attack {
+					if v > 0 { n++; break }
+				}
+				if a.TargetAmount > 0 && a.Attack == (Grid{}) { n++ }
+			}
+			if n < minUpgradedAttacks || e.EnemyEnergy-turn.Energy < minSpend {
+				t.Fatal("underpowered intended pattern", e.ID, seq, turn.Energy, n)
+			}
+		}
+	}
+}
+
+func TestMixedLearnRewards(t *testing.T) {
+	c := testCatalog(t)
+	for _, tc := range []struct {
+		fx string
+		rarities []string
+	}{
+		{"learn:rare:3", []string{"rare", "uncommon", "common"}},
+		{"learn:uncommon:3", []string{"uncommon", "common", "common"}},
+		{"learn:common:3", []string{"common", "common", "common"}},
+		{"learn:rare:1", []string{"rare"}},
+		{"learn:rare:2", []string{"rare", "uncommon"}},
+	} {
+		for seed := int64(0); seed < 12; seed++ {
+			s := c.newRun(seed)
+			if err := c.effects(s, tc.fx); err != nil { t.Fatal(err) }
+			if s.Reward == nil || len(s.Reward.Offers) != len(tc.rarities) {
+				t.Fatal("wrong reward size", tc.fx, s.Reward)
+			}
+			seen := map[string]bool{}
+			for i, id := range s.Reward.Offers {
+				if seen[id] || c.Abilities[id].Rarity != tc.rarities[i] {
+					t.Fatal("wrong reward rarities or duplicate offers", tc.fx, s.Reward.Offers)
+				}
+				seen[id] = true
+			}
+		}
 	}
 }

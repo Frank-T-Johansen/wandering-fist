@@ -10,7 +10,7 @@ const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}
 const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 const ability = {id:'tiger',name:'Tiger Prowl Stance',rarity:'common',category:'stance',cost:2,affinity:40,attack:zero(),defense:zero(),next:0,persistent:0,targetRule:'fixed',stanceSynergy:32,stanceAttack:40,stanceDefense:0,upgradeKind:'stance_attack',upgradeMask:16,flavor:'Maintain pressure.'};
 const strike = {...ability,id:'wide',name:'Wide Attack',category:'strike',stanceSynergy:0,stanceAttack:0,attack:[0,0,0,2,0,2,0,0,0]};
@@ -68,7 +68,7 @@ s.combat.armor=player.armor;
 s.combat.maxEnergy=5;s.combat.regenEnergy=3;
 const gearHTML=t.combat();
 assert.match(gearHTML,/4\/5 energy/);
-assert.match(gearHTML,/Next round: 5/);
+assert.match(gearHTML,/Next round: 5 · Draw 6/);
 assert.deepEqual(synergyLabels(gearHTML),[...stanceLabels,'Gear armor']);
 // The compact view retains all gameplay grids and controls, including card info.
 assert.match(gearHTML,/class="combat-overview"><div class="combat-layout">/);
@@ -111,6 +111,24 @@ assert.match(t.equipment(),/Travel healing<\/small><strong>\+1/);
 s.deck=[];s.shop={profile:'roadside',item:'boots',offers:[],used:[]};s.phase='shop';s.inventory=[];
 assert.match(t.shop(),/Equipment for sale/);
 assert.match(t.shop(),/data-choice="item" data-item="boots"/);
+// Counts include duplicate copies, upgrades, and union of overlapping masks.
+c.abilities.wide={...strike,next:8,persistent:8,upgradeKind:'next',upgradeMask:128};
+c.abilityOrder=['tiger','wide'];s.deck=[card,{id:2,ability:'wide',upgraded:true},{id:3,ability:'wide'}];
+const counts=t.synergyCounts(s.deck.map(t.actual));
+assert.equal(counts.used.join(','),'0,0,0,3,0,3,0,0,0');
+assert.equal(counts.given.join(','),'0,0,0,2,0,1,0,1,0');
+assert.match(t.collection(true),/Synergy overview · 3 cards/);
+assert.match(t.collection(true),/Synergies used/);
+assert.match(t.collection(true),/Synergies given/);
+assert.match(t.collection(false),/Synergy overview · 2 designs/);
+assert.match(t.effects('learn:rare:3'),/1 rare, 1 uncommon, 1 common/);
+assert.match(t.effects('learn:uncommon:3'),/1 uncommon, 2 common/);
+assert.match(t.effects('learn:common:3'),/3 common techniques/);
+c.items.trousers={...boots,id:'trousers',slot:'pants',handSize:1,maxEnergy:0,travelHeal:0};
+s.equipped.pants='trousers';s.inventory=['boots','trousers'];
+assert.match(t.equipment(),/Cards per round<\/small><strong>7/);
+assert.match(t.equipment(),/\+1 card per round/);
+s.equipped={boots:'boots'};s.inventory=['boots'];
 // A successful event action must render the aftermath even without a fight result.
 async function testEncounterCompletion(){
     const gift={id:'gift_of_breath',name:'The Hermit’s Breathing Lesson',kind:'event',chapter:'1',aLabel:'Accept the public humiliation',aCost:0,aFace:{min:2},aEffects:'face:-2;item:breathing_vest',bLabel:'Decline and continue',bCost:0,bEffects:'',description:'A lesson in humility.'};
@@ -162,14 +180,14 @@ async function testEncounterCompletion(){
     assert.match(appElement.innerHTML,/href="https:\/\/github\.com\/Frank-T-Johansen\/wandering-fist\/pulls"/);
     nav('help');
     assert.match(appElement.innerHTML,/All stance cards in your deck appear in the opening hand/);
-    assert.match(appElement.innerHTML,/if you own more than seven, the opening hand expands/);
+    assert.match(appElement.innerHTML,/if you own more stances than your hand-size limit, the opening hand expands/);
     // Rules are a complete, read-only reference, including the current stance and gear systems.
     const rulesHTML=appElement.innerHTML;
     for(const section of ['journey','round','cards','synergy','stances','gear','damage','rewards']){
         assert.equal((rulesHTML.match(new RegExp('id="rules-'+section+'"','g'))||[]).length,1);
         assert.match(rulesHTML,new RegExp('href="#rules-'+section+'"'));
     }
-    for(const term of ['Maximum energy','Energy regeneration','Travel healing','Victory healing','Opening synergy','Wear-out armor','Renewing armor','Only one stance can be active','History only','Face 0–3','Face 7–10','Face 6 or higher','knockout-only','min(4, 2 + 3) = 4','Focus Wraps','Breathing Vest','eight cards']){
+    for(const term of ['Maximum energy','Energy regeneration','Travel healing','Victory healing','Opening synergy','Wear-out armor','Renewing armor','Only one stance can be active','History only','Face 0–3','Face 7–10','Face 6 or higher','knockout-only','min(4, 2 + 3) = 4','Focus Wraps','Breathing Vest','eight cards','Hand size','Practice Trousers','Flowing Form Wraps','one rare, one uncommon and one common']){
         assert.ok(rulesHTML.toLowerCase().includes(term.toLowerCase()),'Missing rules detail: '+term);
     }
     assert.doesNotMatch(rulesHTML,/undefined/);

@@ -194,3 +194,53 @@ func TestExistingCombatEnergyCapacity(t *testing.T) {
 		t.Fatal("undo after capacity update failed",err)
 	}
 }
+
+func TestHandSizeEquipment(t *testing.T) {
+	c := testCatalog(t)
+	e := c.Encounters["bridge_toll_bully"]
+	for _, tc := range []struct {
+		items []string
+		hand, max, regen int
+	}{
+		{nil, 6, 4, 3},
+		{[]string{"practice_trousers"}, 7, 4, 3},
+		{[]string{"flowing_form_wraps"}, 7, 4, 3},
+		{[]string{"practice_trousers", "flowing_form_wraps"}, 8, 4, 3},
+		{[]string{"practice_trousers", "focus_wraps"}, 7, 5, 3},
+	} {
+		s := c.newRun(30)
+		for _, id := range tc.items { c.acquire(s, id) }
+		if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+		f := s.Combat
+		if len(f.Hand) != tc.hand || f.HandSize != tc.hand || f.MaxEnergy != tc.max || f.RegenEnergy != tc.regen {
+			t.Fatal("incorrect equipped hand size or energy", tc.items, f)
+		}
+		f.Enemy.Attack = Grid{}
+		if err := c.endRound(s); err != nil { t.Fatal(err) }
+		if len(f.Hand) != tc.hand || len(f.Hand)+len(f.Draw)+len(f.Discard) != len(s.Deck) {
+			t.Fatal("next-round draw or card conservation failed", tc.items)
+		}
+	}
+}
+
+func TestLegacyHandSizeTransition(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(31)
+	if err := c.startCombat(s, c.Encounters["bridge_toll_bully"]); err != nil { t.Fatal(err) }
+	// An older save has no hand-size field and has already dealt seven cards.
+	f := s.Combat
+	f.HandSize = 0
+	f.Hand = append(f.Hand, f.Draw[0])
+	f.Draw = f.Draw[1:]
+	server := &Server{catalog:c, dir:t.TempDir()}
+	if err := server.save("hand-test",s); err != nil { t.Fatal(err) }
+	resumed, err := server.read("hand-test")
+	if err != nil { t.Fatal(err) }
+	f = resumed.Combat
+	if len(f.Hand) != 7 { t.Fatal("migration changed the unresolved hand") }
+	f.Enemy.Attack = Grid{}
+	if err := c.endRound(resumed); err != nil { t.Fatal(err) }
+	if f.HandSize != 6 || len(f.Hand) != 6 {
+		t.Fatal("legacy save did not pick up new hand size on next draw")
+	}
+}

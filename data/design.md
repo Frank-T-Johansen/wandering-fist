@@ -81,7 +81,7 @@ Suggested symbol language: attack = red numbers, defense = blue numbers, affinit
 
 1. At the start of an encounter, shuffle the player's current deck (including upgrades). Initialize the encounter opponent with its listed vitality. The player's current vitality persists from travel.
 2. At combat start, regenerate energy (base 3) from zero, capped at the energy reserve (base maximum 4). At later rounds, add regenerated energy to unspent energy, capped at maximum. Reset attack, defense and round masks; reapply the current stance and active gear armor. First-round equipment synergy seeds persistent synergy and history only in round one.
-3. Draw seven cards. In the first round of each fight, put every stance card from the shuffled deck into the opening hand, including upgraded and duplicate copies, then fill any remaining slots from the draw pile. If there are more than seven stances, take all of them; later rounds use the normal seven-card limit. If the draw pile runs out, shuffle the discard pile and continue drawing. Cards in the current hand or already played this round do not enter that reshuffle.
+3. Draw six cards plus any equipped hand-size bonuses. In the first round of each fight, put every stance card from the shuffled deck into the opening hand, including upgraded and duplicate copies, then fill any remaining slots from the draw pile. If there are more stances than the equipped hand-size limit, take all of them; later rounds use the equipped limit. If the draw pile runs out, shuffle the discard pile and continue drawing. Cards in the current hand or already played this round do not enter that reshuffle.
 4. For solo prototype play, reveal the opponent's scripted attack and defense intent for this round (see §8).
 5. Play cards from hand in any order, as long as the effective cost is affordable and any target rule is satisfied. Each card is played once; there are no interrupts or card-draw effects in v0.1. Choose a target at play time if required.
    In the browser, Undo reverses the last played card and restores the previous combat state; repeat until no cards have been played. Once the round is resolved, its choices cannot be undone.
@@ -113,7 +113,7 @@ Examples:
 - With active TL and TR, Crescent Kick (affinity TL TR, base cost 2) costs zero.
 - Horse Form gives persistent ML and MR. A following Wide Attack costs zero; later lateral techniques in the same round also receive their applicable discounts.
 
-Zero cost is deliberately allowed to reward fluent combinations. The normal seven-card hand provides a natural limit on the number of cards per round, even if all become free (an opening hand with more than seven stances is the exception). If later expansions add drawing, card recovery or replay effects, infinite-loop prevention must be designed before adding those effects.
+Zero cost is deliberately allowed to reward fluent combinations. The normal six-card hand (plus equipped bonuses) provides a natural limit on the number of cards per round, even if all become free (an opening hand with more stances than the hand limit is the exception). If later expansions add drawing, card recovery or replay effects, infinite-loop prevention must be designed before adding those effects.
 
 ### 5.3 Synergy history (special targeting only)
 
@@ -177,7 +177,7 @@ Player attack     Player defense
 
 Suppose the opponent attacks TM for 3, MR for 4 and BM for 5, and has defense 2 in TM only. The player suffers `(3−1) + (4−1) + (5−4) = 6` damage. The opponent suffers `4−2 = 2` damage. The two outcomes are simultaneous.
 
-Persistent example with a five-energy reserve: Horse Form (2 energy) produces persistent ML/MR. Wide Attack (base 2) then costs 0 because both cells overlap. Double Palm (base 2) also costs 0: Wide Attack's immediate BM output did not erase Horse Form's persistent effect. There are still 3 energy, but at most four cards remain in the seven-card hand. This is the kind of sequence worth building a deck around.
+Persistent example with a five-energy reserve: Horse Form (2 energy) produces persistent ML/MR. Wide Attack (base 2) then costs 0 because both cells overlap. Double Palm (base 2) also costs 0: Wide Attack's immediate BM output did not erase Horse Form's persistent effect. There are still 3 energy, but at most three cards remain in the base six-card hand. This is the kind of sequence worth building a deck around.
 
 ## 7. Ability catalog and progression
 
@@ -221,7 +221,7 @@ These names are suggested archetypes, not card restrictions. Any learned techniq
 
 ### Learning, upgrading and forgetting
 
-- `learn:rarity:3` means offer three distinct randomly selected designs of exactly that rarity; choose one to add, or decline all. Return unchosen designs to the pool. Starter designs are not offered unless a future event explicitly names one. The pool is a catalog, not a depleted run-wide deck.
+- `learn:rarity:3` means offer three distinct randomly selected designs: rare = one rare, one uncommon, one common; uncommon = one uncommon, two common; common = three common. Choose one to add, or decline all. A shorter offer fills the highest tier first, then lower tiers. Return unchosen designs to the pool. Starter designs are not offered unless a future event explicitly names one. The pool is a catalog, not a depleted run-wide deck.
 - `learn_named:id` offers the specified card, which may be accepted or declined. Multiple copies of a technique are legal. Physical games need duplicate copies, sleeves with paper inserts, or a technique reference card plus numbered proxy tokens. Each copy is independently upgradeable.
 - `upgrade:1` lets the player select one not-yet-upgraded card instance in their deck. Apply its listed upgrade once; the original card ID and rarity stay unchanged. Upgrades can be declined and never stack on the same copy.
 - `remove:1` lets the player permanently remove one owned card instance, as long as the deck remains at least eight cards. This includes starter cards. Removal is optional.
@@ -233,7 +233,7 @@ The CSV encodes only one upgrade per design to limit printed rules overhead. An 
 
 All 55 combat encounters contain scripted sequences using actual ability IDs, including the same energy and synergy rules as the player. This avoids needing a separate enemy rules system or a full second deck in the first prototype.
 
-At combat start, begin with the first listed pattern from the encounter's `opponent_patterns`. Advance cyclically through its listed patterns each round, wrapping to the start. A pattern is the complete enemy turn. The enemy has its own listed energy budget: five in early chapters, six for Chapter 3 regular opponents, and eight for final bosses. It plays its listed techniques in order, without drawing a hand. All listed patterns are legal and fit the energy budget. Patterns do not use upgraded cards or combat-long stances.
+At combat start, begin with the first listed pattern from the encounter's `opponent_patterns`. Advance cyclically through its listed patterns each round, wrapping to the start. A pattern is the complete enemy turn. The enemy has its own listed energy budget: five for Chapter 1, seven for Chapter 2, eight for Chapter 3 and eight for final bosses; shared encounters retain their listed budgets. It plays its listed techniques in order, without drawing a hand. All listed patterns are legal and fit the energy budget. Chapter 2 patterns include one upgraded attacking technique; Chapter 3 patterns include two. They also use longer sequences, spending at least five and six energy respectively. A trailing + on a card ID applies its normal refinement before calculating its cost and effects. Early, shared and final patterns remain unchanged. Patterns do not use combat-long stances.
 
 **Default solo intent:** reveal the chosen pattern and compute its final attack and defense totals before the player's turn. This deliberately resembles telegraphed intent in a deckbuilder, avoids hidden bookkeeping in a physical game and is suitable for testing combat arithmetic. A future difficulty mode could reveal only the dominant attack row, only the opening technique, or hide the entire pattern. The browser can support these modes without changing the ability data.
 
@@ -378,7 +378,8 @@ gold/Face cost; Face-cost choices require enough Face to pay the full cost.
 | `armor_grid` | Defense contribution, using the familiar 3×3 grid |
 | `armor_mode` | `wear` (per-zone exhaustion after damage), `renew` (no exhaustion) |
 | `max_energy` | Additional energy reserve (+0 or +1) |
-| `regen_energy` | Additional energy regenerated per later round (+0 or +1) |
+| `regen_energy` | Additional energy regenerated each round (+0 or +1) |
+| `hand_size` | Additional cards drawn each round (+0 or +1); cannot be combined with energy modifiers on the same item |
 | `travel_heal` | Vitality restored on travel, capped at 20 |
 | `victory_heal` | Vitality recovered after a combat victory |
 | `opening_synergy` | Up to one zone of persistent first-round synergy; maximum five distinct zones across all slots |
@@ -387,7 +388,7 @@ gold/Face cost; Face-cost choices require enough Face to pay the full cost.
 Energy equation: every round starts at min(maximum energy, previously
 unspent energy + regeneration). The previously unspent value is zero in
 the opening round.
-Equipment energy modifiers remain active even after the item's armor wears out.
+Equipment energy and hand-size modifiers remain active even after the item's armor wears out. Practice Trousers and Flowing Form Wraps each provide +1 hand size; with both equipped, draw eight cards.
 Opening synergy does not persist into round two. At Face 6+ the normal shop
 discount applies to items as well. No item changes the enemy's energy budget.
 
@@ -402,13 +403,13 @@ discount applies to items as well. No item changes the enemy's energy budget.
 | `opponent`, `vitality`, `round_limit` | Combatant name, maximum/starting vitality, round cap |
 | `enemy_energy`, `knockout_only` | Independent energy budget, default 5; true requires a knockout for victory |
 | `forced_min_face`, `forced_max_face` | Optional inclusive bounds that make an offered combat card mandatory |
-| `opponent_patterns` | Semicolon-delimited alternative turns; `>` separates ordered card IDs; optional `@ZONE` supplies target |
+| `opponent_patterns` | Semicolon-delimited alternative turns; `>` separates ordered card IDs; optional `+` refines a card; optional `@ZONE` supplies target |
 | `win_or_a_effects` | Effects on combat victory, or primary action effects for noncombat |
 | `loss_effects` | Combat non-win effects, blank for noncombat |
 | `option_b_label`, `option_b_cost`, `option_b_effects` | Alternative noncombat action (blank label means no B option) |
 | `option_a_min_face`, `option_a_max_face`, `option_b_min_face`, `option_b_max_face` | Optional inclusive Face bounds for each choice; blank = unrestricted |
 
-Example pattern: `jump>high_chop>somersault_kick@TM`.
+Example pattern: `jump+>high_chop+>somersault_kick+@TM`.
 
 Effects are semicolon-separated and applied in listed order. Each token has colon-separated fields:
 
@@ -472,7 +473,7 @@ The CSVs were structurally validated: IDs are unique, all named technique refere
 | Persistent multi-zone discounts create automatic free turns | Average effective energy cost, free cards/round | Reduce output masks or increase stance cost |
 | Broad defense plus visible intent trivializes fights | Win rate and vitality lost with full information | Reduce guard values or reveal partial intent only |
 | Early defense-heavy hands cannot win within round limits | Frequency of hands without adequate attack | Adjust starter copies, starting draw or round cap |
-| Seven-card hand may make stance discounts too powerful or too reliable | How often a stance has enough followers | Increase stance defense or change starting deck mix |
+| Six-card hand plus equipment may still make stance discounts too powerful or too reliable | How often a stance has enough followers | Increase stance defense or change starting deck mix |
 | Deck thinning dominates learning | Win rate at deck sizes 8–20 | Raise removal price or limit frequency |
 | Too much travel avoidance leads to easy or boring progression | Fight frequency across three-choice runs | Add chapter gate challenge or reward better combat |
 | Face and gold are too easy to accumulate or too punishing to lose | Gold at shops, Face at final challenge | Change fees, rewards, shop discount threshold |
@@ -492,3 +493,29 @@ First playtest with the 12 starter cards against Village Sparring Ring and Bridg
 - Weapons, distinct player characters, multiplayer, and RPG-specific mechanics are deferred.
 
 The aim for the next revision is not more content, but finding which of these decisions make the sequencing system tactically interesting while keeping a physical turn fast and intuitive.
+
+
+### Synergy incidence and balance
+
+The collection overview counts each card once per affinity zone (Synergies used)
+and once per zone in the union of its immediate, all-round and combat-long
+outputs (Synergies given). History is not an independent output and equipment
+is excluded. Deck counts include every copy and its refinement; the Techniques
+page counts every base design once. These counts are independent of filters and
+describe possible combinations, not the frequency of actual discounts in play.
+
+Run `python3 tests/catalog_balance.py` to reproduce the catalogue analysis and
+independently evaluate the strength of every enemy pattern. For the 127 base
+designs, the two matrices (top to bottom, left to right) are:
+
+| Row | Affinity | Outgoing synergy |
+|---|---|---|
+| High | 8 / 28 / 8 | 15 / 43 / 13 |
+| Middle | 26 / 42 / 26 | 29 / 30 / 29 |
+| Low | 9 / 37 / 9 | 8 / 43 / 9 |
+
+The two center-row side zones are close to balanced. Middle center has the
+largest demand (42 affinities versus 30 suppliers). High center has the largest
+surplus (43 suppliers versus 28 affinities). These are static counts, not a
+recommendation to remove or add any specific technique; revisit once playtest
+statistics are available.

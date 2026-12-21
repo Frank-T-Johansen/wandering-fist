@@ -94,3 +94,33 @@ All stance copies are included in the first hand, with ordinary cards filling to
 ## v0.3.6 rules reference
 
 Reorganized the in-game Rules page to match the existing journey, combat, opening-hand stance, equipment, targeting and reward mechanics. Added navigation and content checks for all eight reference sections, including rules accessible before a journey and return to an unchanged save. No backend, balance, card catalog or save-format changes.
+
+
+## v0.3.7 — middle/late combat, hand size, rewards and synergy analysis
+
+Chapter 2 regular opponents have 7 energy, Chapter 3 opponents 8. Every
+Chapter 2 pattern now includes an upgraded attacking technique, and every
+Chapter 3 pattern includes two. Final bosses, early opponents and shared
+encounters retain their scripts. Independent CSV evaluation compared the old
+and new patterns (means; raw attack/defense before opposing defense):
+
+| Chapter | Patterns | Energy spent old → new | Attack old → new | Defense old → new |
+|---|---:|---:|---:|---:|
+| 2 | 48 | 3.56 → 5.77 | 7.67 → 11.85 | 7.63 → 11.50 |
+| 3 | 57 | 3.77 → 6.91 | 8.98 → 16.30 | 10.12 → 15.51 |
+
+Base draw falls from seven to six. Two hand-size items add one card each
+without energy bonuses. The opening stance rule still applies even if the
+stances exceed the equipped limit. Existing already-dealt hands are preserved;
+legacy saves use the new limit on their next draw. Learning rewards now mix
+rarities while preserving exactly one top-tier offer; shop profiles are unchanged.
+
+Added Go regression tests for upgraded fixed and targeted enemy moves, pattern
+budgets, mixed-rarity rewards, draws with equipment, legacy hand size, and
+the stance opening-hand boundary. Offline frontend checks cover the new
+synergy counts, duplicate/refined copies, reward preview text, gear bonuses,
+and rules. The independent CSV validator verifies all 127 abilities, 27 items,
+110 encounters and 168 enemy patterns, and `python3 tests/catalog_balance.py`
+reproduces the full synergy analysis. The Go compiler is unavailable in this
+development environment; run `go test ./...` before deploying. Difficulty
+changes have not yet been validated by a complete human playthrough.

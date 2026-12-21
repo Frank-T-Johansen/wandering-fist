@@ -2,6 +2,7 @@
 """Independent structural validation of equipment, gifts and enemy sequences."""
 import csv
 from pathlib import Path
+from catalog_balance import evaluate_pattern
 
 ROOT = Path(__file__).resolve().parents[1] / "data"
 ZONES = ("TL","TM","TR","ML","MM","MR","BL","BM","BR")
@@ -36,8 +37,10 @@ for item in items.values():
     assert item["armor_mode"] in {"wear","renew"}
     assert item["armor_mode"] != "renew" or item["rarity"] == "rare"
     assert len(mask(item["opening_synergy"])) <= 1
-    assert all(int(item[k]) in (0,1) for k in ("max_energy","regen_energy","travel_heal"))
+    assert all(int(item[k]) in (0,1) for k in ("max_energy","regen_energy","travel_heal","hand_size"))
     assert 0 <= int(item["victory_heal"]) <= 2
+    if int(item["hand_size"]):
+        assert int(item["max_energy"]) == int(item["regen_energy"]) == 0
 
 gifts = fights = patterns = 0
 for row in encounters.values():
@@ -56,24 +59,11 @@ for row in encounters.values():
     fights += 1
     for pattern in row["opponent_patterns"].split(";"):
         energy = int(row["enemy_energy"] or "5")
-        immediate, persistent, history = set(), set(), set()
-        for move in pattern.split(">"):
-            name, sep, target = move.partition("@")
-            a = abilities[name]
-            assert a["category"] != "stance"
-            cost = max(0, int(a["cost"]) - len(mask(a["affinity"]) & (immediate | persistent)))
-            assert cost <= energy, (row["id"], pattern, name)
-            energy -= cost
-            rule = a["target_rule"]
-            if rule == "fixed":
-                assert not sep
-            else:
-                assert rule in {"choose_mask","synergy_history"}
-                valid = mask(a["target_mask"]) if rule == "choose_mask" else history
-                assert valid and (not sep or target in valid), (row["id"], pattern, name)
-            immediate = mask(a["next_synergy"])
-            persistent |= mask(a["round_synergy"])
-            history |= immediate | persistent
+        stats = evaluate_pattern(abilities, pattern, energy)
+        if row["chapter"] in {"2","3"}:
+            assert energy == (7 if row["chapter"] == "2" else 8)
+            assert stats["spent"] >= (5 if row["chapter"] == "2" else 6), row["id"]
+            assert stats["upgraded_attacks"] >= (1 if row["chapter"] == "2" else 2), row["id"]
         patterns += 1
 print(f"Validated {len(abilities)} abilities, {len(items)} items, "
       f"{len(encounters)} encounters, {gifts} costly fixed gifts, "

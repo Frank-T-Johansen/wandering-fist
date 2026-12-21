@@ -84,6 +84,8 @@
 .combat-screen .hand:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .combat-screen .hand .empty{margin:.4rem 0;padding:.4rem}
 .combat-card{flex:0 0 calc((100% - 2.4rem) / 7);min-width:143px;max-width:220px;padding:.4rem;gap:.28rem;scroll-snap-align:start;border-radius:7px}
+.combat-screen .hand[data-hand-size="6"] .combat-card{flex-basis:calc((100% - 2rem) / 6)}
+.combat-screen .hand[data-hand-size="8"] .combat-card{flex-basis:calc((100% - 2.8rem) / 8)}
 .combat-card h3{font-size:.95rem}
 .combat-card .card-type{font-size:.65rem;line-height:1.2}
 .combat-card .cost{min-width:25px;height:25px;font-size:.9rem}
@@ -153,3 +155,9 @@
   .game-rules td,.game-rules th{padding:.35rem .2rem;font-size:.8rem}
   .rules-toc a{padding:.25rem .45rem}
 }
+
+/* Collection-wide synergy counts stay beneath the card collection. */
+.deck-synergies{margin-top:1rem}
+.deck-synergies .grid-group{margin-top:.6rem;gap:1rem}
+.deck-synergies .grid-unit{flex:0 1 130px;min-width:95px;max-width:130px}
+.deck-synergies .muted{margin-bottom:0}

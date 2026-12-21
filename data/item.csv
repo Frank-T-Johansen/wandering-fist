@@ -1,26 +1,28 @@
-id,name,slot,rarity,price,armor_grid,armor_mode,max_energy,regen_energy,travel_heal,victory_heal,opening_synergy,description
-reed_sandals,Reed Sandals,boots,common,5,000/000/010,wear,0,0,0,0,,Simple footwear for a long road.
-pilgrim_boots,Pilgrim Boots,boots,common,7,000/000/010,wear,0,0,1,0,,Restful steps restore vitality between encounters.
-springstep_boots,Springstep Boots,boots,uncommon,11,000/000/010,wear,1,0,0,0,BM,Store momentum and open the low line.
-cloudwalker_boots,Cloudwalker Boots,boots,rare,17,000/000/020,renew,1,0,1,0,,Light steps and enduring protection.
-thunderstep_boots,Thunderstep Boots,boots,rare,18,000/000/010,renew,0,1,0,0,BM,Replenishes momentum during a long fight.
-cotton_trousers,Cotton Training Trousers,pants,common,5,000/000/101,wear,0,0,0,0,,Padded cloth protects both outer legs.
-reed_weave_trousers,Reed Weave Trousers,pants,common,7,000/000/101,wear,0,0,0,0,BL,Prepare a low-left opening.
-flowing_silk_trousers,Flowing Silk Trousers,pants,uncommon,11,000/000/101,wear,0,1,0,0,,Unrestricted footwork renews energy.
-iron_thread_trousers,Iron Thread Trousers,pants,rare,16,000/000/101,renew,0,0,0,0,BR,The woven threads hold through every exchange.
-river_dragon_trousers,River Dragon Trousers,pants,rare,19,000/000/101,renew,1,1,0,0,,Store and renew energy with flowing footwork.
-cloth_wraps,Cloth Hand Wraps,gloves,common,5,000/101/000,wear,0,0,0,0,,Guard your hands and forearms.
-focus_wraps,Focus Wraps,gloves,common,8,000/101/000,wear,1,0,0,0,,A greater reserve of energy.
-crane_gloves,Crane Gloves,gloves,uncommon,10,000/101/000,wear,0,0,0,1,MR,Recover after a victorious exchange.
-iron_fist_gauntlets,Iron Fist Gauntlets,gloves,rare,17,000/202/000,renew,0,0,0,0,,Enduring protection on both sides.
-lightning_gloves,Lightning Gloves,gloves,rare,19,000/101/000,renew,0,1,0,0,ML,A charged opening and faster energy recovery.
-padded_vest,Padded Vest,chest,common,6,000/010/000,wear,0,0,0,0,,A tough layer over the center line.
-breathing_vest,Breathing Vest,chest,common,8,000/010/000,wear,0,1,0,0,,Controlled breathing renews your energy.
-shouldered_jacket,Shouldered Jacket,chest,uncommon,11,101/010/000,wear,0,0,0,0,MM,Protect the torso and both high outer lines.
-jade_cuirass,Jade Cuirass,chest,rare,18,101/020/000,renew,1,0,0,0,,A reserve of energy and lasting protection.
-phoenix_robe,Phoenix Robe,chest,rare,20,101/010/000,renew,0,1,0,2,,Renew your strength and recover after victory.
-woven_headband,Woven Headband,helmet,common,5,010/000/000,wear,0,0,0,0,,A padded headband protects the high center.
-meditation_cap,Meditation Cap,helmet,common,8,010/000/000,wear,0,0,1,0,TM,Quiet concentration restores vitality on the road.
-jade_circlet,Jade Circlet,helmet,uncommon,12,010/000/000,wear,1,0,0,0,TM,Prepare a high opening and store energy.
-iron_lotus_helm,Iron Lotus Helm,helmet,rare,16,020/000/000,renew,0,0,0,0,,An enduring guard over the head.
-nine_gates_crown,Nine Gates Crown,helmet,rare,20,010/000/000,renew,1,1,0,0,TR,The crown amplifies reserve and regeneration.
+id,name,slot,rarity,price,armor_grid,armor_mode,max_energy,regen_energy,travel_heal,victory_heal,opening_synergy,description,hand_size
+reed_sandals,Reed Sandals,boots,common,5,000/000/010,wear,0,0,0,0,,Simple footwear for a long road.,0
+pilgrim_boots,Pilgrim Boots,boots,common,7,000/000/010,wear,0,0,1,0,,Restful steps restore vitality between encounters.,0
+springstep_boots,Springstep Boots,boots,uncommon,11,000/000/010,wear,1,0,0,0,BM,Store momentum and open the low line.,0
+cloudwalker_boots,Cloudwalker Boots,boots,rare,17,000/000/020,renew,1,0,1,0,,Light steps and enduring protection.,0
+thunderstep_boots,Thunderstep Boots,boots,rare,18,000/000/010,renew,0,1,0,0,BM,Replenishes momentum during a long fight.,0
+cotton_trousers,Cotton Training Trousers,pants,common,5,000/000/101,wear,0,0,0,0,,Padded cloth protects both outer legs.,0
+reed_weave_trousers,Reed Weave Trousers,pants,common,7,000/000/101,wear,0,0,0,0,BL,Prepare a low-left opening.,0
+flowing_silk_trousers,Flowing Silk Trousers,pants,uncommon,11,000/000/101,wear,0,1,0,0,,Unrestricted footwork renews energy.,0
+iron_thread_trousers,Iron Thread Trousers,pants,rare,16,000/000/101,renew,0,0,0,0,BR,The woven threads hold through every exchange.,0
+river_dragon_trousers,River Dragon Trousers,pants,rare,19,000/000/101,renew,1,1,0,0,,Store and renew energy with flowing footwork.,0
+cloth_wraps,Cloth Hand Wraps,gloves,common,5,000/101/000,wear,0,0,0,0,,Guard your hands and forearms.,0
+focus_wraps,Focus Wraps,gloves,common,8,000/101/000,wear,1,0,0,0,,A greater reserve of energy.,0
+crane_gloves,Crane Gloves,gloves,uncommon,10,000/101/000,wear,0,0,0,1,MR,Recover after a victorious exchange.,0
+iron_fist_gauntlets,Iron Fist Gauntlets,gloves,rare,17,000/202/000,renew,0,0,0,0,,Enduring protection on both sides.,0
+lightning_gloves,Lightning Gloves,gloves,rare,19,000/101/000,renew,0,1,0,0,ML,A charged opening and faster energy recovery.,0
+padded_vest,Padded Vest,chest,common,6,000/010/000,wear,0,0,0,0,,A tough layer over the center line.,0
+breathing_vest,Breathing Vest,chest,common,8,000/010/000,wear,0,1,0,0,,Controlled breathing renews your energy.,0
+shouldered_jacket,Shouldered Jacket,chest,uncommon,11,101/010/000,wear,0,0,0,0,MM,Protect the torso and both high outer lines.,0
+jade_cuirass,Jade Cuirass,chest,rare,18,101/020/000,renew,1,0,0,0,,A reserve of energy and lasting protection.,0
+phoenix_robe,Phoenix Robe,chest,rare,20,101/010/000,renew,0,1,0,2,,Renew your strength and recover after victory.,0
+woven_headband,Woven Headband,helmet,common,5,010/000/000,wear,0,0,0,0,,A padded headband protects the high center.,0
+meditation_cap,Meditation Cap,helmet,common,8,010/000/000,wear,0,0,1,0,TM,Quiet concentration restores vitality on the road.,0
+jade_circlet,Jade Circlet,helmet,uncommon,12,010/000/000,wear,1,0,0,0,TM,Prepare a high opening and store energy.,0
+iron_lotus_helm,Iron Lotus Helm,helmet,rare,16,020/000/000,renew,0,0,0,0,,An enduring guard over the head.,0
+nine_gates_crown,Nine Gates Crown,helmet,rare,20,010/000/000,renew,1,1,0,0,TR,The crown amplifies reserve and regeneration.,0
+practice_trousers,Practice Trousers,pants,uncommon,12,000/000/101,wear,0,0,0,0,,Room to prepare an additional technique before each exchange.,1
+flowing_form_wraps,Flowing Form Wraps,gloves,rare,18,000/101/000,renew,0,0,0,0,,Flexible wraps allow an additional technique in every hand.,1

@@ -13,7 +13,7 @@ import (
 const maxVitality = 20
 const minDeck = 8
 const energy = 5
-const handSize = 7
+const handSize = 6
 const encountersPerChapter = 16
 
 type Card struct {
@@ -106,10 +106,13 @@ func (c *Catalog) pattern(p []string, budget int) (Turn, error) {
 	t.Energy = budget
 	for _, v := range p {
 		parts := strings.Split(v, "@")
-		a, ok := c.Abilities[parts[0]]
+		id := strings.TrimSuffix(parts[0], "+")
+		upgraded := strings.HasSuffix(parts[0], "+")
+		a, ok := c.Abilities[id]
 		if !ok || len(parts) > 2 || a.Category == "stance" {
 			return t, fmt.Errorf("bad enemy technique %s", v)
 		}
+		if upgraded { a = a.upgraded() }
 		target := ""
 		if len(parts) == 2 {
 			target = parts[1]
@@ -119,7 +122,7 @@ func (c *Catalog) pattern(p []string, budget int) (Turn, error) {
 				target = zones[i]
 			}
 		}
-		if err := t.play(a, Card{Ability: a.ID}, target); err != nil {
+		if err := t.play(a, Card{Ability: a.ID, Upgraded: upgraded}, target); err != nil {
 			return t, fmt.Errorf("enemy technique %s: %w", v, err)
 		}
 	}
@@ -154,6 +157,7 @@ type Combat struct {
 	// Stances holds the one stance committed at the start of this round.
 	Stances []Card `json:"stances,omitempty"`
 	SpentStances []Card `json:"spentStances,omitempty"`
+	HandSize int `json:"handSize,omitempty"`
 	MaxEnergy int `json:"maxEnergy"`
 	RegenEnergy int `json:"regenEnergy"`
 	RoundStartEnergy int `json:"roundStartEnergy"`
@@ -405,7 +409,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 func (c *Catalog) startCombat(s *Run, e Encounter) error {
 	f := &Combat{Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
 	g := c.gear(s)
-	f.MaxEnergy, f.RegenEnergy = g.MaxEnergy, g.RegenEnergy
+	f.MaxEnergy, f.RegenEnergy, f.HandSize = g.MaxEnergy, g.RegenEnergy, g.HandSize
 	f.Armor, f.RenewingArmor, f.OpeningSynergy = g.Armor, g.RenewingArmor, g.OpeningSynergy
 	f.RoundStartEnergy = min(f.MaxEnergy, f.RegenEnergy)
 	s.Combat = f
@@ -428,6 +432,9 @@ func (c *Catalog) startRound(s *Run) error {
 	f := s.Combat
 	f.Player = c.roundWithStances(f)
 	f.Hand = []Card{}
+	// Existing saves retain their already dealt hand; set the new limit on
+	// the next draw if the field is absent.
+	if f.HandSize == 0 { f.HandSize = c.gear(s).HandSize }
 	if f.Round == 1 {
 		// Every stance copy is an opening-hand card. The draw pile has already
 		// been shuffled, so preserve its random order within both groups.
@@ -441,9 +448,9 @@ func (c *Catalog) startRound(s *Run) error {
 		}
 		f.Draw = remaining
 	}
-	// Stances occupy the usual hand slots. A deck with more than handSize
-	// stances keeps all of them; later rounds still draw at most handSize.
-	for len(f.Hand) < handSize {
+	// Stances occupy the usual hand slots. A deck with more than its hand limit
+	// stances keeps all of them; later rounds draw at most that limit.
+	for len(f.Hand) < f.HandSize {
 		if len(f.Draw) == 0 {
 			if len(f.Discard) == 0 {
 				break
@@ -627,6 +634,22 @@ func (c *Catalog) sample(s *Run, rarity string, n int) []string {
 	s.rng().Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
 	return ids[:min(n, len(ids))]
 }
+// A reward's rarity is its highest tier, not the rarity of all its choices.
+// Shops continue to use their own existing rarity distributions.
+func (c *Catalog) rewardOffers(s *Run, rarity string, n int) []string {
+	offers := []string{}
+	if n <= 0 { return offers }
+	if rarity == "rare" {
+		offers = append(offers, c.sample(s, "rare", 1)...)
+		n--
+	}
+	if n > 0 && (rarity == "rare" || rarity == "uncommon") {
+		offers = append(offers, c.sample(s, "uncommon", 1)...)
+		n--
+	}
+	if n > 0 { offers = append(offers, c.sample(s, "common", n)...) }
+	return offers
+}
 func (c *Catalog) effects(s *Run, fx string) error {
 	s.Pending = splitEffects(fx)
 	return c.advanceEffects(s)
@@ -652,7 +675,7 @@ func (c *Catalog) advanceEffects(s *Run) error {
 			s.msg(fmt.Sprintf("Vitality +%d", s.Vitality-old))
 		case "learn":
 			k, _ := strconv.Atoi(p[2])
-			s.Reward = &Reward{Kind: "learn", Offers: c.sample(s, p[1], k), Count: 1}
+			s.Reward = &Reward{Kind: "learn", Offers: c.rewardOffers(s, p[1], k), Count: 1}
 			s.Phase = "reward"
 			return nil
 		case "learn_named":

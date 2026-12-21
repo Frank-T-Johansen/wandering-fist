@@ -41,7 +41,7 @@ WF_BALANCE_ROUNDS=1000000 WF_BALANCE_SEED=20261217 \
   go test -run '^TestRandomCardBalance$' -count=1 -v
 ```
 
-Keep the catalog, seed, policy and number of matches identical. This assertion
+Keep the catalog, seed, policy, energy budget and number of matches identical. This assertion
 detects disagreement in the rules or accounting between the independent
 implementations. The Go runner is authoritative.
 
@@ -49,7 +49,7 @@ implementations. The Go runner is authoritative.
 
 - Each player draws seven independently random cards, uniformly from all
   ability designs (not weighted by rarity). Duplicate designs are allowed.
-- Start each hand with five energy and no active stance, attack, defense or
+- Start each hand with three energy (override with `WF_BALANCE_ENERGY` or `--energy`; use five for the old benchmark budget) and no active stance, attack, defense or
   synergy. Use base (unupgraded) cards. No travel, Face or acquisition rules;
   every card is already owned.
 - A player's default policy is to examine each card once from left to right.
@@ -59,7 +59,7 @@ implementations. The Go runner is authoritative.
 - Select uniformly among legal targets for targeted cards. Neither side can
   react to the opponent's hand or attacks.
 - Use immediate and persistent synergy, synergy history, and stance bonuses.
-  Overlapping stance bonuses do not stack. A stance attack bonus applies
+  Only the most recently played stance grants bonuses. A stance attack bonus applies
   only on a square with a positive attack.
 - Resolve both attacks against the other side's defense. Each of the nine
   squares contributes max(0, attack - defense). Higher total damage wins;
@@ -72,7 +72,7 @@ implementations. The Go runner is authoritative.
   A hand with two distinct cards of the same rarity contributes twice to that
   rarity aggregate, once per card; it is not a count of unique rarity-bearing
   hands.
-- `summary.json`: matches, seed, policy, design count, global wins/ties,
+- `summary.json`: matches, seed, policy, energy budget, design count, global wins/ties,
   combined energy, damage and played-card counts.
 
 Key columns:

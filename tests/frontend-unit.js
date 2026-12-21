@@ -7,7 +7,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
 const end = source.lastIndexOf('(async()=>{try{[catalog,state]');
 const ctx = vm.createContext({ document: {querySelector(){return {}},addEventListener(){}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 const ability = {id:'tiger',name:'Tiger Prowl Stance',rarity:'common',category:'stance',cost:2,affinity:40,attack:zero(),defense:zero(),next:0,persistent:0,targetRule:'fixed',stanceSynergy:32,stanceAttack:40,stanceDefense:0,upgradeKind:'stance_attack',upgradeMask:16,flavor:'Maintain pressure.'};
 const strike = {...ability,id:'wide',name:'Wide Attack',category:'strike',stanceSynergy:0,stanceAttack:0,attack:[0,0,0,2,0,2,0,0,0]};
@@ -34,7 +34,7 @@ s.combat={encounter:'watch',round:2,enemyVitality:13,player,enemy:{attack:zero()
 const html=t.combat();
 assert.match(html,/Draw pile<\/span><strong>1/);
 assert.match(html,/Discard pile<\/span><strong>0/);
-assert.match(html,/Active stances/);
+assert.match(html,/Active stance/);
 assert.match(html,/Combat synergy/);
 // Combat-long bonuses share the same wrapping grid group as synergy/history.
 const synergyLabels = html => {
@@ -52,10 +52,27 @@ assert.deepEqual(synergyLabels(t.combat()),stanceLabels);
 player.played=[];
 const withoutStances=t.combat();
 assert.deepEqual(synergyLabels(withoutStances),baseLabels);
-assert.doesNotMatch(withoutStances,/Active stances/);
+assert.doesNotMatch(withoutStances,/Active stance/);
 s.combat.stances=[card];
 assert.match(html,/deal 3 · receive 0/);
 assert.doesNotMatch(html,/undefined/);
 assert.match(t.cardHTML(ability),/Combat-long/);
 assert.match(t.cardHTML(ability),/Attack bonus/);
-console.log('Offline frontend stance, forced-road and pile checks passed.');
+// Armor is part of the actual damage preview, not only an information grid.
+player.armor=[0,0,0,0,0,0,1,0,1];
+assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,2,1,2');
+s.combat.armor=player.armor;
+s.combat.maxEnergy=5;s.combat.regenEnergy=3;
+const gearHTML=t.combat();
+assert.match(gearHTML,/4\/5 energy/);
+assert.match(gearHTML,/Next round: 5/);
+assert.deepEqual(synergyLabels(gearHTML),[...stanceLabels,'Gear armor']);
+const boots={id:'boots',name:'Test Boots',slot:'boots',rarity:'common',price:7,armor:[0,0,0,0,0,0,0,1,0],travelHeal:1,maxEnergy:1,regenEnergy:0,openingSynergy:128,description:'A test item.'};
+c.items={boots};s.equipped={boots:'boots'};s.inventory=['boots'];s.phase='travel';s.combat=null;
+assert.match(t.equipment(),/Test Boots/);
+assert.match(t.equipment(),/Maximum energy<\/small><strong>4/);
+assert.match(t.equipment(),/Travel healing<\/small><strong>\+1/);
+s.deck=[];s.shop={profile:'roadside',item:'boots',offers:[],used:[]};s.phase='shop';s.inventory=[];
+assert.match(t.shop(),/Equipment for sale/);
+assert.match(t.shop(),/data-choice="item" data-item="boots"/);
+console.log('Offline frontend stance, gear, forced-road and pile checks passed.');

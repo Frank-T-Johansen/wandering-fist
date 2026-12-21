@@ -104,9 +104,9 @@ def load(path):
     return cards
 
 
-def play_hand(cards, hand, rng, policy="skip"):
+def play_hand(cards, hand, rng, policy="skip", budget=3):
     # Raw attack/defense grids and the three independent synergy masks.
-    energy = 5
+    energy = budget
     attack = [0] * 9
     defense = [0] * 9
     immediate = persistent = history = stance_synergy = stance_attack = stance_defense = 0
@@ -128,9 +128,9 @@ def play_hand(cards, hand, rng, policy="skip"):
         persistent |= a.persistent
         history |= a.next | a.persistent
         if a.category == "stance":
-            stance_synergy |= a.stance_synergy
-            stance_attack |= a.stance_attack
-            stance_defense |= a.stance_defense
+            stance_synergy = a.stance_synergy
+            stance_attack = a.stance_attack
+            stance_defense = a.stance_defense
             history |= a.stance_synergy
         played.append((idx, price))
     for i in TARGETS[stance_attack]:
@@ -165,7 +165,7 @@ def record(stats, hand, played, done, taken):
         row[12] += taken
 
 
-def run(cards, matches, seed, policy):
+def run(cards, matches, seed, policy, budget=3):
     rng = Random64(seed)
     stats = [[0] * len(RAW_FIELDS) for _ in cards]
     left_wins = right_wins = ties = total_damage = total_energy = total_plays = 0
@@ -173,15 +173,15 @@ def run(cards, matches, seed, policy):
     for _ in range(matches):
         left = [rng.below(n) for _ in range(7)]
         right = [rng.below(n) for _ in range(7)]
-        la, ld, lp, le = play_hand(cards, left, rng, policy)
-        ra, rd, rp, re = play_hand(cards, right, rng, policy)
+        la, ld, lp, le = play_hand(cards, left, rng, policy, budget)
+        ra, rd, rp, re = play_hand(cards, right, rng, policy, budget)
         a = damage(la, rd)
         b = damage(ra, ld)
         left_wins += a > b
         right_wins += b > a
         ties += a == b
         total_damage += a + b
-        total_energy += 10 - le - re
+        total_energy += 2*budget - le - re
         total_plays += len(lp) + len(rp)
         record(stats, left, lp, a, b)
         record(stats, right, rp, b, a)
@@ -191,7 +191,7 @@ def run(cards, matches, seed, policy):
     assert sum(row[2] for row in stats) == total_energy
     assert all(sum(r[8:11]) <= sum(r[3:6]) <= r[0] and r[1] <= r[0] and r[2] <= 5*r[1] for r in stats)
     return stats, {
-        "matches": matches, "seed": seed, "policy": policy, "designs": n,
+        "matches": matches, "seed": seed, "policy": policy, "energy": budget, "designs": n,
         "left_wins": left_wins, "right_wins": right_wins, "ties": ties,
         "total_damage": total_damage, "total_energy": total_energy, "total_plays": total_plays,
     }
@@ -242,13 +242,13 @@ def self_test(cards):
     hand = lambda *ids: [index[x] for x in ids]
     rng = Random64(1)
     # Jump discounts High Chop; history makes the Somersault target eligible.
-    a, d, played, e = play_hand(cards, hand("jump", "high_chop", "somersault_kick"), rng)
+    a, d, played, e = play_hand(cards, hand("jump", "high_chop", "somersault_kick"), rng, budget=5)
     assert e == 0 and sum(a) == 4 and d == [1,1,1,1,1,1,4,4,4]
     assert [cost for _, cost in played] == [3, 1, 1]
-    # Both stances apply immediately and do not create phantom attack in other zones.
-    a, d, played, e = play_hand(cards, hand("tiger_prowl_stance", "rooted_horse_stance", "wide_attack"), rng)
-    assert [cost for _, cost in played] == [2, 2, 0]
-    assert a == [0,0,0,3,0,3,0,0,0] and d == [0,0,0,0,0,0,1,1,1]
+    # The second stance replaces the first; only its defensive/synergy bonus remains.
+    a, d, played, e = play_hand(cards, hand("tiger_prowl_stance", "rooted_horse_stance", "wide_attack"), rng, budget=5)
+    assert [cost for _, cost in played] == [2, 2, 1]
+    assert a == [0,0,0,2,0,2,0,0,0] and d == [0,0,0,0,0,0,1,1,1]
     # Dynamic-target card is blocked without earlier synergy; skip vs. stop.
     a, d, played, e = play_hand(cards, hand("somersault_kick", "straight_punch"), rng)
     assert len(played) == 1 and sum(a) == 5
@@ -263,19 +263,20 @@ def self_test(cards):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--rounds", type=int, default=1_000_000, help="Number of two-player matches")
+    p.add_argument("--energy", type=int, default=3, help="Opening energy budget per hand (1–12)")
     p.add_argument("--seed", type=int, default=20261217)
     p.add_argument("--policy", choices=("skip", "stop"), default="skip")
     p.add_argument("--abilities", type=Path, default=ROOT / "data" / "ability.csv")
     p.add_argument("--out", type=Path, default=Path("balance-results"))
     p.add_argument("--self-test-only", action="store_true")
     args = p.parse_args()
-    if args.rounds < 1 or not 0 <= args.seed <= MASK64:
-        p.error("rounds must be positive; seed must be an unsigned 64-bit integer")
+    if args.rounds < 1 or not 0 <= args.seed <= MASK64 or not 1 <= args.energy <= 12:
+        p.error("rounds must be positive; seed must be an unsigned 64-bit integer; energy must be 1–12")
     cards = load(args.abilities)
     if args.self_test_only:
         self_test(cards)
         return
-    stats, summary = run(cards, args.rounds, args.seed, args.policy)
+    stats, summary = run(cards, args.rounds, args.seed, args.policy, args.energy)
     write_reports(cards, stats, summary, args.out)
     print(json.dumps(summary, indent=2))
 

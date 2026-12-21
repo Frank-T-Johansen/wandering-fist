@@ -17,7 +17,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 127 || len(c.Encounters) != 91 {
+	if len(c.Abilities) != 127 || len(c.Encounters) != 110 || len(c.Items) != 25 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -266,6 +266,7 @@ func TestJourneys(t *testing.T) {
 				}
 			case "combat":
 				f := s.Combat
+				if f.Player.Energy < 0 || f.Player.Energy > f.MaxEnergy || len(f.Stances)>1 { t.Fatal("invalid gear/stance state") }
 				a.Type = "end_round"
 				for _, card := range f.Hand {
 					ab := c.ability(card)
@@ -310,6 +311,10 @@ func TestJourneys(t *testing.T) {
 				}
 			case "shop":
 				a = Action{Type: "shop", Choice: "leave"}
+				if id:=s.Shop.Item; id!="" && !contains(s.Inventory,id) && s.Gold>=s.price(c.Items[id].Price) {
+					a = Action{Type:"shop", Choice:"item", Item:id}
+					break
+				}
 				for _, id := range s.Shop.Offers {
 					if c.Abilities[id].LearnFace.allows(s.Face) && !contains(s.Shop.Used, "learn:"+id) && s.Gold >= s.price(map[string]int{"common": 4, "uncommon": 7, "rare": 10}[c.Abilities[id].Rarity]) {
 						a.Choice = "learn"
@@ -425,7 +430,7 @@ func TestSevenCardHandAndUndoBoundary(t *testing.T) {
 	if err := c.act(s, Action{Type: "end_round"}); err != nil {
 		t.Fatal(err)
 	}
-	if f.Round != 2 || len(f.Hand) != 7 || f.Player.Energy != 5 {
+	if f.Round != 2 || len(f.Hand) != 7 || f.Player.Energy != baseMaxEnergy {
 		t.Fatal("wrong second round")
 	}
 	seen := map[int]bool{}
@@ -567,8 +572,13 @@ func TestTravelRecoveryAndLegacyLength(t *testing.T) {
 	s := c.newRun(5)
 	s.Vitality = 10
 	s.Phase = "aftermath"
-	if err := c.next(s); err != nil || s.Vitality != 11 || s.Step != 1 || s.Chapter != 1 {
-		t.Fatal("expected one vitality on road")
+	if err := c.next(s); err != nil || s.Vitality != 10 || s.Step != 1 || s.Chapter != 1 {
+		t.Fatal("unexpected automatic vitality on road")
+	}
+	c.acquire(s, "pilgrim_boots")
+	s.Phase = "aftermath"
+	if err := c.next(s); err != nil || s.Vitality != 11 {
+		t.Fatal("expected equipment travel healing")
 	}
 	s.Phase = "aftermath"
 	s.Vitality = 20
@@ -606,6 +616,8 @@ func TestCombatStances(t *testing.T) {
 	s.Encounter = e.ID
 	if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
 	f := s.Combat
+	// Isolate the stance sequence with a five-energy reserve.
+	f.MaxEnergy, f.RoundStartEnergy, f.Player.Energy = 5, 5, 5
 	before := undoSnapshot(t, s)
 	if err := c.play(s, 1, ""); err != nil { t.Fatal(err) }
 	if f.Player.effectiveAttack() != (Grid{}) || f.Player.price(c.Abilities["wide_attack"]) != 1 {
@@ -616,22 +628,22 @@ func TestCombatStances(t *testing.T) {
 	if err := c.play(s, 2, ""); err != nil { t.Fatal(err) }
 	if f.Player.effectiveAttack() != (Grid{0,0,0,3,0,3}) { t.Fatal("attack bonus missing", f.Player.effectiveAttack()) }
 	if err := c.play(s, 3, ""); err != nil { t.Fatal(err) }
-	if f.Player.effectiveDefense() != (Grid{0,0,0,0,0,0,1,1,1}) { t.Fatal("defense bonus missing") }
+	if f.Player.effectiveDefense() != (Grid{0,0,0,0,0,0,1,1,1}) || f.Player.effectiveAttack() != (Grid{0,0,0,2,0,2}) { t.Fatal("replacement stance bonuses incorrect") }
 	// Resolve with the enemy unable to harm the player, and plenty of vitality to survive.
 	f.Enemy.Attack = Grid{}
 	f.EnemyVitality = 100
 	if err := c.endRound(s); err != nil { t.Fatal(err) }
-	if len(f.Stances) != 2 || len(f.Hand) != 1 || f.Hand[0].ID != 2 || len(f.Draw) != 0 || len(f.Discard) != 0 {
+	if len(f.Stances) != 1 || f.Stances[0].ID != 3 || len(f.SpentStances) != 1 || f.SpentStances[0].ID != 1 || len(f.Hand) != 1 || f.Hand[0].ID != 2 || len(f.Draw) != 0 || len(f.Discard) != 0 {
 		t.Fatal("active stances incorrectly returned to draw cycle")
 	}
-	if f.Player.price(c.Abilities["wide_attack"]) != 0 || f.Player.effectiveAttack() != (Grid{}) ||
+	if f.Player.price(c.Abilities["wide_attack"]) != 1 || f.Player.effectiveAttack() != (Grid{}) ||
 		f.Player.effectiveDefense() != (Grid{0,0,0,0,0,0,1,1,1}) { t.Fatal("stance did not survive round transition") }
 	before = undoSnapshot(t, s)
 	if err := c.play(s, 2, ""); err != nil { t.Fatal(err) }
 	if err := c.undo(s); err != nil || undoSnapshot(t, s) != before { t.Fatal("undo lost committed stances") }
 	if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
 	if len(s.Combat.Hand) != 3 || len(s.Combat.Stances) != 0 || s.Combat.Player.StanceSynergy != 0 { t.Fatal("stances did not reset") }
-	// Overlapping masks are a union, not an unlimited stacking bonus.
+	// Replaying the same stance does not stack bonuses.
 	p := freshTurn()
 	a := c.Abilities["tiger_prowl_stance"]
 	p.Attack[3] = 2

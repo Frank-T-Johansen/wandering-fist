@@ -30,6 +30,7 @@ type Played struct {
 type Turn struct {
 	Energy     int      `json:"energy"`
 	Attack     Grid     `json:"attack"`
+	Armor Grid `json:"armor"`
 	Defense    Grid     `json:"defense"`
 	Immediate  Mask     `json:"immediate"`
 	Persistent Mask     `json:"persistent"`
@@ -53,11 +54,11 @@ func (t Turn) targets(a Ability) Mask {
 	}
 	return 0
 }
-// A combat stance grants one bonus per covered zone; overlapping stances do not stack.
+// Taking a new stance replaces all bonuses of the previous one.
 func (t *Turn) applyStance(a Ability) {
-	t.StanceSynergy |= a.StanceSynergy
-	t.StanceAttack |= a.StanceAttack
-	t.StanceDefense |= a.StanceDefense
+	t.StanceSynergy = a.StanceSynergy
+	t.StanceAttack = a.StanceAttack
+	t.StanceDefense = a.StanceDefense
 	t.History |= a.StanceSynergy
 }
 func (t Turn) effectiveAttack() Grid {
@@ -68,7 +69,7 @@ func (t Turn) effectiveAttack() Grid {
 	return g
 }
 func (t Turn) effectiveDefense() Grid {
-	g := t.Defense
+	g := t.Defense.add(t.Armor)
 	for i := range g {
 		if t.StanceDefense.has(i) { g[i]++ }
 	}
@@ -150,7 +151,16 @@ type Combat struct {
 	Draw          []Card       `json:"draw"`
 	Hand          []Card       `json:"hand"`
 	Discard       []Card       `json:"discard"`
+	// Stances holds the one stance committed at the start of this round.
 	Stances []Card `json:"stances,omitempty"`
+	SpentStances []Card `json:"spentStances,omitempty"`
+	MaxEnergy int `json:"maxEnergy"`
+	RegenEnergy int `json:"regenEnergy"`
+	RoundStartEnergy int `json:"roundStartEnergy"`
+	Armor Grid `json:"armor"`
+	WornArmor Mask `json:"wornArmor"`
+	RenewingArmor Mask `json:"renewingArmor"`
+	OpeningSynergy Mask `json:"openingSynergy"`
 	Player        Turn         `json:"player"`
 	Enemy         Turn         `json:"enemy"`
 	Last          *RoundResult `json:"last,omitempty"`
@@ -162,6 +172,7 @@ type Reward struct {
 }
 type Shop struct {
 	Profile string   `json:"profile"`
+	Item string `json:"item,omitempty"`
 	Offers  []string `json:"offers"`
 	Used    []string `json:"used"`
 }
@@ -182,6 +193,8 @@ type Run struct {
 	Vitality      int          `json:"vitality"`
 	NextID        int          `json:"nextId"`
 	Deck          []Card       `json:"deck"`
+	Inventory []string `json:"inventory"`
+	Equipped map[string]string `json:"equipped"`
 	Roads         []string     `json:"roads"`
 	TravelPile    []string     `json:"travelPile"`
 	TravelDiscard []string     `json:"travelDiscard,omitempty"`
@@ -220,7 +233,7 @@ func (s *Run) msg(v string) {
 }
 func (s *Run) add(id string) { s.NextID++; s.Deck = append(s.Deck, Card{ID: s.NextID, Ability: id}) }
 func (c *Catalog) newRun(seed int64) *Run {
-	s := &Run{Version: 1, Seed: seed, Chapter: 1, ChapterLength: encountersPerChapter, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
+	s := &Run{Version: 2, Inventory: []string{}, Equipped: map[string]string{}, Seed: seed, Chapter: 1, ChapterLength: encountersPerChapter, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
 	for _, id := range c.AbilityOrder {
 		for n := 0; n < c.Abilities[id].Starter; n++ {
 			s.add(id)
@@ -391,6 +404,10 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 }
 func (c *Catalog) startCombat(s *Run, e Encounter) error {
 	f := &Combat{Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
+	g := c.gear(s)
+	f.MaxEnergy, f.RegenEnergy = g.MaxEnergy, g.RegenEnergy
+	f.Armor, f.RenewingArmor, f.OpeningSynergy = g.Armor, g.RenewingArmor, g.OpeningSynergy
+	f.RoundStartEnergy = f.MaxEnergy
 	s.Combat = f
 	s.Phase = "combat"
 	s.rng().Shuffle(len(f.Draw), func(i, j int) { f.Draw[i], f.Draw[j] = f.Draw[j], f.Draw[i] })
@@ -398,7 +415,13 @@ func (c *Catalog) startCombat(s *Run, e Encounter) error {
 }
 func (c *Catalog) roundWithStances(f *Combat) Turn {
 	t := freshTurn()
-	for _, card := range f.Stances { t.applyStance(c.ability(card)) }
+	if f.RoundStartEnergy > 0 { t.Energy = f.RoundStartEnergy }
+	t.Armor = f.activeArmor()
+	if f.Round == 1 {
+		t.Persistent = f.OpeningSynergy
+		t.History = f.OpeningSynergy
+	}
+	if n := len(f.Stances); n > 0 { t.applyStance(c.ability(f.Stances[n-1])) }
 	return t
 }
 func (c *Catalog) startRound(s *Run) error {
@@ -483,6 +506,7 @@ func (c *Catalog) endRound(s *Run) error {
 	f.EnemyVitality = max(0, f.EnemyVitality-de)
 	result := &RoundResult{Round: f.Round, ToPlayer: gp, ToEnemy: ge, PlayerDamage: dp, EnemyDamage: de, PlayerVitality: s.Vitality, EnemyVitality: f.EnemyVitality}
 	f.Last = result
+	f.wearArmor(gp)
 	s.LastFight = result
 	s.msg(fmt.Sprintf("Round %d: dealt %d, received %d damage.", f.Round, de, dp))
 	over := s.Vitality == 0 || f.EnemyVitality == 0 || f.Round == e.RoundLimit
@@ -503,6 +527,11 @@ func (c *Catalog) endRound(s *Run) error {
 		if win {
 			outcome = "Victory"
 			fx = e.AEffects
+			if heal := c.gear(s).VictoryHeal; heal > 0 && s.Vitality < maxVitality {
+				old := s.Vitality
+				s.Vitality = min(maxVitality, s.Vitality+heal)
+				s.msg(fmt.Sprintf("Equipment restores %d vitality after victory.", s.Vitality-old))
+			}
 		} else if s.Vitality == 0 {
 			s.Vitality = 6
 			s.msg("You recover to 6 vitality after being defeated.")
@@ -517,12 +546,14 @@ func (c *Catalog) endRound(s *Run) error {
 	}
 	for _, p := range f.Player.Played {
 		if c.ability(p.Card).Category == "stance" {
-			f.Stances = append(f.Stances, p.Card)
+			f.SpentStances = append(f.SpentStances, f.Stances...)
+			f.Stances = []Card{p.Card}
 		} else {
 			f.Discard = append(f.Discard, p.Card)
 		}
 	}
 	f.Discard = append(f.Discard, f.Hand...)
+	f.RoundStartEnergy = min(f.MaxEnergy, f.Player.Energy+f.RegenEnergy)
 	f.Round++
 	f.Pattern = (f.Pattern + 1) % len(e.Patterns)
 	return c.startRound(s)
@@ -560,6 +591,8 @@ func (c *Catalog) validateEffect(t string) error {
 		if len(p) != 2 || c.Abilities[p[1]].ID == "" {
 			return bad
 		}
+	case "item":
+		if len(p) != 2 || c.Items[p[1]].ID == "" { return bad }
 	case "shop":
 		if len(p) != 2 || !contains([]string{"roadside", "town", "capital"}, p[1]) {
 			return bad
@@ -618,6 +651,8 @@ func (c *Catalog) advanceEffects(s *Run) error {
 				return nil
 			}
 			s.msg("No eligible card for " + p[0] + ".")
+		case "item":
+			c.acquire(s, p[1])
 		case "shop":
 			s.Shop = &Shop{Profile: p[1], Offers: []string{}, Used: []string{}}
 			switch p[1] {
@@ -628,6 +663,7 @@ func (c *Catalog) advanceEffects(s *Run) error {
 			case "capital":
 				s.Shop.Offers = append(c.sample(s, "uncommon", 1), c.sample(s, "rare", 2)...)
 			}
+			s.Shop.Item = c.shopItem(s, p[1])
 			s.Phase = "shop"
 			return nil
 		default:
@@ -718,6 +754,12 @@ func (c *Catalog) shop(s *Run, a Action) error {
 		}
 		key = "learn:" + a.Ability
 		price = map[string]int{"common": 4, "uncommon": 7, "rare": 10}[c.Abilities[a.Ability].Rarity]
+	case "item":
+		i, ok := c.Items[a.Item]
+		if !ok || sh.Item != a.Item { return errors.New("Item not in stock.") }
+		if contains(s.Inventory,a.Item) { return errors.New("You already own this item.") }
+		key = "item:" + a.Item
+		price = i.Price
 	case "upgrade", "remove":
 		price = 5
 	case "heal":
@@ -739,6 +781,8 @@ func (c *Catalog) shop(s *Run, a Action) error {
 	case "learn":
 		s.add(a.Ability)
 		s.msg("Purchased " + c.Abilities[a.Ability].Name)
+	case "item":
+		c.acquire(s, a.Item)
 	case "upgrade", "remove":
 		if err := c.changeCard(s, a.Choice, a.Card); err != nil {
 			return err
@@ -767,9 +811,10 @@ func (c *Catalog) next(s *Run) error {
 	if length == 0 {
 		length = 4
 	}
-	if s.Vitality < maxVitality {
-		s.Vitality++
-		s.msg("Recover 1 vitality while travelling.")
+	if heal := c.gear(s).TravelHeal; heal > 0 && s.Vitality < maxVitality {
+		old := s.Vitality
+		s.Vitality = min(maxVitality, s.Vitality+heal)
+		s.msg(fmt.Sprintf("Equipment restores %d vitality while travelling.", s.Vitality-old))
 	}
 	if s.Step >= length {
 		s.Step = 0
@@ -791,6 +836,7 @@ type Action struct {
 	Card      int    `json:"card"`
 	Target    string `json:"target"`
 	Ability   string `json:"ability"`
+	Item string `json:"item"`
 	Seed      *int64 `json:"seed,omitempty"`
 }
 
@@ -798,6 +844,8 @@ func (c *Catalog) act(s *Run, a Action) error {
 	switch a.Type {
 	case "encounter":
 		return c.encounter(s, a.Encounter, a.Choice)
+	case "equip":
+		return c.equip(s,a.Item)
 	case "play":
 		return c.play(s, a.Card, a.Target)
 	case "undo":

@@ -17,3 +17,14 @@
 .active-stances{border-top:1px solid var(--line,#b2a58d);padding-top:12px;margin-top:12px}
 .active-stances p{margin:4px 0 10px}
 .forced-mark{color:var(--red);font-weight:700}
+
+/* Equipment: the inventory uses the same card language as techniques. */
+.gear-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:.7rem}
+.gear-slot{display:flex;flex-direction:column;gap:.6rem;padding:.65rem}
+.gear-slot .gear-card{flex:1}
+.gear-card{min-height:0}
+.gear-card .gear-grids{display:flex;gap:.65rem;align-items:flex-start}
+.gear-grids .grid-unit{min-width:0;max-width:110px}
+.gear-card .matrix{max-width:86px}
+.gear-bonuses{margin:0;padding-left:1.1rem;font-size:.78rem;color:#365b41}
+.equipped-mark{font-size:.72rem;color:#365b41;font-weight:700}

@@ -31,10 +31,13 @@
       - main.go
       - catalog.go
       - engine.go
+      - gear.go
+      - gear_test.go
       - engine_test.go
       - server_test.go
       - data/ability.csv
       - data/travel.csv
+      - data/item.csv
       - web/index.html
       - web/app.js
       - web/style.css

@@ -49,3 +49,24 @@ Independent CSV checks validated all 127 abilities, 91 encounters and 144 oppone
 ## v0.2.5 — Automated HTTPS and remote WSL deployment
 
 The game rules and save schema are unchanged. The deployment configuration now defaults to `ftj@wander.ymera.com` and TLS through Nginx, with Certbot HTTP-01 challenge handling and automatic renewal. Validate the playbook on WSL with `ansible-playbook ansible/install.yml --syntax-check` and `ansible wandering_fist -m ping`. On the target, the playbook runs `go test ./...`, the catalog check, `nginx -t`, an HTTPS health probe that validates the hostname and public CA chain, and the HTTP redirect check. After installation run `sudo certbot renew --cert-name wander.ymera.com --dry-run` and verify TCP 8080 is loopback-only. The offline deployment check (`python3 tests/deploy-config.py`, requires PyYAML and Jinja2) passed for YAML, inventory, IPv4/IPv6 bootstrap and TLS templates, secure-cookie unit settings and the renewal hook shell syntax. It does not request live certificates or modify a machine. Ansible and Nginx are not installed in the update environment, so execute the actual playbook on your controller.
+
+
+## v0.3.0 equipment and energy regression checks
+
+New Go tests in `gear_test.go` cover fixed gift acquisition, duplicated/invalid
+purchases, slot replacement, combat-time equip rejection, armor exhaustion per
+damaged zone, renewing armor, new-combat refresh, energy carry and cap,
+first-round-only synergy, undo with equipment, stance replacement across rounds,
+and migration of v1 saves. Existing journey and stance tests were revised for
+the new rules. The Ansible installer includes the new source, tests and item CSV
+and runs the Go suite before deploying the binary.
+
+Validated independently: 127 ability designs, 25 equipment designs, 110
+encounters (19 costly fixed equipment gifts), 55 fights and 168 legal opponent
+patterns. JavaScript syntax and offline frontend tests passed. The Python
+balance reference now defaults to three energy and single active stances and
+passed its self-tests and a 1,000-match smoke run. The native Go compiler and
+headless browser executable were unavailable in this development environment;
+run `go test ./...` and the optional live frontend smoke test on your machine
+before deployment. The boss and early-campaign difficulty under the new energy
+rules are intentionally not claimed to have been balanced yet.

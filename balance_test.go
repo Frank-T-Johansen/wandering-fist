@@ -41,9 +41,10 @@ type balanceHand [7]int
 
 // One left-to-right pass, optionally terminating at the first illegal play.
 // Legal zero-energy techniques remain playable even after energy reaches zero.
-func balancePlayHand(t *testing.T, cards []Ability, hand balanceHand, rng *balanceRandom, policy string) (Turn, []balancePlay) {
+func balancePlayHand(t *testing.T, cards []Ability, hand balanceHand, rng *balanceRandom, policy string, budget int) (Turn, []balancePlay) {
 	t.Helper()
 	turn := freshTurn()
+	turn.Energy = budget
 	played := make([]balancePlay, 0, len(hand))
 	for _, idx := range hand {
 		a := cards[idx]
@@ -138,6 +139,7 @@ type balanceSummary struct {
 	Matches     int    `json:"matches"`
 	Seed        uint64 `json:"seed"`
 	Policy      string `json:"policy"`
+	Budget      int `json:"energy"`
 	Designs     int    `json:"designs"`
 	LeftWins    int64  `json:"left_wins"`
 	RightWins   int64  `json:"right_wins"`
@@ -147,11 +149,11 @@ type balanceSummary struct {
 	TotalPlays  int64  `json:"total_plays"`
 }
 
-func balanceRun(t *testing.T, cards []Ability, rounds int, seed uint64, policy string) ([]balanceStats, balanceSummary) {
+func balanceRun(t *testing.T, cards []Ability, rounds int, seed uint64, policy string, budget int) ([]balanceStats, balanceSummary) {
 	t.Helper()
 	rng := &balanceRandom{state: seed}
 	stats := make([]balanceStats, len(cards))
-	s := balanceSummary{Matches: rounds, Seed: seed, Policy: policy, Designs: len(cards)}
+	s := balanceSummary{Matches: rounds, Seed: seed, Policy: policy, Budget: budget, Designs: len(cards)}
 	for i := 0; i < rounds; i++ {
 		var left, right balanceHand
 		for j := range left {
@@ -160,8 +162,8 @@ func balanceRun(t *testing.T, cards []Ability, rounds int, seed uint64, policy s
 		for j := range right {
 			right[j] = rng.below(len(cards))
 		}
-		l, lp := balancePlayHand(t, cards, left, rng, policy)
-		r, rp := balancePlayHand(t, cards, right, rng, policy)
+		l, lp := balancePlayHand(t, cards, left, rng, policy, budget)
+		r, rp := balancePlayHand(t, cards, right, rng, policy, budget)
 		_, dl := damage(l.effectiveAttack(), r.effectiveDefense())
 		_, dr := damage(r.effectiveAttack(), l.effectiveDefense())
 		switch {
@@ -173,7 +175,7 @@ func balanceRun(t *testing.T, cards []Ability, rounds int, seed uint64, policy s
 			s.Ties++
 		}
 		s.TotalDamage += int64(dl + dr)
-		s.TotalEnergy += int64(2*energy - l.Energy - r.Energy)
+		s.TotalEnergy += int64(2*budget - l.Energy - r.Energy)
 		s.TotalPlays += int64(len(lp) + len(rp))
 		balanceRecord(stats, left, lp, dl, dr)
 		balanceRecord(stats, right, rp, dr, dl)
@@ -194,7 +196,7 @@ func balanceCheck(t *testing.T, stats []balanceStats, s balanceSummary) {
 		}
 	}
 	if s.LeftWins+s.RightWins+s.Ties != int64(s.Matches) || drawn != int64(s.Matches)*14 ||
-		played != s.TotalPlays || paid != s.TotalEnergy || paid > int64(s.Matches)*10 {
+		played != s.TotalPlays || paid != s.TotalEnergy || paid > int64(s.Matches)*int64(2*s.Budget) {
 		t.Fatalf("inconsistent results: %+v, drawn=%d, played=%d, paid=%d", s, drawn, played, paid)
 	}
 }
@@ -330,6 +332,12 @@ func TestRandomCardBalance(t *testing.T) {
 		cards = append(cards, c.Abilities[id])
 	}
 	rounds, seed, policy := 1000, balanceSeed, "skip"
+	budget := baseMaxEnergy
+	if v := os.Getenv("WF_BALANCE_ENERGY"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 12 { t.Fatal("WF_BALANCE_ENERGY must be 1–12") }
+		budget = n
+	}
 	if v := os.Getenv("WF_BALANCE_ROUNDS"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 {
@@ -350,10 +358,10 @@ func TestRandomCardBalance(t *testing.T) {
 	if policy != "skip" && policy != "stop" {
 		t.Fatal("WF_BALANCE_POLICY must be skip or stop")
 	}
-	stats, summary := balanceRun(t, cards, rounds, seed, policy)
+	stats, summary := balanceRun(t, cards, rounds, seed, policy, budget)
 	balanceCheck(t, stats, summary)
 	if rounds <= 1000 {
-		again, s := balanceRun(t, cards, rounds, seed, policy)
+		again, s := balanceRun(t, cards, rounds, seed, policy, budget)
 		if s != summary || !reflect.DeepEqual(again, stats) {
 			t.Fatal("non-deterministic simulation")
 		}
@@ -365,8 +373,8 @@ func TestRandomCardBalance(t *testing.T) {
 	if dir := os.Getenv("WF_BALANCE_OUT"); dir != "" {
 		balanceWrite(t, dir, cards, stats, summary)
 	}
-	t.Logf("matches=%d seed=%d policy=%s cards=%d left_wins=%d right_wins=%d ties=%d mean_damage_per_hand=%.3f mean_cards_played=%.3f",
-		rounds, seed, policy, len(cards), summary.LeftWins, summary.RightWins, summary.Ties,
+	t.Logf("matches=%d seed=%d policy=%s energy=%d cards=%d left_wins=%d right_wins=%d ties=%d mean_damage_per_hand=%.3f mean_cards_played=%.3f",
+		rounds, seed, policy, budget, len(cards), summary.LeftWins, summary.RightWins, summary.Ties,
 		balanceRatio(float64(summary.TotalDamage), 2*float64(rounds)),
 		balanceRatio(float64(summary.TotalPlays), 2*float64(rounds)))
 }
@@ -395,11 +403,11 @@ func TestBalancePolicies(t *testing.T) {
 	}
 	hand := balanceHand{0, 1, 2, 2, 3, 0, 0}
 	rng := &balanceRandom{state: 1}
-	turn, played := balancePlayHand(t, cards, hand, rng, "skip")
+	turn, played := balancePlayHand(t, cards, hand, rng, "skip", 5)
 	if len(played) != 4 || turn.Energy != 0 || turn.Attack[0] != 5 {
 		t.Fatalf("wrong skip/zero-cost outcome: %+v, played=%v", turn, played)
 	}
-	turn, played = balancePlayHand(t, cards, hand, rng, "stop")
+	turn, played = balancePlayHand(t, cards, hand, rng, "stop", 5)
 	if len(played) != 0 || turn.Energy != 5 {
 		t.Fatalf("wrong strict stop outcome: %+v", turn)
 	}

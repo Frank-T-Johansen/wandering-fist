@@ -1,0 +1,201 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+const baseMaxEnergy = 3
+const baseRegenEnergy = 3
+
+var gearSlots = []string{"boots", "pants", "gloves", "chest", "helmet"}
+var armorZones = map[string]Mask{
+	"boots": 1 << 7,
+	"pants": 1<<6 | 1<<8,
+	"gloves": 1<<3 | 1<<5,
+	"chest": 1<<4 | 1<<0 | 1<<2,
+	"helmet": 1 << 1,
+}
+
+type Item struct {
+	ID string `json:"id"`
+	Name string `json:"name"`
+	Slot string `json:"slot"`
+	Rarity string `json:"rarity"`
+	Price int `json:"price"`
+	Armor Grid `json:"armor"`
+	Renewing bool `json:"renewing"`
+	MaxEnergy int `json:"maxEnergy"`
+	RegenEnergy int `json:"regenEnergy"`
+	TravelHeal int `json:"travelHeal"`
+	VictoryHeal int `json:"victoryHeal"`
+	OpeningSynergy Mask `json:"openingSynergy"`
+	Description string `json:"description"`
+}
+
+type gearStats struct {
+	MaxEnergy, RegenEnergy, TravelHeal, VictoryHeal int
+	Armor Grid
+	RenewingArmor, OpeningSynergy Mask
+}
+
+func (c *Catalog) loadItems() error {
+	return readCSV("data/item.csv", func(m map[string]string) error {
+		i := Item{ID:m["id"], Name:m["name"], Slot:m["slot"], Rarity:m["rarity"], Price:num(m,"price"), MaxEnergy:num(m,"max_energy"), RegenEnergy:num(m,"regen_energy"), TravelHeal:num(m,"travel_heal"), VictoryHeal:num(m,"victory_heal"), Description:m["description"]}
+		var err error
+		i.Armor, err = parseGrid(m["armor_grid"])
+		if err != nil { return err }
+		i.OpeningSynergy, err = parseMask(m["opening_synergy"])
+		if err != nil { return err }
+		switch m["armor_mode"] {
+		case "wear":
+		case "renew": i.Renewing = true
+		default: return errors.New("unknown armor mode")
+		}
+		allowed := armorZones[i.Slot]
+		if i.ID == "" || i.Name == "" || c.Items[i.ID].ID != "" || allowed == 0 || i.Price < 1 ||
+			!contains([]string{"common","uncommon","rare"}, i.Rarity) ||
+			i.MaxEnergy < 0 || i.MaxEnergy > 1 || i.RegenEnergy < 0 || i.RegenEnergy > 1 ||
+			i.TravelHeal < 0 || i.TravelHeal > 1 || i.VictoryHeal < 0 || i.VictoryHeal > 2 ||
+			i.OpeningSynergy.count() > 1 || (i.Renewing && i.Rarity != "rare") {
+			return fmt.Errorf("invalid item %s", i.ID)
+		}
+		for z, v := range i.Armor {
+			if v > 2 || (v != 0 && !allowed.has(z)) { return fmt.Errorf("invalid armor zone for %s", i.ID) }
+		}
+		c.Items[i.ID] = i
+		c.ItemOrder = append(c.ItemOrder, i.ID)
+		return nil
+	})
+}
+
+func (c *Catalog) gear(s *Run) gearStats {
+	g := gearStats{MaxEnergy:baseMaxEnergy, RegenEnergy:baseRegenEnergy}
+	for _, slot := range gearSlots {
+		id := s.Equipped[slot]
+		i, ok := c.Items[id]
+		if !ok || !contains(s.Inventory,id) || i.Slot != slot { continue }
+		g.MaxEnergy += i.MaxEnergy
+		g.RegenEnergy += i.RegenEnergy
+		g.TravelHeal += i.TravelHeal
+		g.VictoryHeal += i.VictoryHeal
+		g.OpeningSynergy |= i.OpeningSynergy
+		g.Armor = g.Armor.add(i.Armor)
+		if i.Renewing {
+			for n, a := range i.Armor { if a > 0 { g.RenewingArmor |= 1 << n } }
+		}
+	}
+	// One opening zone per item, five slots; never all nine zones.
+	return g
+}
+
+func (c *Catalog) acquire(s *Run, id string) {
+	i := c.Items[id]
+	if contains(s.Inventory,id) {
+		s.msg("You already own " + i.Name + ".")
+		return
+	}
+	s.Inventory = append(s.Inventory,id)
+	if s.Equipped == nil { s.Equipped = map[string]string{} }
+	s.msg("Received " + i.Name + ".")
+	if s.Equipped[i.Slot] == "" {
+		s.Equipped[i.Slot] = id
+		s.msg("Equipped " + i.Name + ".")
+	}
+}
+
+func (c *Catalog) equip(s *Run, id string) error {
+	if !contains([]string{"travel","shop","reward","aftermath"},s.Phase) || s.Combat != nil {
+		return errors.New("Change equipment only between combats.")
+	}
+	i, ok := c.Items[id]
+	if !ok || !contains(s.Inventory,id) { return errors.New("You do not own this item.") }
+	if s.Equipped == nil { s.Equipped = map[string]string{} }
+	s.Equipped[i.Slot] = id
+	s.msg("Equipped " + i.Name + ".")
+	return nil
+}
+
+// Exactly one unowned item per visit; rarity varies by merchant tier.
+func (c *Catalog) shopItem(s *Run, profile string) string {
+	rarities := []string{"common", "uncommon", "rare"}
+	weights := map[string][3]int{
+		"roadside": {65, 30, 5},
+		"town":     {35, 50, 15},
+		"capital":  {15, 45, 40},
+	}
+	w := weights[profile]
+	var groups [3][]string
+	total := 0
+	for n, rarity := range rarities {
+		for _, id := range c.ItemOrder {
+			if c.Items[id].Rarity == rarity && !contains(s.Inventory, id) {
+				groups[n] = append(groups[n], id)
+			}
+		}
+		if len(groups[n]) > 0 { total += w[n] }
+	}
+	if total == 0 { return "" }
+	rng := s.rng()
+	pick := rng.Intn(total)
+	for n, ids := range groups {
+		if len(ids) == 0 { continue }
+		if pick < w[n] { return ids[rng.Intn(len(ids))] }
+		pick -= w[n]
+	}
+	return ""
+}
+
+func (f *Combat) activeArmor() Grid {
+	g := f.Armor
+	for i := range g {
+		if f.WornArmor.has(i) && !f.RenewingArmor.has(i) { g[i] = 0 }
+	}
+	return g
+}
+
+// A wear-out zone is spent only when damage remains AFTER all defense.
+func (f *Combat) wearArmor(hits Grid) {
+	for i, hit := range hits {
+		if hit > 0 && f.Armor[i] > 0 && !f.RenewingArmor.has(i) { f.WornArmor |= 1 << i }
+	}
+}
+
+// Convert older saves without losing the journey, cards, or completed rounds.
+// Restart only an uncommitted combat round under the new rules.
+func (c *Catalog) migrateRun(s *Run) {
+	if s.Version != 1 { return }
+	s.Version = 2
+	s.Inventory = []string{}
+	s.Equipped = map[string]string{}
+	if f := s.Combat; f != nil {
+		for n:=len(f.Player.Played)-1; n>=0; n-- {
+			move := f.Player.Played[n]
+			i := len(f.Hand)
+			if move.HandIndex != nil && *move.HandIndex >= 0 && *move.HandIndex <= i { i = *move.HandIndex }
+			f.Hand = append(f.Hand,Card{})
+			copy(f.Hand[i+1:], f.Hand[i:])
+			f.Hand[i] = move.Card
+		}
+		if n := len(f.Stances); n > 1 {
+			f.SpentStances = append(f.SpentStances,f.Stances[:n-1]...)
+			f.Stances = f.Stances[n-1:]
+		}
+		f.MaxEnergy, f.RegenEnergy, f.RoundStartEnergy = baseMaxEnergy, baseRegenEnergy, baseMaxEnergy
+		f.Player = c.roundWithStances(f)
+		s.msg("Equipment rules updated. Your unresolved combat round has been reset.")
+	}
+	if s.Shop != nil { s.Shop.Item = c.shopItem(s,s.Shop.Profile) }
+	// Previously dealt and completed roads remain intact. New chapter cards
+	// enter normally at the next chapter; insert only new shared gift roads.
+	if s.CommonReady {
+		for _, id := range c.EncounterOrder {
+			e := c.Encounters[id]
+			if e.Chapter != "common" || len(id)<5 || id[:5]!="gift_" { continue }
+			if contains(s.CommonPile,id)||contains(s.CommonDiscard,id)||contains(s.Roads,id)||s.Encounter==id { continue }
+			seen := false
+			for _, entry := range s.Log { if entry.Name==e.Name { seen = true; break } }
+			if !seen { s.CommonPile=append(s.CommonPile,id) }
+		}
+	}
+}

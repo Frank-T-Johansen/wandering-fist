@@ -1,0 +1,147 @@
+package main
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestGearAcquisitionAndEquip(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(7)
+	if g := c.gear(s); g.MaxEnergy != 3 || g.RegenEnergy != 3 || g.TravelHeal != 0 { t.Fatal(g) }
+	s.Gold = 100
+	s.Roads = []string{"gift_of_focus"}
+	if err := c.encounter(s,"gift_of_focus","a"); err != nil { t.Fatal(err) }
+	if s.Gold != 93 || s.Equipped["gloves"] != "focus_wraps" || !contains(s.Inventory,"focus_wraps") { t.Fatal("fixed gift/cost") }
+	c.acquire(s,"lightning_gloves")
+	c.acquire(s,"lightning_gloves")
+	if len(s.Inventory) != 2 || s.Equipped["gloves"] != "focus_wraps" { t.Fatal("duplicate item or unwanted replacement") }
+	if err := c.act(s,Action{Type:"equip",Item:"lightning_gloves"}); err != nil { t.Fatal(err) }
+	g := c.gear(s)
+	if g.MaxEnergy != 3 || g.RegenEnergy != 4 || !g.RenewingArmor.has(3) { t.Fatal("new equipped stats",g) }
+	if c.equip(s,"jade_circlet") == nil { t.Fatal("unowned gear allowed") }
+	if err := c.startCombat(s,c.Encounters["bridge_toll_bully"]); err != nil { t.Fatal(err) }
+	if c.equip(s,"focus_wraps") == nil { t.Fatal("equipping in combat allowed") }
+}
+
+func TestShopEquipment(t *testing.T) {
+	c := testCatalog(t)
+	for _, profile := range []string{"roadside","town","capital"} {
+		s := c.newRun(8)
+		s.Gold,s.Face = 100,6
+		if err := c.effects(s,"shop:"+profile); err != nil { t.Fatal(err) }
+		id := s.Shop.Item
+		if id == "" || c.Items[id].ID != id { t.Fatal("missing item",profile) }
+		if c.shop(s,Action{Choice:"item",Item:"not_an_offer"}) == nil { t.Fatal("invalid item allowed") }
+		a := Action{Choice:"item",Item:id}
+		if err := c.shop(s,a); err != nil { t.Fatal(err) }
+		if s.Gold != 100-s.price(c.Items[id].Price) || !contains(s.Inventory,id) { t.Fatal("purchase or discount failed") }
+		before := undoSnapshot(t,s)
+		if c.shop(s,a) == nil || before != undoSnapshot(t,s) { t.Fatal("repeat purchase changed state") }
+	}
+}
+
+func TestArmorWearAndCombatReset(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(9)
+	for _, id := range []string{"pilgrim_boots","cotton_trousers","iron_lotus_helm"} { c.acquire(s,id) }
+	e := c.Encounters["bridge_toll_bully"]
+	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+	f := s.Combat
+	f.EnemyVitality = 100
+	// Helm takes damage but renews; BL fully blocks; BM and BR wear out.
+	f.Enemy.Attack = Grid{0,3,0,0,0,0,1,2,2}
+	if f.Player.effectiveDefense() != (Grid{0,2,0,0,0,0,1,1,1}) { t.Fatal("missing equipment armor") }
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	if f.Last.PlayerDamage != 3 || f.WornArmor != (1<<7|1<<8) { t.Fatal("incorrect damage or wear", f.Last, f.WornArmor) }
+	if f.Player.Armor != (Grid{0,2,0,0,0,0,1,0,0}) { t.Fatal("armor did not wear by zone",f.Player.Armor) }
+	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+	if s.Combat.WornArmor != 0 || s.Combat.Player.Armor != (Grid{0,2,0,0,0,0,1,1,1}) { t.Fatal("armor not reset") }
+}
+
+func TestEnergyCarryOverAndOpeningSynergy(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(10)
+	for _, id := range []string{"focus_wraps","jade_circlet","breathing_vest"} { c.acquire(s,id) }
+	s.Deck=[]Card{{ID:1,Ability:"high_chop"},{ID:2,Ability:"straight_punch"}}
+	e := c.Encounters["bridge_toll_bully"]
+	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+	f := s.Combat
+	if f.MaxEnergy!=5 || f.RegenEnergy!=4 || f.Player.Energy!=5 || f.Player.Persistent!=Mask(1<<1) { t.Fatal("opening energy or synergy") }
+	before := undoSnapshot(t,s)
+	if err := c.play(s,1,""); err != nil { t.Fatal(err) }
+	if f.Player.Energy!=4 { t.Fatal("opening discount") }
+	if err := c.undo(s); err != nil || before!=undoSnapshot(t,s) { t.Fatal("undo did not restore opening gear state") }
+	f.Enemy.Attack=Grid{}
+	f.EnemyVitality=100
+	f.Player.Energy=0
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	if f.Player.Energy!=4 || f.Player.Persistent!=0 || f.Player.History!=0 { t.Fatal("regen or opening synergy expiry") }
+	f.Enemy.Attack=Grid{}
+	// Leftover energy carries forward but cannot exceed the reserve.
+	f.Player.Energy=2
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	if f.Player.Energy!=5 || f.RoundStartEnergy!=5 { t.Fatal("carry/cap failed") }
+}
+
+func TestReplaceCommittedStance(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(11)
+	s.Deck=[]Card{{ID:1,Ability:"tiger_prowl_stance"},{ID:2,Ability:"rooted_horse_stance"}}
+	e := c.Encounters["bridge_toll_bully"]
+	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+	f := s.Combat
+	if err:=c.play(s,1,"");err!=nil { t.Fatal(err) }
+	f.Enemy.Attack=Grid{}
+	f.EnemyVitality=100
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if len(f.Stances)!=1 || f.Stances[0].ID!=1 { t.Fatal("stance not committed") }
+	before:=undoSnapshot(t,s)
+	if err:=c.play(s,2,"");err!=nil { t.Fatal(err) }
+	if f.Player.StanceAttack!=0 || f.Player.StanceDefense==0 || f.Player.StanceSynergy!=c.Abilities["rooted_horse_stance"].StanceSynergy { t.Fatal("old stance still active") }
+	if err:=c.undo(s);err!=nil || before!=undoSnapshot(t,s) { t.Fatal("undo failed to restore old stance") }
+	if err:=c.play(s,2,"");err!=nil { t.Fatal(err) }
+	f.Enemy.Attack=Grid{}
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if len(f.Stances)!=1 || f.Stances[0].ID!=2 || len(f.SpentStances)!=1 || f.SpentStances[0].ID!=1 || len(f.Hand)!=0 { t.Fatal("replaced stance should be exhausted") }
+}
+
+func TestLegacyGearMigration(t *testing.T) {
+	c:=testCatalog(t)
+	s:=c.newRun(12)
+	s.Version=1
+	s.Inventory=nil
+	s.Equipped=nil
+	s.Phase="combat"
+	a,b,d:=Card{ID:1,Ability:"tiger_prowl_stance"},Card{ID:2,Ability:"rooted_horse_stance"},Card{ID:3,Ability:"wide_attack"}
+	idx:=0
+	s.Combat=&Combat{Round:2, Stances:[]Card{a,b}, Player:Turn{Energy:3,Played:[]Played{{Card:d,Cost:2,HandIndex:&idx}}}}
+	c.migrateRun(s)
+	f:=s.Combat
+	if s.Version!=2 || !reflect.DeepEqual(f.Hand,[]Card{d}) || len(f.Player.Played)!=0 || f.Player.Energy!=3 ||
+		len(f.Stances)!=1 || f.Stances[0]!=b || len(f.SpentStances)!=1 || f.SpentStances[0]!=a { t.Fatal("legacy save conversion failed",f) }
+	before:=undoSnapshot(t,s)
+	c.migrateRun(s)
+	if before!=undoSnapshot(t,s) { t.Fatal("migration repeated") }
+}
+
+func TestOpeningSynergyBoundAndVictoryHealing(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(15)
+	for _, id := range []string{"springstep_boots","reed_weave_trousers","crane_gloves","shouldered_jacket","jade_circlet"} {
+		c.acquire(s,id)
+	}
+	if g := c.gear(s); g.OpeningSynergy.count()!=5 || g.VictoryHeal!=1 || g.MaxEnergy!=5 {
+		t.Fatal("gear slot/synergy bound incorrect",g)
+	}
+	// The cap must remain five even if every slot is magical.
+	e:=c.Encounters["bridge_toll_bully"]
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	s.Vitality=10
+	s.Combat.EnemyVitality=1
+	s.Combat.Enemy.Attack=Grid{}
+	s.Combat.Player.Attack=Grid{100}
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	// The bridge reward first pauses at learning; victory healing already applied.
+	if s.Vitality!=11 || s.Combat!=nil || s.Log[len(s.Log)-1].Outcome!="Victory" { t.Fatal("victory gear healing failed") }
+}

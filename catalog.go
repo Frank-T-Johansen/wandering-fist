@@ -222,6 +222,8 @@ type Encounter struct {
 	KnockoutOnly bool `json:"knockoutOnly"`
 }
 type Catalog struct {
+	Items map[string]Item `json:"items"`
+	ItemOrder []string `json:"itemOrder"`
 	Abilities      map[string]Ability   `json:"abilities"`
 	Encounters     map[string]Encounter `json:"encounters"`
 	AbilityOrder   []string             `json:"abilityOrder"`
@@ -273,7 +275,7 @@ func loadCatalog() (c *Catalog, err error) {
 			err = fmt.Errorf("catalog: %v", r)
 		}
 	}()
-	c = &Catalog{Abilities: map[string]Ability{}, Encounters: map[string]Encounter{}}
+	c = &Catalog{Abilities: map[string]Ability{}, Encounters: map[string]Encounter{}, Items: map[string]Item{}}
 	err = readCSV("data/ability.csv", func(m map[string]string) error {
 		a := Ability{ID: m["id"], Name: m["name"], Category: m["category"], Rarity: m["rarity"], Starter: num(m, "starter_copies"), Cost: num(m, "cost"), TargetRule: m["target_rule"], TargetAmount: num(m, "target_amount"), UpgradeKind: m["upgrade_kind"], UpgradeCell: zone(m["upgrade_cell"]), UpgradeAmount: num(m, "upgrade_amount"), Inspiration: m["inspiration"], Flavor: m["flavor"]}
 		for k, p := range map[string]*Mask{"affinity": &a.Affinity, "next_synergy": &a.Next, "round_synergy": &a.Persistent, "target_mask": &a.TargetMask, "upgrade_mask": &a.UpgradeMask, "stance_synergy": &a.StanceSynergy, "stance_attack": &a.StanceAttack, "stance_defense": &a.StanceDefense} {
@@ -343,6 +345,7 @@ func loadCatalog() (c *Catalog, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if err = c.loadItems(); err != nil { return nil, err }
 	err = readCSV("data/travel.csv", func(m map[string]string) error {
 		e := Encounter{ID: m["id"], Chapter: m["chapter"], Name: m["name"], Kind: m["kind"], Description: m["description"], ALabel: m["option_a_label"], ACost: num(m, "option_a_cost"), Opponent: m["opponent"], Vitality: num(m, "vitality"), RoundLimit: num(m, "round_limit"), AEffects: m["win_or_a_effects"], Loss: m["loss_effects"], BLabel: m["option_b_label"], BCost: num(m, "option_b_cost"), BEffects: m["option_b_effects"]}
 		var faceErr error

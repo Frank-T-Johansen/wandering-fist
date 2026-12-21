@@ -59,7 +59,8 @@ func (s *Server) read(id string) (*Run, error) {
 	if e = json.NewDecoder(io.LimitReader(f, 512*1024)).Decode(&run); e != nil {
 		return nil, e
 	}
-	if run.Version != 1 {
+	if run.Version == 1 { s.catalog.migrateRun(&run) }
+	if run.Version != 2 {
 		return nil, errors.New("unsupported save version")
 	}
 	return &run, nil
@@ -259,7 +260,7 @@ func main() {
 		log.Fatal(e)
 	}
 	if *check {
-		fmt.Printf("Validated %d abilities and %d encounters.\n", len(c.Abilities), len(c.Encounters))
+		fmt.Printf("Validated %d abilities, %d encounters and %d items.\n", len(c.Abilities), len(c.Encounters), len(c.Items))
 		return
 	}
 	if e = os.MkdirAll(*dir, 0700); e != nil {

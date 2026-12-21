@@ -83,7 +83,140 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <h3>AI-assisted development</h3>
   <p>AI was used extensively in creating the game, from developing the game mechanics and cards to programming, testing and refining the prototype.</p>
 </section>`;}
-function rules(){return `<section class="panel rules">${heading('Combat reference','The nine gates')}<p>Normally, draw seven cards each round. All stance cards in your deck appear in the opening hand of each fight, including upgraded and duplicate copies. Stances occupy normal hand slots; if you own more than seven, the opening hand expands to fit them. Later rounds draw normally. You start combat with regenerated energy (three out of four by default). Each round regenerates three energy, including the opening round. Unspent energy carries over, capped at your maximum. Play any number of cards you can afford, in any order. Use Undo to reverse the last technique, as often as needed until the round starts again. End round commits your choices and cannot be undone. Unplayed cards and played cards are discarded after the round, except played stances which stay outside both piles until combat ends. Only the most recently played stance is active. When the draw pile runs out, shuffle the discard pile and continue drawing.</p><h3>Reading the cards</h3>${grid('Body zones',{values:[1,2,3,4,5,6,7,8,9]})}<p>Top, middle and bottom are high, middle and low attack lines. Left and right use the defender’s own frame of reference. Attack and defense are accumulated separately.</p><table><tr><th>Symbol</th><th>Meaning</th></tr><tr><td>○</td><td>Affinity: the zones that discount this card.</td></tr><tr><td>●</td><td>Immediate synergy: discounts only the next card.</td></tr><tr><td><u>●</u></td><td>Persistent synergy: discounts every following card this round.</td></tr></table><h3>Energy and sequences</h3><p>Every distinct overlapping affinity zone reduces the next card’s base cost by one, to a minimum of zero. Persistent and immediate synergy in the same zone count only once. A card’s own output never discounts itself. Round and immediate synergy reset at the next round. Combat-long stance synergy remains. A new stance immediately replaces the old stance and all its bonuses. Stance defense always applies; attack bonuses apply only where you are already attacking.</p><p>Some cards select a target from earlier synergy history. History records every zone offered by earlier cards that round, even after an immediate discount expires. History is not itself a cost discount.</p><h3>Resolve a round</h3><p>For each zone, damage is max(0, attack − opposing defense). Sum all nine zones. Both sides lose vitality simultaneously. Unused defense disappears; energy carries over up to your maximum. Enemy intent is fully visible in this prototype.</p><h3>Encounters and progression</h3><p>A knockout wins unless both fighters reach zero (a draw). For regular fights at the round limit, the fighter who dealt the larger proportion of the other’s maximum vitality wins; a tie is a non-win. Final challenges must be won by knockout. A defeated player at zero vitality recovers to six. Loss consequences still apply. New journeys have sixteen encounters per regular chapter, followed by one final challenge (49 total). Three chapter-specific decks supply increasingly difficult travel cards. On most draws all three roads come from the chapter deck; a shared deck supplies one of the roads on about 35% of draws. Unchosen roads are shuffled back when necessary; completed encounters do not return. Low Face may force authorities to challenge you, while high Face attracts bandits. If several displayed fights are forced, choose between those only. Opponents repeat their fixed listed sequences, starting with the first each combat. Recover vitality between encounters only if equipment grants travel healing. Recover up to four at a chapter transition, capped at twenty.</p><p>Gold buys new techniques, upgrades, removals, healing and equipment. Each merchant sells one random unowned item, unless you already own every design. You can equip one item per slot (boots, pants, gloves, chest, helmet) between combats. Empty slots equip automatically; other items stay in your inventory until selected. Armor is added to defense. Ordinary armor in each zone is spent for the rest of the fight only if damage remains there after defense. Rare renewing armor never wears out. Worn armor recovers at the next combat. Opening synergy discounts cards for the first round only, with at most one zone per item. Gift encounters award the displayed item after a costly task or victory. Face ranges from zero to ten; at six or more, shop prices are reduced by one. Some individual encounter options and learning or purchase offers require a specified Face range. These bounds are inclusive. Once learned, a technique remains playable regardless of reputation. Upgrades are per copy. The deck cannot fall below eight cards. Honor, multiplayer and RPG-specific mechanics are deferred.</p></section>`;}
+function rules(){return `<section class="panel rules game-rules" aria-labelledby="rules-title">
+  <div class="heading"><div><h2 id="rules-title">Rules of The Wandering Fist</h2><p>Choose your road, build your repertoire and defeat the final master.</p></div></div>
+  <nav class="rules-toc" aria-label="Rules sections">
+    <a href="#rules-journey">Journey &amp; Face</a>
+    <a href="#rules-round">Combat round</a>
+    <a href="#rules-cards">Cards &amp; zones</a>
+    <a href="#rules-synergy">Synergy</a>
+    <a href="#rules-stances">Stances</a>
+    <a href="#rules-gear">Equipment</a>
+    <a href="#rules-damage">Damage &amp; victory</a>
+    <a href="#rules-rewards">Rewards &amp; shops</a>
+  </nav>
+
+  <h3 id="rules-journey">Journey &amp; Face</h3>
+  <p>A new journey begins with 12 starter cards, 20 vitality, 12 gold, Face 3 and no equipment. Travel through three chapters of 16 encounters each, then choose one final challenge (49 encounters in total).</p>
+  <ul>
+    <li>Each regular travel step normally presents three roads. Choose one; completed encounters do not return, while unchosen ones return when their encounter deck is recycled. Each chapter has its own increasingly difficult deck; a shared deck can supply a road on about 35% of regular draws.</li>
+    <li><strong>Face</strong> represents reputation and ranges from 0 to 10. Some encounter choices and techniques require a minimum or maximum Face; the limits are inclusive. A technique you already own can always be played regardless of Face.</li>
+    <li>At Face 0–3, authorities may force a fight; at Face 7–10, bandits may do so. A forced challenge restricts the available roads to displayed forced fights. If several appear, choose between them. If no legal choice is available, you may continue on an uneventful road.</li>
+    <li>Vitality carries between encounters. Ordinary travel does not heal you without equipment that grants travel healing. Starting a new chapter restores up to 4 vitality, capped at 20.</li>
+  </ul>
+
+  <h3 id="rules-round">A combat round</h3>
+  <ol>
+    <li>At the start of a fight, your full deck is shuffled. Your starting energy is your regeneration amount, capped at your maximum energy.</li>
+    <li>Draw seven cards (or fewer if the available deck runs out). All stance cards in your deck appear in the opening hand of every fight, including upgraded and duplicate copies. They occupy normal hand slots; if you own more than seven, the opening hand expands to fit them all. Subsequent rounds draw normally.</li>
+    <li>Inspect the opponent’s telegraphed sequence and attack and defense grids. Opponents always start with their first scripted pattern and cycle through their patterns in order.</li>
+    <li>Play affordable cards in any order. Each copy can be played once per draw. You can stop with energy remaining, and zero-cost cards can be played even at zero energy.</li>
+    <li><strong>Undo</strong> reverses the most recent play, restoring the card to your hand along with its energy, targets, attack, defense and synergy effects. Repeat until the round is back at its beginning.</li>
+    <li><strong>End round</strong> commits the sequence and resolves both fighters’ damage simultaneously. This cannot be undone. Discard played and unplayed cards, except played stances, which remain outside the draw cycle. If the fight continues, reset round effects and draw again. Shuffle the discard pile only when the draw pile is empty and further cards are needed.</li>
+  </ol>
+  <div class="rules-example">
+    <strong>Energy example</strong>
+    <p>Without gear, maximum energy is 4 and regeneration is 3. Round one starts at 3/4. If you end with 2 energy, the next round starts at min(4, 2 + 3) = 4. Energy regeneration and maximum energy are separate stats.</p>
+  </div>
+
+  <h3 id="rules-cards">Reading the cards and the nine zones</h3>
+  <p>Combat uses the same 3×3 grid for attack, defense and synergy. High, middle and low correspond to the three rows; left and right use the defender’s frame of reference.</p>
+  <table class="rules-zone-map">
+    <thead><tr><th scope="col">Height</th><th scope="col">Left</th><th scope="col">Center</th><th scope="col">Right</th></tr></thead>
+    <tbody><tr><th scope="row">High</th><td>TL</td><td>TM</td><td>TR</td></tr><tr><th scope="row">Middle</th><td>ML</td><td>MM</td><td>MR</td></tr><tr><th scope="row">Low</th><td>BL</td><td>BM</td><td>BR</td></tr></tbody>
+  </table>
+  <ul>
+    <li><strong>Attack (red)</strong> adds attack to the marked locations. <strong>Defense (blue)</strong> adds protection to the marked locations. Multiple cards add their values together for the round.</li>
+    <li><strong>Affinity</strong> marks the zones that can discount this card; <strong>Synergy →</strong> marks what it offers to later cards. The cost circle shows the current cost; a green circle and gold affinity outlines indicate an active discount.</li>
+    <li>Ordinary cards use fixed attack locations. Some cards let you choose one eligible attack zone; others select a zone from this round’s synergy history. The target selector shows the eligible zones.</li>
+    <li>The <strong>Info</strong> button opens the full card including its special rules and upgrade details, even when it cannot currently be played. A plus sign on the card name identifies an upgraded copy.</li>
+  </ul>
+
+  <h3 id="rules-synergy">Synergy and energy discounts</h3>
+  <table class="rules-symbols">
+    <thead><tr><th scope="col">Symbol / tracker</th><th scope="col">Meaning</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">○ Affinity</th><td>Zones from which this card can receive an energy discount.</td></tr>
+      <tr><th scope="row">● Immediate synergy</th><td>Discounts only the very next card played, whether it matches or not. Each play replaces the immediate synergy.</td></tr>
+      <tr><th scope="row"><u>●</u> All round</th><td>Persistent synergy accumulates and discounts every following card this round. It resets at round end.</td></tr>
+      <tr><th scope="row">Combat synergy</th><td>The underlined dot on a stance card supplies its zone until the stance is replaced or the fight ends.</td></tr>
+      <tr><th scope="row">History only</th><td>Records synergy offered this round, including expired immediate synergy, previous stances and opening gear synergy. It enables special targets, not discounts.</td></tr>
+    </tbody>
+  </table>
+  <p>For each distinct square shared by a card’s affinity and any of the active synergy grids, reduce its cost by 1, to a minimum of zero. An overlap with several synergy types still counts only once. A card cannot discount itself using its own outgoing synergy. The selected attack target does not change the card’s affinity or cost.</p>
+  <p>History-based techniques must select a zone already in history before they are played. History resets each round, seeded by the active stance and, in the first round only, opening gear synergy.</p>
+  <div class="rules-example">
+    <strong>Example: Jump → High Chop → Somersault Kick</strong>
+    <p>With 5 available energy, unupgraded cards and no pre-existing synergy, Jump costs 3 and supplies immediate TL, TM and TR synergy. High Chop has TM affinity, so it costs 1 instead of 2. It deals 3 attack at TM and clears that immediate synergy. Somersault Kick costs the last 1 energy and can still target TM because TM remains in history. The result is 4 attack at TM, defense 4 across the low row and defense 1 in every other zone.</p>
+  </div>
+  <div class="rules-example">
+    <strong>Example: Horse Form → Wide Attack</strong>
+    <p>Horse Form supplies All round synergy at ML and MR. Wide Attack has affinity in both zones, so its base cost of 2 becomes 0. Later cards matching those zones also receive the discount this round.</p>
+  </div>
+
+  <h3 id="rules-stances">Stances</h3>
+  <p>Stances are special techniques guaranteed in the opening hand. Drawing a stance does not activate it: you must pay its current energy cost and play it. Unlike a Form, a stance supplies effects that can last the entire combat.</p>
+  <ul>
+    <li>Each stance provides one combat-long synergy zone and either +1 attack or +1 defense in its marked bonus zones, shown on its Attack bonus and Defense bonus grids. Stances can be upgraded to extend those bonus locations.</li>
+    <li><strong>Defense bonus:</strong> applies every round to every marked zone, even if you play no defensive cards.</li>
+    <li><strong>Attack bonus:</strong> adds +1 to each marked zone where you already have a positive attack. It does not generate an attack by itself and applies once per zone, not once per card.</li>
+    <li><strong>Only one stance can be active.</strong> Playing a new one immediately replaces all the previous stance’s combat synergy and bonuses. The current stance determines the final bonuses on the round’s accumulated attack and defense, including cards played earlier. The old stance’s synergy remains in history until round end, but no longer discounts cards unless another active source supplies the same zone.</li>
+    <li>Played stances are exhausted for the rest of the fight, even when replaced. Unplayed stances return to the discard pile normally. All stance cards return at the next fight; no stance begins active.</li>
+    <li>Undo restores the previous active stance before End round; after committing, a replaced stance cannot be recovered during that combat.</li>
+  </ul>
+
+  <h3 id="rules-gear">Equipment</h3>
+  <p>Acquire items from shops or encounter rewards. Gifts show their fixed reward and may require winning a fight, spending gold or sacrificing Face. You cannot receive a second copy of an item you already own.</p>
+  <p>Equip up to one item per slot in <strong>Equipment</strong>. New items automatically fill an empty slot; otherwise you choose which owned item to wear. You can change gear only between combats. Unequipped items grant no bonuses.</p>
+  <table class="rules-armor-zones">
+    <thead><tr><th scope="col">Slot</th><th scope="col">Protected zones (depending on item)</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Helmet</th><td>High center (TM)</td></tr>
+      <tr><th scope="row">Chest</th><td>Middle center (MM); some items also TL and TR</td></tr>
+      <tr><th scope="row">Gloves</th><td>Middle left and right (ML, MR)</td></tr>
+      <tr><th scope="row">Pants</th><td>Low left and right (BL, BR)</td></tr>
+      <tr><th scope="row">Boots</th><td>Low center (BM)</td></tr>
+    </tbody>
+  </table>
+  <h4>Armor and wear</h4>
+  <p>Gear armor adds to your defense automatically, without spending energy. The Gear armor grid shows its current contribution. <strong>Wear-out armor</strong> is lost in a zone for the rest of combat only if damage gets through after all defense (including armor and stance) in that zone. It still protects you during the round in which it wears out. Other zones are unaffected. <strong>Renewing armor</strong> never wears out. All armor refreshes at the next fight; other equipment bonuses continue to function even after ordinary armor wears out.</p>
+  <div class="rules-example">
+    <strong>Armor example</strong>
+    <p>If an incoming attack at BM is 3, with boots granting 1 armor and a card granting 2 defense there, you take no damage and the boots remain active. If the attack is 4 instead, you take 1 damage and that wear-out armor is spent for the rest of the fight.</p>
+  </div>
+  <h4>Equipment bonuses</h4>
+  <table class="rules-gear-bonuses">
+    <thead><tr><th scope="col">Bonus</th><th scope="col">Effect while equipped</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Maximum energy</th><td>Raises the energy reserve. Focus Wraps (+1 maximum) start you at 3/5 without other bonuses.</td></tr>
+      <tr><th scope="row">Energy regeneration</th><td>Raises the amount gained each round, including the opening round. Breathing Vest (+1 regeneration) starts you at 4/4 without other bonuses.</td></tr>
+      <tr><th scope="row">Opening synergy</th><td>Grants a round-long discount zone for the first round only, present before the first card and included in history. Each item grants at most one zone; the five slots can supply at most five distinct opening zones.</td></tr>
+      <tr><th scope="row">Travel healing</th><td>Restores the listed vitality when continuing to the next encounter.</td></tr>
+      <tr><th scope="row">Victory healing</th><td>Restores the listed vitality after winning a fight, before encounter rewards. No healing from this bonus on a loss or draw.</td></tr>
+    </tbody>
+  </table>
+  <p>Equipped bonuses combine (matching opening synergy zones count only once). Healing is capped at 20 vitality. Energy can never exceed the equipped maximum.</p>
+
+  <h3 id="rules-damage">Damage, victory and defeat</h3>
+  <p>Calculate damage separately for each of the nine zones: <strong>damage = max(0, attack − opposing defense)</strong>. Sum all nine results for each fighter. Excess defense cannot protect another zone or carry over to the next round. Both sides lose vitality simultaneously.</p>
+  <p>The Damage received grids and live damage preview show the result if you end the round now. Stance bonuses and active armor are already included in the displayed totals.</p>
+  <ul>
+    <li>Knocking out the opponent while remaining above zero vitality wins. If both fighters reach zero, the result is a draw.</li>
+    <li>If both survive to a regular fight’s round limit, compare the proportion of each fighter’s maximum vitality lost during the fight (your maximum is 20, even if you started injured). Inflicting the larger proportion wins; equal proportions produce a draw.</li>
+    <li>Final challenges are knockout-only. If the opponent is still standing when the last round ends, you cannot win on points.</li>
+    <li>Defeat and draws apply the displayed non-win consequences, such as losing gold or Face. Reaching zero vitality restores you to 6 after combat so you can continue your journey. The final challenge determines the journey result.</li>
+  </ul>
+
+  <h3 id="rules-rewards">Rewards, shops and managing your deck</h3>
+  <ul>
+    <li>Encounters can award gold, healing, Face, equipment, new techniques, upgrades or removals. Choose from the available reward options or decline a technique, upgrade or removal. Review the outcome before selecting Continue travelling.</li>
+    <li>Learn techniques from encounter rewards or buy them at shops. You may own multiple copies of the same technique. Some offers require a particular Face range; that requirement is checked only when acquiring the card.</li>
+    <li>A refinement permanently upgrades one specific copy, at most once. Forgetting a technique permanently removes one copy; your deck must always retain at least eight cards.</li>
+    <li>Shops offer techniques and one random unowned item while any remain. Each offered technique, item and service can be purchased once per visit. Better merchants may offer rarer stock.</li>
+    <li>Base prices are 4, 7 and 10 gold for common, uncommon and rare techniques. Refining or forgetting costs 5 gold, and recovering 6 vitality costs 4 gold. Equipment has its own listed prices. At Face 6 or higher, every shop purchase costs 1 gold less (minimum 1).</li>
+  </ul>
+  <p>Use My deck to inspect owned techniques, Techniques to browse all designs and Equipment to manage owned gear. These pages do not advance your journey. Progress is saved automatically for this browser.</p>
+</section>`;}
 function log(){if(!state)return '';return `<details class="log"><summary>Journey log · ${arr(state.log).length} completed</summary><ul>${arr(state.log).map(x=>`<li>${esc(x.name)} — ${esc(x.outcome)}</li>`).join('')}</ul><h4>Recent events</h4><ul>${arr(state.messages).map(m=>`<li>${esc(m)}</li>`).join('')}</ul><p class="muted">Seed: ${esc(state.seed)}</p></details>`;}
 function updateHandHint(){const hand=app.querySelector('.combat-screen .hand'),hint=app.querySelector('.hand-hint');if(hand&&hint)hint.hidden=hand.scrollWidth<=hand.clientWidth;}
 function render(){const oldHand=app.querySelector('.combat-screen .hand'),handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);stats();document.querySelectorAll('nav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));let html='';if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(view==='catalog')html=collection(false);else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='about')html=about();else if(!state)html=intro();else html=({travel,combat,reward,shop,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}}

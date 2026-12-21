@@ -163,6 +163,16 @@ async function testEncounterCompletion(){
     nav('help');
     assert.match(appElement.innerHTML,/All stance cards in your deck appear in the opening hand/);
     assert.match(appElement.innerHTML,/if you own more than seven, the opening hand expands/);
+    // Rules are a complete, read-only reference, including the current stance and gear systems.
+    const rulesHTML=appElement.innerHTML;
+    for(const section of ['journey','round','cards','synergy','stances','gear','damage','rewards']){
+        assert.equal((rulesHTML.match(new RegExp('id="rules-'+section+'"','g'))||[]).length,1);
+        assert.match(rulesHTML,new RegExp('href="#rules-'+section+'"'));
+    }
+    for(const term of ['Maximum energy','Energy regeneration','Travel healing','Victory healing','Opening synergy','Wear-out armor','Renewing armor','Only one stance can be active','History only','Face 0–3','Face 7–10','Face 6 or higher','knockout-only','min(4, 2 + 3) = 4','Focus Wraps','Breathing Vest','eight cards']){
+        assert.ok(rulesHTML.toLowerCase().includes(term.toLowerCase()),'Missing rules detail: '+term);
+    }
+    assert.doesNotMatch(rulesHTML,/undefined/);
     nav('game');
     assert.match(appElement.innerHTML,/Encounter 2 of 16/);
     assert.equal(JSON.stringify(nextRoad),saved);
@@ -180,10 +190,11 @@ async function testEncounterCompletion(){
         assert.equal(appElement.innerHTML.includes('Round 2 resolved:'),!!lastFight);
     }
     t.set(c,null);
+    nav('help');assert.match(appElement.innerHTML,/Rules of The Wandering Fist/);
     nav('about');
     assert.match(appElement.innerHTML,/AI-assisted development/);
     nav('game');
     assert.match(appElement.innerHTML,/Begin journey/);
     assert.equal(calls,2);
 }
-testEncounterCompletion().then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+testEncounterCompletion().then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

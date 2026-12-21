@@ -90,3 +90,7 @@ Offline frontend tests verify the rightmost About navigation button, game descri
 ## v0.3.5 opening stances and contributions
 
 All stance copies are included in the first hand, with ordinary cards filling to seven; if more than seven stances are owned, all are included. Added Go regression cases for zero, one, three, seven and nine stances across twelve seeds, duplicate and upgraded copies, card conservation, no automatic activation and normal subsequent draws. The live frontend smoke test checks the opening-hand rule. Offline frontend checks verify the card labels, rules and About contribution links. The Go compiler is unavailable in this development environment; run `go test ./...` on the deployment host.
+
+## v0.3.6 rules reference
+
+Reorganized the in-game Rules page to match the existing journey, combat, opening-hand stance, equipment, targeting and reward mechanics. Added navigation and content checks for all eight reference sections, including rules accessible before a journey and return to an unchanged save. No backend, balance, card catalog or save-format changes.

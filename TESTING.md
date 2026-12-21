@@ -155,3 +155,27 @@ the random simulator. Run the same comparison with
 The independent catalogue validator, simulator self-tests and offline frontend
 tests passed. Full Go and browser integration tests require a Go-enabled
 environment; the new cards need human playtesting.
+
+
+## Weighted energy progression tournament
+
+The default balance tournament allocates 2/8 of matches each to 3, 4 and 5
+energy and 1/8 each to 6 and 7 energy. For nonmultiples of eight, whole-match
+counts use largest-remainder allocation. Both players have the same budget
+within a match. Each band uses the base seed plus its energy budget modulo
+2^64; combined rates use exact summed raw counts. Fixed-energy mode remains
+available through `--energy` or `WF_BALANCE_ENERGY`. See
+`tests/CARD_BALANCE.md` for command lines and report schemas.
+
+The independent Python simulator completed 1,000,000 progression matches
+with 157 ability designs, seed 20261217, seven-card hands and skip policy.
+Available energy summed to 9,250,000 across both players; paid energy was
+8,990,765, with 5,812,975 successful plays. There were 173,894 ties. The
+combined raw counts equal the sum of all five bands. The pooled drawn-score
+percentages by rarity were starter 48.53, common 49.02, uncommon 50.91 and rare
+51.12. Four-cost cards rise from 48.75 at 3 energy to 54.40 at 7 energy.
+
+New Go and Python regression tests cover exact allocation, uneven match
+counts, wrapped band seeds, deterministic results, and raw aggregation.
+The Python tests and report verification passed. Go tests require a real Go
+compiler, unavailable in this environment.

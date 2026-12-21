@@ -18,6 +18,9 @@ ZONES = ("TL", "TM", "TR", "ML", "MM", "MR", "BL", "BM", "BR")
 ZONE_BITS = {z: 1 << i for i, z in enumerate(ZONES)}
 TARGETS = tuple(tuple(i for i in range(9) if mask & (1 << i)) for mask in range(512))
 MASK64 = (1 << 64) - 1
+PROGRESSION = ((3, 2), (4, 2), (5, 2), (6, 1), (7, 1))
+SUMMARY_TOTALS = ("matches", "left_wins", "right_wins", "ties", "total_damage",
+                  "total_energy", "total_plays", "total_available_energy")
 RAW_FIELDS = (
     "drawn_copies", "played_copies", "energy_paid",
     "drawn_wins", "drawn_ties", "drawn_losses",
@@ -194,7 +197,45 @@ def run(cards, matches, seed, policy, budget=3):
         "matches": matches, "seed": seed, "policy": policy, "energy": budget, "designs": n,
         "left_wins": left_wins, "right_wins": right_wins, "ties": ties,
         "total_damage": total_damage, "total_energy": total_energy, "total_plays": total_plays,
+        "total_available_energy": 2 * budget * matches,
     }
+
+
+def progression_plan(matches):
+    """Allocate exact whole matches by largest remainder, low-energy tie break."""
+    denominator = sum(weight for _, weight in PROGRESSION)
+    quotas = [divmod(matches * weight, denominator) for _, weight in PROGRESSION]
+    counts = [count for count, _ in quotas]
+    order = sorted(range(len(quotas)), key=lambda i: (-quotas[i][1], i))
+    for i in order[:matches - sum(counts)]:
+        counts[i] += 1
+    return [(energy, count) for (energy, _), count in zip(PROGRESSION, counts)]
+
+
+def run_progression(cards, matches, seed, policy, progress=None):
+    """Both sides use the same budget in each match; sum raw counts first."""
+    combined = [[0] * len(RAW_FIELDS) for _ in cards]
+    summary = {"mode": "progression", "seed": seed, "policy": policy,
+               "designs": len(cards), **dict.fromkeys(SUMMARY_TOTALS, 0)}
+    bands = []
+    for budget, count in progression_plan(matches):
+        if progress is not None:
+            progress(budget, count)
+        band_seed = (seed + budget) & MASK64
+        stats, band = run(cards, count, band_seed, policy, budget)
+        for total, row in zip(combined, stats):
+            for i, value in enumerate(row):
+                total[i] += value
+        for key in SUMMARY_TOTALS:
+            summary[key] += band[key]
+        bands.append((stats, band))
+    summary["energy_bands"] = [band for _, band in bands]
+    assert summary["matches"] == matches
+    assert summary["left_wins"] + summary["right_wins"] + summary["ties"] == matches
+    assert sum(row[0] for row in combined) == 14 * matches
+    assert sum(row[1] for row in combined) == summary["total_plays"]
+    assert sum(row[2] for row in combined) == summary["total_energy"] <= summary["total_available_energy"]
+    return combined, summary, bands
 
 
 def ratio(n, d):
@@ -231,9 +272,35 @@ def write_reports(cards, stats, summary, out):
             if rows:
                 s = [sum(col) for col in zip(*rows)]
                 w.writerow([rarity, len(rows), *s, *map(fmt, derived(s))])
+    costs = defaultdict(list)
+    for a, row in zip(cards, stats):
+        costs[a.cost].append(row)
+    with (out / "costs.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["base_cost", "designs", *RAW_FIELDS, *CSV_FIELDS[-10:]])
+        for cost, rows in sorted(costs.items()):
+            totals = [sum(col) for col in zip(*rows)]
+            w.writerow([cost, len(rows), *totals, *map(fmt, derived(totals))])
     with (out / "summary.json").open("w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
         f.write("\n")
+
+
+def write_progression_reports(cards, stats, summary, bands, out):
+    write_reports(cards, stats, summary, out)
+    for band_stats, band in bands:
+        write_reports(cards, band_stats, band, out / f"energy-{band['energy']}")
+    # Long-form files are convenient for pivot tables and comparisons.
+    for name in ("cards", "rarities", "costs"):
+        with (out / f"{name}_by_energy.csv").open("w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f, lineterminator="\n")
+            for i, (_, band) in enumerate(bands):
+                with (out / f"energy-{band['energy']}" / f"{name}.csv").open(newline="", encoding="utf-8") as src:
+                    rows = csv.reader(src)
+                    header = next(rows)
+                    if i == 0:
+                        writer.writerow(["energy", *header])
+                    writer.writerows([band["energy"], *row] for row in rows)
 
 
 def self_test(cards):
@@ -257,27 +324,43 @@ def self_test(cards):
     x, summary = run(cards, 100, 1, "skip")
     y, summary2 = run(cards, 100, 1, "skip")
     assert (x, summary) == (y, summary2)
-    print("Reference simulator self-tests passed.")
+    assert progression_plan(1_000_000) == [(3,250000),(4,250000),(5,250000),(6,125000),(7,125000)]
+    assert progression_plan(9) == [(3,3),(4,2),(5,2),(6,1),(7,1)]
+    assert sum(n for _,n in progression_plan(1)) == 1
+    combined, mixed, bands = run_progression(cards, 17, MASK64, "skip")
+    assert (combined, mixed, bands) == run_progression(cards, 17, MASK64, "skip")
+    assert mixed["matches"] == 17
+    for (budget, count), (band_stats, band) in zip(progression_plan(17), bands):
+        assert (band_stats, band) == run(cards, count, (MASK64+budget)&MASK64, "skip", budget)
+    assert all(combined[i][j] == sum(s[i][j] for s,_ in bands)
+               for i in range(len(cards)) for j in range(len(RAW_FIELDS)))
+    print("Reference simulator self-tests passed (fixed and progression budgets).")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--rounds", type=int, default=1_000_000, help="Number of two-player matches")
-    p.add_argument("--energy", type=int, default=3, help="Opening energy budget per hand (1–12)")
+    p.add_argument("--energy", type=int, default=None, help="Fixed opening energy budget (1–12); omit for progression mix (3/4/5/6/7)")
     p.add_argument("--seed", type=int, default=20261217)
     p.add_argument("--policy", choices=("skip", "stop"), default="skip")
     p.add_argument("--abilities", type=Path, default=ROOT / "data" / "ability.csv")
     p.add_argument("--out", type=Path, default=Path("balance-results"))
     p.add_argument("--self-test-only", action="store_true")
     args = p.parse_args()
-    if args.rounds < 1 or not 0 <= args.seed <= MASK64 or not 1 <= args.energy <= 12:
+    if args.rounds < 1 or not 0 <= args.seed <= MASK64 or (args.energy is not None and not 1 <= args.energy <= 12):
         p.error("rounds must be positive; seed must be an unsigned 64-bit integer; energy must be 1–12")
     cards = load(args.abilities)
     if args.self_test_only:
         self_test(cards)
         return
-    stats, summary = run(cards, args.rounds, args.seed, args.policy, args.energy)
-    write_reports(cards, stats, summary, args.out)
+    if args.energy is None:
+        stats, summary, bands = run_progression(
+            cards, args.rounds, args.seed, args.policy,
+            progress=lambda energy, n: print(f"Energy {energy}: {n:,} matches", flush=True))
+        write_progression_reports(cards, stats, summary, bands, args.out)
+    else:
+        stats, summary = run(cards, args.rounds, args.seed, args.policy, args.energy)
+        write_reports(cards, stats, summary, args.out)
     print(json.dumps(summary, indent=2))
 
 

@@ -139,7 +139,8 @@ type balanceSummary struct {
 	Matches     int    `json:"matches"`
 	Seed        uint64 `json:"seed"`
 	Policy      string `json:"policy"`
-	Budget      int `json:"energy"`
+	Budget      int    `json:"energy,omitempty"`
+	Mode        string `json:"mode,omitempty"`
 	Designs     int    `json:"designs"`
 	LeftWins    int64  `json:"left_wins"`
 	RightWins   int64  `json:"right_wins"`
@@ -147,13 +148,15 @@ type balanceSummary struct {
 	TotalDamage int64  `json:"total_damage"`
 	TotalEnergy int64  `json:"total_energy"`
 	TotalPlays  int64  `json:"total_plays"`
+	TotalAvailableEnergy int64 `json:"total_available_energy"`
+	EnergyBands []balanceSummary `json:"energy_bands,omitempty"`
 }
 
 func balanceRun(t *testing.T, cards []Ability, rounds int, seed uint64, policy string, budget int) ([]balanceStats, balanceSummary) {
 	t.Helper()
 	rng := &balanceRandom{state: seed}
 	stats := make([]balanceStats, len(cards))
-	s := balanceSummary{Matches: rounds, Seed: seed, Policy: policy, Budget: budget, Designs: len(cards)}
+	s := balanceSummary{Matches: rounds, Seed: seed, Policy: policy, Budget: budget, Designs: len(cards), TotalAvailableEnergy: int64(rounds)*2*int64(budget)}
 	for i := 0; i < rounds; i++ {
 		var left, right balanceHand
 		for j := range left {
@@ -196,9 +199,71 @@ func balanceCheck(t *testing.T, stats []balanceStats, s balanceSummary) {
 		}
 	}
 	if s.LeftWins+s.RightWins+s.Ties != int64(s.Matches) || drawn != int64(s.Matches)*14 ||
-		played != s.TotalPlays || paid != s.TotalEnergy || paid > int64(s.Matches)*int64(2*s.Budget) {
+		played != s.TotalPlays || paid != s.TotalEnergy || paid > s.TotalAvailableEnergy {
 		t.Fatalf("inconsistent results: %+v, drawn=%d, played=%d, paid=%d", s, drawn, played, paid)
 	}
+}
+
+type balanceAllocation struct {
+	budget, matches int
+}
+
+// Identical to the Python largest-remainder allocation. Ties go to the
+// lower energy band; the total is always exactly the requested match count.
+func balancePlan(rounds int) []balanceAllocation {
+	weights := [...]int{2, 2, 2, 1, 1}
+	plan := make([]balanceAllocation, len(weights))
+	remainders := [5]int{}
+	left := rounds
+	for i, w := range weights {
+		// Avoid multiplying the entire count by w before division.
+		count := (rounds/8)*w + ((rounds%8)*w)/8
+		plan[i] = balanceAllocation{budget: i+3, matches: count}
+		remainders[i] = ((rounds%8)*w)%8
+		left -= count
+	}
+	for ; left > 0; left-- {
+		best := 0
+		for i := 1; i < len(weights); i++ {
+			if remainders[i] > remainders[best] { best = i }
+		}
+		plan[best].matches++
+		remainders[best] = -1
+	}
+	return plan
+}
+
+type balanceBand struct {
+	stats []balanceStats
+	summary balanceSummary
+}
+
+func balanceProgressionRun(t *testing.T, cards []Ability, rounds int, seed uint64, policy string) ([]balanceStats, balanceSummary, []balanceBand) {
+	t.Helper()
+	combined := make([]balanceStats, len(cards))
+	s := balanceSummary{Mode:"progression", Seed:seed, Policy:policy, Designs:len(cards)}
+	var bands []balanceBand
+	for _, p := range balancePlan(rounds) {
+		// The seed wraps as uint64, matching Python's MASK64.
+		stats, band := balanceRun(t, cards, p.matches, seed+uint64(p.budget), policy, p.budget)
+		balanceCheck(t, stats, band)
+		for i, row := range stats {
+			for j, value := range row { combined[i][j] += value }
+		}
+		s.Matches += band.Matches
+		s.LeftWins += band.LeftWins
+		s.RightWins += band.RightWins
+		s.Ties += band.Ties
+		s.TotalDamage += band.TotalDamage
+		s.TotalEnergy += band.TotalEnergy
+		s.TotalPlays += band.TotalPlays
+		s.TotalAvailableEnergy += band.TotalAvailableEnergy
+		s.EnergyBands = append(s.EnergyBands, band)
+		bands = append(bands, balanceBand{stats:stats, summary:band})
+	}
+	if s.Matches != rounds { t.Fatal("progression lost matches") }
+	balanceCheck(t, combined, s)
+	return combined, s, bands
 }
 
 func balanceRatio(n, d float64) float64 {
@@ -267,6 +332,23 @@ func balanceRarities(cards []Ability, stats []balanceStats) [][]string {
 	return rows
 }
 
+func balanceCosts(cards []Ability, stats []balanceStats) [][]string {
+	header := append([]string{"base_cost", "designs"}, balanceRawHeader...)
+	header = append(header, balanceDerivedHeader...)
+	rows := [][]string{header}
+	for cost := 1; cost <= 5; cost++ {
+		var r balanceStats
+		n := 0
+		for i, a := range cards {
+			if a.Cost != cost { continue }
+			n++
+			for j, v := range stats[i] { r[j] += v }
+		}
+		if n > 0 { rows = append(rows, append([]string{strconv.Itoa(cost), strconv.Itoa(n)}, balanceValues(r)...)) }
+	}
+	return rows
+}
+
 func balanceWriteCSV(path string, rows [][]string) error {
 	f, err := os.Create(path)
 	if err != nil {
@@ -292,6 +374,9 @@ func balanceWrite(t *testing.T, dir string, cards []Ability, stats []balanceStat
 	if err := balanceWriteCSV(filepath.Join(dir, "rarities.csv"), balanceRarities(cards, stats)); err != nil {
 		t.Fatal(err)
 	}
+	if err := balanceWriteCSV(filepath.Join(dir, "costs.csv"), balanceCosts(cards, stats)); err != nil {
+		t.Fatal(err)
+	}
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -299,6 +384,28 @@ func balanceWrite(t *testing.T, dir string, cards []Ability, stats []balanceStat
 	if err := os.WriteFile(filepath.Join(dir, "summary.json"), append(data, '\n'), 0644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func balanceWriteProgression(t *testing.T, dir string, cards []Ability, stats []balanceStats, s balanceSummary, bands []balanceBand) {
+	t.Helper()
+	balanceWrite(t, dir, cards, stats, s)
+	var cardRows, rarityRows, costRows [][]string
+	appendRows := func(dst *[][]string, rows [][]string, energy int) {
+		if len(*dst) == 0 { *dst = append(*dst, append([]string{"energy"}, rows[0]...)) }
+		for _, row := range rows[1:] {
+			*dst = append(*dst, append([]string{strconv.Itoa(energy)}, row...))
+		}
+	}
+	for _, band := range bands {
+		budget := band.summary.Budget
+		balanceWrite(t, filepath.Join(dir, "energy-"+strconv.Itoa(budget)), cards, band.stats, band.summary)
+		appendRows(&cardRows, balanceRows(cards, band.stats), budget)
+		appendRows(&rarityRows, balanceRarities(cards, band.stats), budget)
+		appendRows(&costRows, balanceCosts(cards, band.stats), budget)
+	}
+	if err := balanceWriteCSV(filepath.Join(dir, "cards_by_energy.csv"), cardRows); err != nil { t.Fatal(err) }
+	if err := balanceWriteCSV(filepath.Join(dir, "rarities_by_energy.csv"), rarityRows); err != nil { t.Fatal(err) }
+	if err := balanceWriteCSV(filepath.Join(dir, "costs_by_energy.csv"), costRows); err != nil { t.Fatal(err) }
 }
 
 // Compare raw counts from the independent Python simulation, not formatted
@@ -332,7 +439,7 @@ func TestRandomCardBalance(t *testing.T) {
 		cards = append(cards, c.Abilities[id])
 	}
 	rounds, seed, policy := 1000, balanceSeed, "skip"
-	budget := min(baseMaxEnergy, baseRegenEnergy)
+	budget := 0 // Default: weighted progression; positive override selects a fixed budget.
 	if v := os.Getenv("WF_BALANCE_ENERGY"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 12 { t.Fatal("WF_BALANCE_ENERGY must be 1–12") }
@@ -358,11 +465,19 @@ func TestRandomCardBalance(t *testing.T) {
 	if policy != "skip" && policy != "stop" {
 		t.Fatal("WF_BALANCE_POLICY must be skip or stop")
 	}
-	stats, summary := balanceRun(t, cards, rounds, seed, policy, budget)
+	var stats []balanceStats
+	var summary balanceSummary
+	var bands []balanceBand
+	run := func() ([]balanceStats, balanceSummary, []balanceBand) {
+		if budget == 0 { return balanceProgressionRun(t, cards, rounds, seed, policy) }
+		counts, result := balanceRun(t, cards, rounds, seed, policy, budget)
+		return counts, result, nil
+	}
+	stats, summary, bands = run()
 	balanceCheck(t, stats, summary)
 	if rounds <= 1000 {
-		again, s := balanceRun(t, cards, rounds, seed, policy, budget)
-		if s != summary || !reflect.DeepEqual(again, stats) {
+		again, result, againBands := run()
+		if !reflect.DeepEqual(result, summary) || !reflect.DeepEqual(again, stats) || !reflect.DeepEqual(againBands, bands) {
 			t.Fatal("non-deterministic simulation")
 		}
 	}
@@ -371,12 +486,45 @@ func TestRandomCardBalance(t *testing.T) {
 		t.Log("All raw card statistics match independent Python reference.")
 	}
 	if dir := os.Getenv("WF_BALANCE_OUT"); dir != "" {
-		balanceWrite(t, dir, cards, stats, summary)
+		if budget == 0 {
+			balanceWriteProgression(t, dir, cards, stats, summary, bands)
+		} else {
+			balanceWrite(t, dir, cards, stats, summary)
+		}
 	}
-	t.Logf("matches=%d seed=%d policy=%s energy=%d cards=%d left_wins=%d right_wins=%d ties=%d mean_damage_per_hand=%.3f mean_cards_played=%.3f",
-		rounds, seed, policy, budget, len(cards), summary.LeftWins, summary.RightWins, summary.Ties,
+	for _, band := range summary.EnergyBands {
+		t.Logf("energy=%d matches=%d seed=%d ties=%d", band.Budget, band.Matches, band.Seed, band.Ties)
+	}
+	t.Logf("matches=%d seed=%d policy=%s mean_available_energy=%.3f cards=%d left_wins=%d right_wins=%d ties=%d mean_damage_per_hand=%.3f mean_cards_played=%.3f",
+		rounds, seed, policy, balanceRatio(float64(summary.TotalAvailableEnergy), 2*float64(rounds)), len(cards), summary.LeftWins, summary.RightWins, summary.Ties,
 		balanceRatio(float64(summary.TotalDamage), 2*float64(rounds)),
 		balanceRatio(float64(summary.TotalPlays), 2*float64(rounds)))
+}
+
+func TestBalanceProgression(t *testing.T) {
+	want := []balanceAllocation{{3,250000},{4,250000},{5,250000},{6,125000},{7,125000}}
+	if !reflect.DeepEqual(balancePlan(1000000), want) { t.Fatal("wrong progression allocation") }
+	if !reflect.DeepEqual(balancePlan(9), []balanceAllocation{{3,3},{4,2},{5,2},{6,1},{7,1}}) {
+		t.Fatal("rounding lost or misallocated matches")
+	}
+	c := testCatalog(t)
+	var cards []Ability
+	for _, id := range c.AbilityOrder { cards = append(cards, c.Abilities[id]) }
+	seed := ^uint64(0)
+	stats, summary, bands := balanceProgressionRun(t, cards, 17, seed, "skip")
+	var summed = make([]balanceStats, len(cards))
+	var available int64
+	for i, p := range balancePlan(17) {
+		wantStats, wantSummary := balanceRun(t, cards, p.matches, seed+uint64(p.budget), "skip", p.budget)
+		if !reflect.DeepEqual(bands[i].stats, wantStats) || !reflect.DeepEqual(bands[i].summary, wantSummary) {
+			t.Fatal("band does not match independent fixed run", p)
+		}
+		for j, row := range wantStats { for k, n := range row { summed[j][k] += n } }
+		available += int64(p.matches)*2*int64(p.budget)
+	}
+	if !reflect.DeepEqual(stats, summed) || summary.Matches != 17 || summary.TotalAvailableEnergy != available {
+		t.Fatal("wrong aggregated progression data")
+	}
 }
 
 // A card duplicated within a winning hand must count as one winning hand,

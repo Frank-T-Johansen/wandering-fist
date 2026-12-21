@@ -13,7 +13,7 @@ WF_BALANCE_ROUNDS=1000000 WF_BALANCE_OUT=balance-results \
   go test -run '^TestRandomCardBalance$' -count=1 -v
 ```
 
-The regular test suite runs 1,000 matches, verifies accounting and repeats them
+The regular test suite runs 1,000 weighted-progression matches, verifies accounting and repeats them
 with the same seed to check determinism. The explicit environment variable
 increases that to 1,000,000. No server is needed. Nothing is written unless
 `WF_BALANCE_OUT` is set. To vary the deterministic seed, set
@@ -41,15 +41,40 @@ WF_BALANCE_ROUNDS=1000000 WF_BALANCE_SEED=20261217 \
   go test -run '^TestRandomCardBalance$' -count=1 -v
 ```
 
-Keep the catalog, seed, policy, energy budget and number of matches identical. This assertion
+Keep the catalog, seed, policy, energy model (progression or fixed budget) and number of matches identical. This assertion
 detects disagreement in the rules or accounting between the independent
 implementations. The Go runner is authoritative.
+
+## Energy progression (default)
+
+For a one-million-match tournament, allocate:
+
+| Starting energy per hand | Share | Matches |
+|---:|---:|---:|
+| 3 | 25% | 250,000 |
+| 4 | 25% | 250,000 |
+| 5 | 25% | 250,000 |
+| 6 | 12.5% | 125,000 |
+| 7 | 12.5% | 125,000 |
+
+Both players in a match receive the same budget. Each band is an independent
+deterministic tournament with seed `(base seed + budget) mod 2^64`. For
+nonmultiples of eight, allocate whole matches by largest remainder, with ties
+resolved from lowest energy upward. The total match count is exact. Pool the
+raw counts (wins, ties, losses, draws, plays, energy and damage) across bands,
+then recompute ratios; do not average rounded percentages. The expected mean
+available energy is 4.625 for a full allocation.
+
+For comparison with older benchmarks or to isolate one budget, set
+`WF_BALANCE_ENERGY=5` or `--energy 5`. The fixed-budget mode uses the seed
+directly, like the old runner. To reproduce a specific progression band
+separately, use its recorded seed, budget and match count from summary.json.
 
 ## Match rules
 
 - Each player draws seven independently random cards, uniformly from all
   ability designs (not weighted by rarity). Duplicate designs are allowed.
-- Start each hand with three energy (override with `WF_BALANCE_ENERGY` or `--energy`; use five for the old benchmark budget) and no active stance, attack, defense or
+- Start each hand with the selected shared energy budget and no active stance, attack, defense or
   synergy. Use base (unupgraded) cards. No travel, Face or acquisition rules;
   every card is already owned.
 - A player's default policy is to examine each card once from left to right.
@@ -72,8 +97,17 @@ implementations. The Go runner is authoritative.
   A hand with two distinct cards of the same rarity contributes twice to that
   rarity aggregate, once per card; it is not a count of unique rarity-bearing
   hands.
-- `summary.json`: matches, seed, policy, energy budget, design count, global wins/ties,
-  combined energy, damage and played-card counts.
+- `costs.csv`: aggregates the same raw counts by base energy cost (all cards).
+- `summary.json`: matches, seed, policy, mode/budget, design count, global wins/ties,
+  combined available and spent energy, damage and played-card counts.
+- In progression mode the root files contain the pooled results. Each
+  `energy-3/` through `energy-7/` folder contains the corresponding fixed-energy
+  results. Root `cards_by_energy.csv`, `rarities_by_energy.csv` and
+  `costs_by_energy.csv` contain the five strata in long form, with an energy
+  column for sorting, charting or pivot tables. Each fixed-budget summary
+  includes the band-specific seed. The root summary includes all five band
+  summaries.
+
 
 Key columns:
 
@@ -101,7 +135,7 @@ but is conditional on the random policy being able to play them.
 
 ## Limitations
 
-This is a useful first-pass rarity diagnostic, not an optimizer. Cards that
+This is a useful first-pass rarity diagnostic, not an optimizer. The progression mix approximates energy growth, but still uses seven uniformly drawn cards for comparability with the historical diagnostic. The actual base hand size is six; gear can change it. Deck composition, equipped armor and actual journey progression are not simulated. Cards that
 support later rounds (stances) cannot receive credit for those rounds.
 Random card combinations and targets underestimate the value of purposeful
 synergy builds and tactical defenses. Face-restricted cards are treated as

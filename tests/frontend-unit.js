@@ -36,6 +36,24 @@ assert.match(html,/Draw pile<\/span><strong>1/);
 assert.match(html,/Discard pile<\/span><strong>0/);
 assert.match(html,/Active stances/);
 assert.match(html,/Combat synergy/);
+// Combat-long bonuses share the same wrapping grid group as synergy/history.
+const synergyLabels = html => {
+    const group = html.split('<div class="grid-group combat-synergy">')[1]?.split('<p class="legend">')[0];
+    assert.ok(group, 'combat synergy grid group must precede its legend');
+    return [...group.matchAll(/<div class="grid-label">([^<]+)<\/div>/g)].map(m=>m[1]);
+};
+const baseLabels = ['Immediate','All round','Combat synergy','History only'];
+const stanceLabels = [...baseLabels,'Attack bonus','Defense bonus'];
+assert.deepEqual(synergyLabels(html),stanceLabels);
+// A newly played stance is active before end round, while an undone stance isn't.
+s.combat.stances=[];
+player.played=[{card,cost:2}];
+assert.deepEqual(synergyLabels(t.combat()),stanceLabels);
+player.played=[];
+const withoutStances=t.combat();
+assert.deepEqual(synergyLabels(withoutStances),baseLabels);
+assert.doesNotMatch(withoutStances,/Active stances/);
+s.combat.stances=[card];
 assert.match(html,/deal 3 · receive 0/);
 assert.doesNotMatch(html,/undefined/);
 assert.match(t.cardHTML(ability),/Combat-long/);

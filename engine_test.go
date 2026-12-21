@@ -17,7 +17,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 127 || len(c.Encounters) != 110 || len(c.Items) != 27 {
+	if len(c.Abilities) != 157 || len(c.Encounters) != 110 || len(c.Items) != 27 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -25,6 +25,60 @@ func TestCatalog(t *testing.T) {
 		t.Fatal("invalid start")
 	}
 }
+// v0.3.8 balances base-card incidence, not the frequency of discounts
+// in play. A future intentional catalogue change may revise this target.
+func TestCatalogueSynergyBalance(t *testing.T) {
+	c := testCatalog(t)
+	var used, given [9]int
+	for _, a := range c.Abilities {
+		for i := range zones {
+			if a.Affinity.has(i) { used[i]++ }
+			if (a.Next | a.Persistent | a.StanceSynergy).has(i) { given[i]++ }
+		}
+	}
+	want := [9]int{17, 44, 17, 31, 43, 31, 15, 45, 15}
+	if used != want || given != want {
+		t.Fatalf("base synergy incidence changed: used %v, given %v, want %v", used, given, want)
+	}
+}
+
+func TestNewSynergyCombos(t *testing.T) {
+	c := testCatalog(t)
+	for _, tc := range []struct {
+		name string
+		budget int
+		ids []string
+		costs []int
+		attack Grid
+	}{
+		{"high to center", 4, []string{"jump", "left_ridge_hand", "straight_punch"}, []int{3, 0, 1}, Grid{4, 0, 0, 0, 5}},
+		{"low to flank", 3, []string{"duck", "foot_hook", "reverse_punch"}, []int{3, 0, 0}, Grid{0, 0, 0, 2, 0, 0, 4}},
+		{"persistent center", 5, []string{"left_side_weave", "straight_punch", "elbow_strike"}, []int{3, 1, 1}, Grid{0, 0, 0, 0, 9}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := freshTurn()
+			p.Energy = tc.budget
+			for i, id := range tc.ids {
+				a := c.Abilities[id]
+				if got := p.price(a); got != tc.costs[i] {
+					t.Fatalf("%s costs %d, want %d", id, got, tc.costs[i])
+				}
+				if err := p.play(a, Card{Ability:id}, ""); err != nil { t.Fatal(err) }
+			}
+			if p.Energy != 0 || p.Attack != tc.attack {
+				t.Fatal("unexpected sequence result", p)
+			}
+		})
+	}
+	p := freshTurn()
+	card := Card{Ability:"spear_hand_return", Upgraded:true}
+	a := c.ability(card)
+	if err := p.play(a, card, "BL"); err == nil { t.Fatal("invalid target accepted") }
+	if err := p.play(a, card, "MM"); err != nil || p.Attack[4] != 5 || p.Energy != 3 {
+		t.Fatal("refined target technique did not resolve", p, err)
+	}
+}
+
 func TestJumpCombo(t *testing.T) {
 	c := testCatalog(t)
 	p := freshTurn()

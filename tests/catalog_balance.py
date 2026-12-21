@@ -99,7 +99,7 @@ def enemy_summary(abilities, encounters):
 if __name__ == "__main__":
     a = load("ability.csv")
     print(f"Synergy incidence across {len(a)} unupgraded designs (one count per zone and design):")
-    print("zone used given immediate all_round combat")
+    print("zone used given immediate all_round combat difference")
     for z,r in synergy_counts(a).items():
         print(z, *(r[k] for k in ("used","given","immediate","round","combat")))
     print("\nEnemy sequence means (raw grids, before opposing defense):")

@@ -2,7 +2,7 @@
 """Independent structural validation of equipment, gifts and enemy sequences."""
 import csv
 from pathlib import Path
-from catalog_balance import evaluate_pattern
+from catalog_balance import evaluate_pattern, synergy_counts
 
 ROOT = Path(__file__).resolve().parents[1] / "data"
 ZONES = ("TL","TM","TR","ML","MM","MR","BL","BM","BR")
@@ -29,6 +29,20 @@ def grid(raw):
 items = load("item.csv")
 abilities = load("ability.csv")
 encounters = load("travel.csv")
+counts = synergy_counts(abilities)
+expected = (17,44,17,31,43,31,15,45,15)
+assert tuple(counts[z]["used"] for z in ZONES) == expected
+assert tuple(counts[z]["given"] for z in ZONES) == expected
+# Independently execute the new cross-zone combos and a targeted refinement.
+for seq, budget, attack in (
+    ("jump>left_ridge_hand>straight_punch",4,9),
+    ("duck>foot_hook>reverse_punch",3,6),
+    ("left_side_weave>straight_punch>elbow_strike",5,9),
+    ("spear_hand_return+@MM",2,5),
+):
+    result = evaluate_pattern(abilities,seq,budget)
+    assert result["spent"] == budget and result["attack"] == attack, (seq,result)
+
 for item in items.values():
     assert item["rarity"] in {"common","uncommon","rare"}
     assert int(item["price"]) > 0

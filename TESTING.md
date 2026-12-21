@@ -124,3 +124,34 @@ and rules. The independent CSV validator verifies all 127 abilities, 27 items,
 reproduces the full synergy analysis. The Go compiler is unavailable in this
 development environment; run `go test ./...` before deploying. Difficulty
 changes have not yet been validated by a complete human playthrough.
+
+
+## v0.3.8 — targeted synergy catalogue expansion
+
+Thirty new learnable ability designs make the nine-zone base affinity and
+outgoing-synergy incidence equal in every zone. Previous 127 rows are unchanged.
+The Go catalogue and smoke-test counts are now 157. Added Go and independent
+Python checks for equal per-zone incidence and three new multi-card sequences,
+plus a refined dynamic-target technique.
+
+A two-pass 100,000-match random, one-round reference simulation was used to
+identify underpowered narrow defensive designs and tune their defense grids.
+Final run: seed 20261221, seven-card hands, five energy, skip unaffordable
+cards, uniformly drawn base designs. Mean per-card drawn score percentages
+(win plus half a draw, conditional on appearing in the hand):
+
+| Rarity | Existing designs | New designs |
+|---|---:|---:|
+| Common | 48.98 | 48.59 |
+| Uncommon | 51.02 | 50.16 |
+| Rare | 51.33 | 53.96 |
+
+This experiment preserves the historical seven-card simulator methodology;
+the actual game has six base cards and three opening energy. The simulated
+score is not an estimate of human win rate or of a card's independent effect.
+Defensive decisions in real combat can be based on telegraphed enemies, unlike
+the random simulator. Run the same comparison with
+`python3 tests/card_balance.py --rounds 100000 --energy 5 --seed 20261221 --policy skip --out balance-results`.
+The independent catalogue validator, simulator self-tests and offline frontend
+tests passed. Full Go and browser integration tests require a Go-enabled
+environment; the new cards need human playtesting.

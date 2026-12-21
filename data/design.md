@@ -21,7 +21,7 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 |---|---:|
 | Base maximum energy | 4 |
 | Base energy regeneration | 3 |
-| Cards drawn per round | 7 |
+| Cards drawn per round | 6 (+ equipment) |
 | Starting deck size | 12 |
 | Minimum deck size after removals | 8 |
 | Player maximum and starting vitality | 20 |
@@ -31,9 +31,9 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 | Chapters | 3 + final challenge |
 | Encounters resolved per chapter | 16 |
 | Total encounters in a normal run | 49 |
-| Ability designs | 127 |
+| Ability designs | 157 |
 | Travel card designs | 110 |
-| Equipment designs | 25 |
+| Equipment designs | 27 |
 
 These are initial tuning values, not playtested balance targets. New runs are intended to last roughly 50 encounters. Older saved journeys still follow the previous 13-encounter format. Physical play can use the same numbers as the browser prototype.
 
@@ -181,7 +181,7 @@ Persistent example with a five-energy reserve: Horse Form (2 energy) produces pe
 
 ## 7. Ability catalog and progression
 
-`ability.csv` contains 127 designs: nine starter designs, 49 common, 43 uncommon and 26 rare. The starter deck contains 12 physical cards:
+`ability.csv` contains 157 designs: nine starter designs, 66 common, 53 uncommon and 29 rare. The starter deck contains 12 physical cards:
 
 | Card | Copies |
 |---|---:|
@@ -197,7 +197,7 @@ Persistent example with a five-energy reserve: Horse Form (2 energy) produces pe
 
 Basic Guard, Parry and Straight Punch cost 2 energy and have stronger values than earlier prototypes. Duck (3 energy, TM affinity) mirrors Jump: defense 3 in TL/TM/TR and immediate synergy BL/BM/BR.
 
-The other 118 techniques are learnable through travel or shops. Categories are descriptive except for combat-long stances. They support future design and browser filtering.
+The other 148 techniques are learnable through travel or shops. Categories are descriptive except for combat-long stances. They support future design and browser filtering.
 
 | Category | Purpose | Example |
 |---|---|---|
@@ -288,7 +288,7 @@ Start with a single **Face** track: public reputation, credibility and recogniti
 
 Face is capped at 10 and cannot be spent. At Face 6 or higher, receive a one-gold discount on each shop purchase or service (minimum price 1). Low Face has no extra shop surcharge. Face 0 does not end the run. This makes sparring and social events useful without imposing another resource economy.
 
-**Face requirements (v0.2.3).** Individual A and B options may require an inclusive minimum and/or maximum Face. Show locked options and their requirements rather than hiding them. The player may pick another legal option or road; if none are legal and affordable, continue uneventfully. Some techniques have Face requirements at acquisition (reward or purchase), including named offers. Once a technique is owned, it remains playable, upgradeable and removable at any Face. Do not check these requirements during combat or undo. Technique offers may include locked cards so players can inspect what different reputations unlock; learning is optional. Six of 127 techniques have such requirements:
+**Face requirements (v0.2.3).** Individual A and B options may require an inclusive minimum and/or maximum Face. Show locked options and their requirements rather than hiding them. The player may pick another legal option or road; if none are legal and affordable, continue uneventfully. Some techniques have Face requirements at acquisition (reward or purchase), including named offers. Once a technique is owned, it remains playable, upgradeable and removable at any Face. Do not check these requirements during combat or undo. Technique offers may include locked cards so players can inspect what different reputations unlock; learning is optional. Six of 157 techniques have such requirements:
 
 | Technique | Face to learn |
 |---|---:|
@@ -328,7 +328,7 @@ Face discount applies to the purchase prices, not non-shop fees. Do not charge f
 
 The files are UTF-8, comma-separated, with a single header line. Use a proper CSV parser rather than splitting on commas; descriptive text may contain commas and is quoted as needed. Empty fields mean not applicable. All IDs use stable lower-case snake_case. No external dependencies are required to read the files. A browser importer should convert numeric fields to integers and retain blank fields as null or empty strings.
 
-### `ability.csv` (127 rows of card designs)
+### `ability.csv` (157 rows of card designs)
 
 | Column | Meaning |
 |---|---|
@@ -505,17 +505,31 @@ page counts every base design once. These counts are independent of filters and
 describe possible combinations, not the frequency of actual discounts in play.
 
 Run `python3 tests/catalog_balance.py` to reproduce the catalogue analysis and
-independently evaluate the strength of every enemy pattern. For the 127 base
-designs, the two matrices (top to bottom, left to right) are:
+independently evaluate the strength of every enemy pattern.
 
-| Row | Affinity | Outgoing synergy |
-|---|---|---|
-| High | 8 / 28 / 8 | 15 / 43 / 13 |
-| Middle | 26 / 42 / 26 | 29 / 30 / 29 |
-| Low | 9 / 37 / 9 | 8 / 43 / 9 |
+The v0.3.8 expansion adds 30 designs (17 common, 10 uncommon, 3 rare).
+All existing technique definitions, starter deck, gear, travel and fixed enemy
+patterns remain unchanged. The additions emphasize higher and lower affinities,
+middle-center outgoing synergy, and both low corners' outgoing synergy.
+Most new outputs are immediate; the Left and Right Side Weave techniques
+grant a single all-round middle-center zone. Rare finishers have broad
+affinities but limited or no outgoing synergy. Their base energy costs remain
+high enough to reward preparation rather than encouraging indiscriminate play.
 
-The two center-row side zones are close to balanced. Middle center has the
-largest demand (42 affinities versus 30 suppliers). High center has the largest
-surplus (43 suppliers versus 28 affinities). These are static counts, not a
-recommendation to remove or add any specific technique; revisit once playtest
-statistics are available.
+| Row | Previous affinity (127 designs) | Previous outgoing | New affinity (157 designs) | New outgoing |
+|---|---|---|---|---|
+| High | 8 / 28 / 8 | 15 / 43 / 13 | 17 / 44 / 17 | 17 / 44 / 17 |
+| Middle | 26 / 42 / 26 | 29 / 30 / 29 | 31 / 43 / 31 | 31 / 43 / 31 |
+| Low | 9 / 37 / 9 | 8 / 43 / 9 | 15 / 45 / 15 | 15 / 45 / 15 |
+
+This is unweighted catalogue incidence, not live play frequency, rarity-weighted
+availability or upgraded-deck balance. In particular, old upgrades that add
+outgoing synergy can still shift the distribution. The increased number of
+designs changes which random techniques seed-based shop and learning offers
+contain, not their rarity-slot rules.
+
+Example: with 4 energy, Jump costs 3 and supplies TL/TM/TR. Left Ridge Hand
+uses TL and TM, so it costs 0, attacks TL for 4 and offers MM. Straight Punch
+then costs 1 and attacks MM for 5. Duck similarly allows Foot Hook to cost
+0, opening ML for a free Reverse Punch. These give players additional
+opportunities to specialize in new sequences.

@@ -78,3 +78,7 @@ Base maximum is four and base regeneration is three, including in the opening ro
 ## v0.3.2 compact combat screen
 
 Offline frontend regressions cover the compact layout markup, all stance and gear labels, accessible card details (including disabled plays), dynamic targeting descriptions, full-size reference cards, previous-round summary and unchanged combat actions. Run `node tests/frontend-unit.js`. For visual checks, enter combat at 1366×768 and 1280×720 (and a narrow phone viewport). Verify the fighter and status panels, readability of all nine-zone grids, single-row horizontal hand scrolling, Info modal, Undo/End round, and pile counts. No combat rules or saved-game schema changed.
+
+## v0.3.3 encounter-completion hotfix
+
+Restored the shared `lastRound` renderer inadvertently removed in v0.3.2. The offline frontend regression reproduces the original error with a mocked successful Hermit’s Breathing Lesson action, then checks the resolved encounter, deck navigation, saved-aftermath rendering and continuation to encounter two. It also exercises reward and aftermath rendering with and without a fight summary. No server or save-format changes.

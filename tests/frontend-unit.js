@@ -7,8 +7,10 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
 const end = source.lastIndexOf('(async()=>{try{[catalog,state]');
 const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}, listeners={};
-const ctx = vm.createContext({ document: {querySelector(selector){return selector==='#dialog-content'?dialogContent:selector==='#dialog'?dialog:{};},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard};', ctx);
+const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
+const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
+const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 const ability = {id:'tiger',name:'Tiger Prowl Stance',rarity:'common',category:'stance',cost:2,affinity:40,attack:zero(),defense:zero(),next:0,persistent:0,targetRule:'fixed',stanceSynergy:32,stanceAttack:40,stanceDefense:0,upgradeKind:'stance_attack',upgradeMask:16,flavor:'Maintain pressure.'};
 const strike = {...ability,id:'wide',name:'Wide Attack',category:'strike',stanceSynergy:0,stanceAttack:0,attack:[0,0,0,2,0,2,0,0,0]};
@@ -106,4 +108,55 @@ assert.match(t.equipment(),/Travel healing<\/small><strong>\+1/);
 s.deck=[];s.shop={profile:'roadside',item:'boots',offers:[],used:[]};s.phase='shop';s.inventory=[];
 assert.match(t.shop(),/Equipment for sale/);
 assert.match(t.shop(),/data-choice="item" data-item="boots"/);
-console.log('Offline frontend stance, gear, forced-road, pile and compact combat checks passed.');
+// A successful event action must render the aftermath even without a fight result.
+async function testEncounterCompletion(){
+    const gift={id:'gift_of_breath',name:'The Hermit’s Breathing Lesson',kind:'event',chapter:'1',aLabel:'Accept the public humiliation',aCost:0,aFace:{min:2},aEffects:'face:-2;item:breathing_vest',bLabel:'Decline and continue',bCost:0,bEffects:'',description:'A lesson in humility.'};
+    c.encounters[gift.id]=gift;
+    c.items.breathing_vest={...boots,id:'breathing_vest',name:'Breathing Vest',slot:'chest',maxEnergy:0,travelHeal:0,regenEnergy:1};
+    const roadState={...s,phase:'travel',revision:1,face:3,step:0,deck:[card],inventory:[],equipped:{},roads:[gift.id],log:[],messages:[]};
+    const resolved={...roadState,revision:2,phase:'aftermath',face:1,roads:[],encounter:gift.id,
+        inventory:['breathing_vest'],equipped:{chest:'breathing_vest'},
+        log:[{name:gift.name,outcome:gift.aLabel}],messages:['Face -2','Received Breathing Vest']};
+    const nextRoad={...resolved,revision:3,phase:'travel',step:1,roads:['shop']};
+    let calls=0;
+    ctx.fetch=async (url,opts)=>{
+        assert.equal(url,'/api/action');
+        const req=JSON.parse(opts.body);
+        const expected=[{type:'encounter',revision:1,encounter:gift.id,choice:'a'},{type:'continue',revision:2}][calls];
+        assert.deepEqual(req,expected);
+        const result=[resolved,nextRoad][calls++];
+        return {ok:true,json:async()=>result};
+    };
+    t.set(c,roadState);t.render();
+    assert.match(appElement.innerHTML,/Accept the public humiliation/);
+    await t.send('encounter',{encounter:gift.id,choice:'a'});
+    assert.equal(errorElement.hidden,true,errorElement.textContent);
+    assert.match(appElement.innerHTML,/Encounter resolved/);
+    assert.match(appElement.innerHTML,/Received Breathing Vest/);
+    assert.match(appElement.innerHTML,/data-action="continue"/);
+    assert.doesNotMatch(appElement.innerHTML,/class="last-round"/);
+    const nav=view=>listeners.click({target:{closest(){return {dataset:{view}};}}});
+    nav('deck');assert.match(appElement.innerHTML,/My deck/);
+    nav('game');assert.match(appElement.innerHTML,/Continue travelling/);
+    // The saved aftermath must also render directly after a browser reload.
+    t.set(c,resolved);t.render();
+    assert.match(appElement.innerHTML,/Continue travelling/);
+    await t.send('continue');
+    assert.equal(errorElement.hidden,true,errorElement.textContent);
+    assert.match(appElement.innerHTML,/Encounter 2 of 16/);
+    assert.match(statsElement.innerHTML,/1\/49/);
+    assert.equal(calls,2);
+    // Both aftermath and reward use the same summary, with or without a fight.
+    const fight={round:2,enemyDamage:4,playerDamage:1,playerVitality:19,enemyVitality:0};
+    const battleResult={...resolved,encounter:'watch',lastFight:fight};
+    t.set(c,battleResult);t.render();
+    assert.match(appElement.innerHTML,/Round 2 resolved:/);
+    assert.match(appElement.innerHTML,/dealt 4 and received 1 damage/);
+    for(const lastFight of [undefined,fight]){
+        t.set(c,{...battleResult,phase:'reward',reward:{kind:'learn',offers:['wide']},lastFight});t.render();
+        assert.match(appElement.innerHTML,/Learn technique/);
+        assert.match(appElement.innerHTML,/Decline reward/);
+        assert.equal(appElement.innerHTML.includes('Round 2 resolved:'),!!lastFight);
+    }
+}
+testEncounterCompletion().then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat and encounter-completion checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

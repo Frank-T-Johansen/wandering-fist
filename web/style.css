@@ -28,3 +28,98 @@
 .gear-card .matrix{max-width:86px}
 .gear-bonuses{margin:0;padding-left:1.1rem;font-size:.78rem;color:#365b41}
 .equipped-mark{font-size:.72rem;color:#365b41;font-weight:700}
+
+/* Compact combat view. Keep the full-size cards in shops, the deck and catalog. */
+.combat-view .masthead{padding-block:.4rem;gap:.5rem}
+.combat-view .brand{gap:.5rem}
+.combat-view .brand .eyebrow{display:none}
+.combat-view .seal{width:2rem;height:2rem;font-size:1.4rem}
+.combat-view h1{font-size:clamp(1.15rem,2.2vw,1.55rem)}
+.combat-view .nav{padding:.3rem .55rem;font-size:.79rem}
+.combat-view main{padding-block:.45rem .6rem;min-height:0}
+.combat-view .stats{gap:.35rem;margin-bottom:.4rem}
+.combat-view .stat{min-width:max-content;padding:.25rem .5rem;display:flex;align-items:baseline;justify-content:space-between;gap:.4rem}
+.combat-view .stat small{font-size:.65rem}
+.combat-view .stat strong{font-size:.95rem}
+.combat-view footer{padding-block:.4rem}
+.combat-view .log{margin-top:.4rem;font-size:.8rem}
+.combat-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.15rem .65rem;margin-bottom:.4rem}
+.combat-heading h2{font-size:1.25rem;display:flex;align-items:baseline;gap:.25rem .6rem;flex-wrap:wrap}
+.round-number{font-family:system-ui,sans-serif;font-size:.8rem;color:var(--gold);font-weight:650}
+.combat-heading .notice,.previous-round{font-size:.76rem}
+.previous-round{color:var(--muted)}
+.combat-overview{display:grid;gap:.4rem;align-items:start}
+.combat-screen .combat-layout{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.combat-screen .panel{padding:.45rem .55rem;border-radius:7px}
+.combat-screen .fighter{gap:.25rem}
+.combat-screen .fighter-top{align-items:baseline;flex-wrap:wrap;gap:.1rem .35rem}
+.combat-screen .fighter-top h3{font-size:1.05rem}
+.combat-screen .fighter-top strong{font-size:.8rem}
+.combat-screen .hp-track{height:6px}
+.combat-screen .grid-group{gap:.25rem;align-items:flex-end}
+.combat-screen .grid-group .grid-unit{flex:0 1 76px;min-width:58px;max-width:76px}
+.combat-screen .grid-group .grid-label{font-size:.65rem;line-height:1.15;white-space:normal;margin-bottom:.15rem}
+.combat-screen .grid-group .matrix{width:100%;max-width:76px;gap:2px}
+.combat-screen .grid-group .cell{font-size:.8rem}
+.combat-screen .intent,.combat-screen .played{font-size:.7rem;min-height:0;line-height:1.25}
+.combat-screen .intent .kicker,.combat-screen .played .kicker{font-size:.6rem;letter-spacing:.06em;display:inline-block;margin-right:.25rem}
+.combat-screen .chip{padding:.06rem .25rem;margin:.08rem .15rem .08rem 0}
+.combat-screen .combat-synergy .grid-unit{flex:0 1 65px;min-width:58px;max-width:65px}
+.combat-help{font-size:.72rem;margin-top:.28rem}
+.combat-help .legend{margin:.15rem 0}
+.stance-status{font-size:.72rem;color:var(--muted);margin-top:.12rem}
+.combat-screen .combat-toolbar{gap:.3rem;margin:.4rem 0 .25rem}
+.combat-screen .energy{gap:.23rem;font-size:.9rem}
+.combat-screen .pip{width:15px;height:15px}
+.energy-status .muted{font-size:.73rem}
+.combat-actions{gap:.35rem}
+.combat-actions .status-live{font-size:.76rem}
+.combat-actions button{padding:.35rem .6rem;min-height:34px;font-size:.85rem}
+.hand-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.4rem;margin:.1rem 0 .3rem}
+.hand-heading h2{font-size:1.15rem}
+.hand-heading h2 span,.hand-hint{font:normal .72rem system-ui,sans-serif;color:var(--muted)}
+.hand-hint[hidden]{display:none}
+/* A single horizontal row avoids a second row of cards on small screens. */
+.combat-screen .hand{display:flex;gap:.4rem;overflow-x:auto;align-items:stretch;padding:2px 2px .3rem;scrollbar-width:thin;scroll-snap-type:x proximity}
+.combat-screen .hand:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.combat-screen .hand .empty{margin:.4rem 0;padding:.4rem}
+.combat-card{flex:0 0 calc((100% - 2.4rem) / 7);min-width:143px;max-width:220px;padding:.4rem;gap:.28rem;scroll-snap-align:start;border-radius:7px}
+.combat-card h3{font-size:.95rem}
+.combat-card .card-type{font-size:.65rem;line-height:1.2}
+.combat-card .cost{min-width:25px;height:25px;font-size:.9rem}
+.combat-card .base-cost{font-size:.6rem}
+.combat-card .card-grids{gap:.3rem .3rem}
+.combat-card .grid-label{font-size:.61rem;white-space:normal;line-height:1.1;margin-bottom:.15rem}
+.combat-card .matrix{max-width:63px;gap:2px}
+.combat-card .cell{font-size:.71rem}
+.combat-card .mechanic{font-size:.68rem;line-height:1.2}
+.card-actions{display:flex;gap:.25rem;align-items:stretch;margin-top:auto}
+.card-actions button{padding:.28rem .25rem;min-height:32px;margin:0;font-size:.72rem;line-height:1.15}
+.card-actions .card-details{width:auto;flex:0 0 auto;padding-inline:.3rem}
+.card-actions .card-details:hover:not(:disabled){color:#fff5df}
+.combat-screen .piles{margin:.2rem 0;gap:.4rem}
+.combat-screen .pile{padding:.2rem .4rem;gap:.35rem;border-radius:5px}
+.combat-screen .pile strong{min-width:24px;min-height:24px;font-size:.85rem;box-shadow:1px 1px 0 currentColor}
+.combat-screen .pile span,.combat-screen .piles .muted{font-size:.72rem}
+/* Full-size read-only card inside the existing modal. */
+#dialog-content>.ability{min-width:230px;max-width:300px}
+#dialog-content>.ability .matrix{margin:0 auto;max-width:77px}
+#dialog-content>.ability .cell{padding:0;min-width:0}
+@media(min-width:1140px){
+  .combat-overview{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+}
+@media(max-width:750px){
+  .combat-view .masthead{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .combat-view nav{gap:.25rem}
+}
+@media(max-width:530px){
+  .combat-view main,.combat-view .masthead{padding-inline:.5rem}
+  .combat-view .stat{flex:1 1 27%}
+  .combat-screen .combat-layout{grid-template-columns:1fr}
+  .combat-screen .fighter-top{flex-wrap:nowrap}
+  .combat-screen .grid-group .grid-unit{flex-basis:64px}
+  .combat-screen .combat-synergy .grid-unit{flex-basis:58px}
+  .combat-actions{width:100%}
+  .combat-actions .status-live{flex:1}
+  .combat-card{flex-basis:152px;min-width:152px}
+}

@@ -74,3 +74,7 @@ rules are intentionally not claimed to have been balanced yet.
 ## v0.3.1 opening energy
 
 Base maximum is four and base regeneration is three, including in the opening round. Added opening-budget combinations (no gear, regeneration only, maximum only, both), carry-over and saved-combat capacity/undo regressions. The frontend test and Python reference/catalog checks passed; run the Go suite on the deployment host.
+
+## v0.3.2 compact combat screen
+
+Offline frontend regressions cover the compact layout markup, all stance and gear labels, accessible card details (including disabled plays), dynamic targeting descriptions, full-size reference cards, previous-round summary and unchanged combat actions. Run `node tests/frontend-unit.js`. For visual checks, enter combat at 1366×768 and 1280×720 (and a narrow phone viewport). Verify the fighter and status panels, readability of all nine-zone grids, single-row horizontal hand scrolling, Info modal, Undo/End round, and pile counts. No combat rules or saved-game schema changed.

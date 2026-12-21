@@ -608,6 +608,85 @@ func TestTravelRecoveryAndLegacyLength(t *testing.T) {
 	}
 }
 
+func TestStancesInOpeningHand(t *testing.T) {
+	c := testCatalog(t)
+	e := c.Encounters["bridge_toll_bully"]
+	var stances []string
+	for _, id := range c.AbilityOrder {
+		if c.Abilities[id].Category == "stance" {
+			stances = append(stances, id)
+		}
+	}
+	if len(stances) != 7 {
+		t.Fatal("unexpected stance catalog size")
+	}
+	for _, n := range []int{0, 1, 3, 7, 9} {
+		for seed := int64(0); seed < 12; seed++ {
+			s := c.newRun(seed)
+			// Include all seven designs, an upgraded copy, and duplicate instances.
+			for i := 0; i < n; i++ {
+				s.add(stances[i%len(stances)])
+				if i%2 == 0 {
+					s.Deck[len(s.Deck)-1].Upgraded = true
+				}
+			}
+			deck := append([]Card{}, s.Deck...)
+			if err := c.startCombat(s, e); err != nil {
+				t.Fatal(err)
+			}
+			f := s.Combat
+			if len(f.Hand) != max(handSize, n) || len(f.Draw) != len(deck)-len(f.Hand) || len(f.Discard) != 0 {
+				t.Fatalf("seed %d, %d stances: wrong opening hand or piles", seed, n)
+			}
+			if f.Player.StanceSynergy != 0 || f.Player.StanceAttack != 0 || f.Player.StanceDefense != 0 || len(f.Stances) != 0 {
+				t.Fatal("drawing a stance must not activate it")
+			}
+			// The hand contains every stance instance, with upgrade flags intact.
+			checkPiles := func() {
+				t.Helper()
+				seen := map[int]Card{}
+				for _, pile := range [][]Card{f.Hand, f.Draw, f.Discard} {
+					for _, card := range pile {
+						if _, exists := seen[card.ID]; exists {
+							t.Fatal("duplicate card instance")
+						}
+						seen[card.ID] = card
+					}
+				}
+				if len(seen) != len(deck) || !reflect.DeepEqual(s.Deck, deck) {
+					t.Fatal("card lost or permanent deck changed")
+				}
+				for _, card := range deck {
+					if got, ok := seen[card.ID]; !ok || got != card {
+						t.Fatal("card instance changed", card)
+					}
+				}
+			}
+			for i, card := range f.Hand {
+				if (c.ability(card).Category == "stance") != (i < n) {
+					t.Fatal("all stances must be at the front of the opening hand", n, seed)
+				}
+			}
+			checkPiles()
+			// Leave all cards unplayed. Round two must first consume the
+			// existing draw pile, and draw only seven even with >7 stances.
+			remaining := append([]Card{}, f.Draw...)
+			f.Enemy.Attack = Grid{}
+			if err := c.endRound(s); err != nil {
+				t.Fatal(err)
+			}
+			if f.Round != 2 || len(f.Hand) != handSize {
+					t.Fatal("later rounds must use the normal hand size")
+			}
+			count := min(handSize, len(remaining))
+			if !reflect.DeepEqual(f.Hand[:count], remaining[:count]) {
+				t.Fatal("later-round draw order changed or discard shuffled too early")
+			}
+			checkPiles()
+		}
+	}
+}
+
 func TestCombatStances(t *testing.T) {
 	c := testCatalog(t)
 	s := c.newRun(42)

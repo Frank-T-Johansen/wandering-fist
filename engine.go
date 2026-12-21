@@ -428,6 +428,21 @@ func (c *Catalog) startRound(s *Run) error {
 	f := s.Combat
 	f.Player = c.roundWithStances(f)
 	f.Hand = []Card{}
+	if f.Round == 1 {
+		// Every stance copy is an opening-hand card. The draw pile has already
+		// been shuffled, so preserve its random order within both groups.
+		remaining := make([]Card, 0, len(f.Draw))
+		for _, card := range f.Draw {
+			if c.ability(card).Category == "stance" {
+				f.Hand = append(f.Hand, card)
+			} else {
+				remaining = append(remaining, card)
+			}
+		}
+		f.Draw = remaining
+	}
+	// Stances occupy the usual hand slots. A deck with more than handSize
+	// stances keeps all of them; later rounds still draw at most handSize.
 	for len(f.Hand) < handSize {
 		if len(f.Draw) == 0 {
 			if len(f.Discard) == 0 {

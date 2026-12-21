@@ -86,3 +86,7 @@ Restored the shared `lastRound` renderer inadvertently removed in v0.3.2. The of
 ## v0.3.4 About page
 
 Offline frontend tests verify the rightmost About navigation button, game description, GPL v3.0 notice, GitHub link, AI acknowledgment, and navigation back to an existing journey or the initial screen with no save changes.
+
+## v0.3.5 opening stances and contributions
+
+All stance copies are included in the first hand, with ordinary cards filling to seven; if more than seven stances are owned, all are included. Added Go regression cases for zero, one, three, seven and nine stances across twelve seeds, duplicate and upgraded copies, card conservation, no automatic activation and normal subsequent draws. The live frontend smoke test checks the opening-hand rule. Offline frontend checks verify the card labels, rules and About contribution links. The Go compiler is unavailable in this development environment; run `go test ./...` on the deployment host.

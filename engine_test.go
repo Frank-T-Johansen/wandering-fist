@@ -413,7 +413,7 @@ func TestSevenCardHandAndUndoBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := s.Combat
-	if len(f.Hand) != 7 || len(f.Draw) != 5 {
+	if len(f.Hand) != 7 || len(f.Draw) != 5 || f.Player.Energy != baseRegenEnergy || f.MaxEnergy != baseMaxEnergy {
 		t.Fatal("wrong opening draw")
 	}
 	for _, card := range f.Hand {
@@ -427,10 +427,11 @@ func TestSevenCardHandAndUndoBoundary(t *testing.T) {
 	// Force a nonterminal exchange so the test isolates the round boundary.
 	f.Enemy.Attack = Grid{}
 	f.Player.Attack = Grid{}
+	wantEnergy := min(f.MaxEnergy, f.Player.Energy + f.RegenEnergy)
 	if err := c.act(s, Action{Type: "end_round"}); err != nil {
 		t.Fatal(err)
 	}
-	if f.Round != 2 || len(f.Hand) != 7 || f.Player.Energy != baseMaxEnergy {
+	if f.Round != 2 || len(f.Hand) != 7 || f.Player.Energy != wantEnergy {
 		t.Fatal("wrong second round")
 	}
 	seen := map[int]bool{}

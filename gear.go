@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-const baseMaxEnergy = 3
+const baseMaxEnergy = 4
 const baseRegenEnergy = 3
 
 var gearSlots = []string{"boots", "pants", "gloves", "chest", "helmet"}
@@ -181,7 +181,7 @@ func (c *Catalog) migrateRun(s *Run) {
 			f.SpentStances = append(f.SpentStances,f.Stances[:n-1]...)
 			f.Stances = f.Stances[n-1:]
 		}
-		f.MaxEnergy, f.RegenEnergy, f.RoundStartEnergy = baseMaxEnergy, baseRegenEnergy, baseMaxEnergy
+		f.MaxEnergy, f.RegenEnergy, f.RoundStartEnergy = baseMaxEnergy, baseRegenEnergy, min(baseMaxEnergy, baseRegenEnergy)
 		f.Player = c.roundWithStances(f)
 		s.msg("Equipment rules updated. Your unresolved combat round has been reset.")
 	}

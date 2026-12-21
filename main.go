@@ -63,6 +63,11 @@ func (s *Server) read(id string) (*Run, error) {
 	if run.Version != 2 {
 		return nil, errors.New("unsupported save version")
 	}
+	// Recompute the capacity for existing v0.3.0 combats. Preserve the
+	// unresolved round's starting energy and plays so Undo remains exact.
+	if run.Combat != nil {
+		run.Combat.MaxEnergy = s.catalog.gear(&run).MaxEnergy
+	}
 	return &run, nil
 }
 func (s *Server) save(id string, run *Run) error {

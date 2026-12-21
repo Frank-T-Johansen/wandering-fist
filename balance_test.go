@@ -332,7 +332,7 @@ func TestRandomCardBalance(t *testing.T) {
 		cards = append(cards, c.Abilities[id])
 	}
 	rounds, seed, policy := 1000, balanceSeed, "skip"
-	budget := baseMaxEnergy
+	budget := min(baseMaxEnergy, baseRegenEnergy)
 	if v := os.Getenv("WF_BALANCE_ENERGY"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 12 { t.Fatal("WF_BALANCE_ENERGY must be 1–12") }

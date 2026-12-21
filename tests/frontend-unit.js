@@ -70,7 +70,7 @@ assert.deepEqual(synergyLabels(gearHTML),[...stanceLabels,'Gear armor']);
 const boots={id:'boots',name:'Test Boots',slot:'boots',rarity:'common',price:7,armor:[0,0,0,0,0,0,0,1,0],travelHeal:1,maxEnergy:1,regenEnergy:0,openingSynergy:128,description:'A test item.'};
 c.items={boots};s.equipped={boots:'boots'};s.inventory=['boots'];s.phase='travel';s.combat=null;
 assert.match(t.equipment(),/Test Boots/);
-assert.match(t.equipment(),/Maximum energy<\/small><strong>4/);
+assert.match(t.equipment(),/Maximum energy<\/small><strong>5/);
 assert.match(t.equipment(),/Travel healing<\/small><strong>\+1/);
 s.deck=[];s.shop={profile:'roadside',item:'boots',offers:[],used:[]};s.phase='shop';s.inventory=[];
 assert.match(t.shop(),/Equipment for sale/);

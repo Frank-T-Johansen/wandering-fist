@@ -8,7 +8,7 @@ import (
 func TestGearAcquisitionAndEquip(t *testing.T) {
 	c := testCatalog(t)
 	s := c.newRun(7)
-	if g := c.gear(s); g.MaxEnergy != 3 || g.RegenEnergy != 3 || g.TravelHeal != 0 { t.Fatal(g) }
+	if g := c.gear(s); g.MaxEnergy != 4 || g.RegenEnergy != 3 || g.TravelHeal != 0 { t.Fatal(g) }
 	s.Gold = 100
 	s.Roads = []string{"gift_of_focus"}
 	if err := c.encounter(s,"gift_of_focus","a"); err != nil { t.Fatal(err) }
@@ -18,7 +18,7 @@ func TestGearAcquisitionAndEquip(t *testing.T) {
 	if len(s.Inventory) != 2 || s.Equipped["gloves"] != "focus_wraps" { t.Fatal("duplicate item or unwanted replacement") }
 	if err := c.act(s,Action{Type:"equip",Item:"lightning_gloves"}); err != nil { t.Fatal(err) }
 	g := c.gear(s)
-	if g.MaxEnergy != 3 || g.RegenEnergy != 4 || !g.RenewingArmor.has(3) { t.Fatal("new equipped stats",g) }
+	if g.MaxEnergy != 4 || g.RegenEnergy != 4 || !g.RenewingArmor.has(3) { t.Fatal("new equipped stats",g) }
 	if c.equip(s,"jade_circlet") == nil { t.Fatal("unowned gear allowed") }
 	if err := c.startCombat(s,c.Encounters["bridge_toll_bully"]); err != nil { t.Fatal(err) }
 	if c.equip(s,"focus_wraps") == nil { t.Fatal("equipping in combat allowed") }
@@ -67,10 +67,10 @@ func TestEnergyCarryOverAndOpeningSynergy(t *testing.T) {
 	e := c.Encounters["bridge_toll_bully"]
 	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
 	f := s.Combat
-	if f.MaxEnergy!=5 || f.RegenEnergy!=4 || f.Player.Energy!=5 || f.Player.Persistent!=Mask(1<<1) { t.Fatal("opening energy or synergy") }
+	if f.MaxEnergy!=6 || f.RegenEnergy!=4 || f.Player.Energy!=4 || f.Player.Persistent!=Mask(1<<1) { t.Fatal("opening energy or synergy") }
 	before := undoSnapshot(t,s)
 	if err := c.play(s,1,""); err != nil { t.Fatal(err) }
-	if f.Player.Energy!=4 { t.Fatal("opening discount") }
+	if f.Player.Energy!=3 { t.Fatal("opening discount") }
 	if err := c.undo(s); err != nil || before!=undoSnapshot(t,s) { t.Fatal("undo did not restore opening gear state") }
 	f.Enemy.Attack=Grid{}
 	f.EnemyVitality=100
@@ -79,9 +79,9 @@ func TestEnergyCarryOverAndOpeningSynergy(t *testing.T) {
 	if f.Player.Energy!=4 || f.Player.Persistent!=0 || f.Player.History!=0 { t.Fatal("regen or opening synergy expiry") }
 	f.Enemy.Attack=Grid{}
 	// Leftover energy carries forward but cannot exceed the reserve.
-	f.Player.Energy=2
+	f.Player.Energy=3
 	if err := c.endRound(s); err != nil { t.Fatal(err) }
-	if f.Player.Energy!=5 || f.RoundStartEnergy!=5 { t.Fatal("carry/cap failed") }
+	if f.Player.Energy!=6 || f.RoundStartEnergy!=6 { t.Fatal("carry/cap failed") }
 }
 
 func TestReplaceCommittedStance(t *testing.T) {
@@ -131,10 +131,10 @@ func TestOpeningSynergyBoundAndVictoryHealing(t *testing.T) {
 	for _, id := range []string{"springstep_boots","reed_weave_trousers","crane_gloves","shouldered_jacket","jade_circlet"} {
 		c.acquire(s,id)
 	}
-	if g := c.gear(s); g.OpeningSynergy.count()!=5 || g.VictoryHeal!=1 || g.MaxEnergy!=5 {
+	if g := c.gear(s); g.OpeningSynergy.count()!=5 || g.VictoryHeal!=1 || g.MaxEnergy!=6 {
 		t.Fatal("gear slot/synergy bound incorrect",g)
 	}
-	// The cap must remain five even if every slot is magical.
+	// Opening synergy cannot cover more than five zones even with every slot magical.
 	e:=c.Encounters["bridge_toll_bully"]
 	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
 	s.Vitality=10
@@ -144,4 +144,53 @@ func TestOpeningSynergyBoundAndVictoryHealing(t *testing.T) {
 	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
 	// The bridge reward first pauses at learning; victory healing already applied.
 	if s.Vitality!=11 || s.Combat!=nil || s.Log[len(s.Log)-1].Outcome!="Victory" { t.Fatal("victory gear healing failed") }
+}
+
+func TestOpeningEnergyBaselineAndRegenGear(t *testing.T) {
+	c := testCatalog(t)
+	e := c.Encounters["bridge_toll_bully"]
+	for _, tc := range []struct {
+		item string
+		max, regen, opening int
+	}{
+		{"",4,3,3},
+		{"breathing_vest",4,4,4},
+		{"focus_wraps",5,3,3},
+		{"river_dragon_trousers",5,4,4},
+	} {
+		s := c.newRun(13)
+		if tc.item != "" { c.acquire(s,tc.item) }
+		if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+		f := s.Combat
+		if f.MaxEnergy != tc.max || f.RegenEnergy != tc.regen || f.Player.Energy != tc.opening || f.RoundStartEnergy != tc.opening {
+			t.Fatalf("%s: wanted %d/%d, regen %d, got %+v",tc.item,tc.opening,tc.max,tc.regen,f)
+		}
+		f.Enemy.Attack = Grid{}
+		f.EnemyVitality = 100
+		// Save one energy: round two must carry it until reaching the cap.
+		f.Player.Energy = 1
+		if err := c.endRound(s); err != nil { t.Fatal(err) }
+		if f.Player.Energy != min(tc.max,tc.regen+1) { t.Fatal("carry-over failed",tc.item) }
+	}
+}
+
+func TestExistingCombatEnergyCapacity(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(22)
+	s.Deck = []Card{{ID:1,Ability:"straight_punch"}}
+	if err := c.startCombat(s,c.Encounters["bridge_toll_bully"]); err != nil { t.Fatal(err) }
+	// Emulate a v0.3.0 combat save, with the old capacity and a played card.
+	s.Combat.MaxEnergy = 3
+	if err := c.play(s,1,""); err != nil { t.Fatal(err) }
+	remaining := s.Combat.Player.Energy
+	server := &Server{catalog:c,dir:t.TempDir()}
+	if err := server.save("energy-test",s); err != nil { t.Fatal(err) }
+	resumed,err := server.read("energy-test")
+	if err != nil { t.Fatal(err) }
+	if resumed.Combat.MaxEnergy != 4 || resumed.Combat.Player.Energy != remaining || resumed.Combat.RoundStartEnergy != 3 {
+		t.Fatal("capacity update changed unresolved sequence")
+	}
+	if err := c.undo(resumed); err != nil || resumed.Combat.Player.Energy != 3 {
+		t.Fatal("undo after capacity update failed",err)
+	}
 }

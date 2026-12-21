@@ -70,3 +70,7 @@ headless browser executable were unavailable in this development environment;
 run `go test ./...` and the optional live frontend smoke test on your machine
 before deployment. The boss and early-campaign difficulty under the new energy
 rules are intentionally not claimed to have been balanced yet.
+
+## v0.3.1 opening energy
+
+Base maximum is four and base regeneration is three, including in the opening round. Added opening-budget combinations (no gear, regeneration only, maximum only, both), carry-over and saved-combat capacity/undo regressions. The frontend test and Python reference/catalog checks passed; run the Go suite on the deployment host.

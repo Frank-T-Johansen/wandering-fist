@@ -407,7 +407,7 @@ func (c *Catalog) startCombat(s *Run, e Encounter) error {
 	g := c.gear(s)
 	f.MaxEnergy, f.RegenEnergy = g.MaxEnergy, g.RegenEnergy
 	f.Armor, f.RenewingArmor, f.OpeningSynergy = g.Armor, g.RenewingArmor, g.OpeningSynergy
-	f.RoundStartEnergy = f.MaxEnergy
+	f.RoundStartEnergy = min(f.MaxEnergy, f.RegenEnergy)
 	s.Combat = f
 	s.Phase = "combat"
 	s.rng().Shuffle(len(f.Draw), func(i, j int) { f.Draw[i], f.Draw[j] = f.Draw[j], f.Draw[i] })

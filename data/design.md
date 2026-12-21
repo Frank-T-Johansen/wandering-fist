@@ -19,7 +19,7 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 
 | Parameter | Initial value |
 |---|---:|
-| Base maximum energy | 3 |
+| Base maximum energy | 4 |
 | Base energy regeneration | 3 |
 | Cards drawn per round | 7 |
 | Starting deck size | 12 |
@@ -80,7 +80,7 @@ Suggested symbol language: attack = red numbers, defense = blue numbers, affinit
 ### 5.1 Setup and draw
 
 1. At the start of an encounter, shuffle the player's current deck (including upgrades). Initialize the encounter opponent with its listed vitality. The player's current vitality persists from travel.
-2. At combat start, fill the energy reserve (base maximum 3). At later rounds, add regenerated energy (base 3) to unspent energy, capped at maximum. Reset attack, defense and round masks; reapply the current stance and active gear armor. First-round equipment synergy seeds persistent synergy and history only in round one.
+2. At combat start, regenerate energy (base 3) from zero, capped at the energy reserve (base maximum 4). At later rounds, add regenerated energy to unspent energy, capped at maximum. Reset attack, defense and round masks; reapply the current stance and active gear armor. First-round equipment synergy seeds persistent synergy and history only in round one.
 3. Draw seven cards. If the draw pile runs out, shuffle the discard pile and continue drawing. Cards in the current hand or already played this round do not enter that reshuffle.
 4. For solo prototype play, reveal the opponent's scripted attack and defense intent for this round (see §8).
 5. Play cards from hand in any order, as long as the effective cost is affordable and any target rule is satisfied. Each card is played once; there are no interrupts or card-draw effects in v0.1. Choose a target at play time if required.
@@ -384,8 +384,9 @@ gold/Face cost; Face-cost choices require enough Face to pay the full cost.
 | `opening_synergy` | Up to one zone of persistent first-round synergy; maximum five distinct zones across all slots |
 | `description` | Player-facing description |
 
-Energy equation: the first round starts at maximum energy; each later round
-starts at min(maximum energy, previously unspent energy + regeneration).
+Energy equation: every round starts at min(maximum energy, previously
+unspent energy + regeneration). The previously unspent value is zero in
+the opening round.
 Equipment energy modifiers remain active even after the item's armor wears out.
 Opening synergy does not persist into round two. At Face 6+ the normal shop
 discount applies to items as well. No item changes the enemy's energy budget.

@@ -108,6 +108,35 @@ c.items={boots};s.equipped={boots:'boots'};s.inventory=['boots'];s.phase='travel
 assert.match(t.equipment(),/Test Boots/);
 assert.match(t.equipment(),/Maximum energy<\/small><strong>5/);
 assert.match(t.equipment(),/Travel healing<\/small><strong>\+1/);
+// The equipped slots and Other equipment are disjoint, including after a swap.
+function otherEquipment(html){
+    assert.match(html,/>Other equipment<\/h2>/);
+    assert.doesNotMatch(html,/>Owned equipment<\/h2>/);
+    return html.split('>Other equipment</h2>')[1];
+}
+let gearPage=t.equipment();
+assert.equal((gearPage.match(/<h3>Test Boots<\/h3>/g)||[]).length,1);
+assert.match(otherEquipment(gearPage),/No unequipped equipment/);
+assert.doesNotMatch(otherEquipment(gearPage),/Test Boots|data-action="equip"/);
+c.items.spare_boots={...boots,id:'spare_boots',name:'Spare Boots',maxEnergy:0};
+s.inventory=['boots','spare_boots'];
+gearPage=t.equipment();
+assert.match(otherEquipment(gearPage),/Spare Boots/);
+assert.doesNotMatch(otherEquipment(gearPage),/Test Boots|equipped-mark/);
+assert.match(otherEquipment(gearPage),/data-action="equip" data-item="spare_boots"[^>]*>Equip<\/button>/);
+s.equipped={boots:'spare_boots'};
+gearPage=t.equipment();
+assert.match(otherEquipment(gearPage),/Test Boots/);
+assert.doesNotMatch(otherEquipment(gearPage),/Spare Boots/);
+assert.equal((gearPage.match(/<h3>Spare Boots<\/h3>/g)||[]).length,1);
+assert.match(gearPage,/Maximum energy<\/small><strong>4/);
+s.phase='combat';
+assert.match(otherEquipment(t.equipment()),/data-action="equip" data-item="boots" disabled>Equip/);
+s.phase='travel';s.inventory=[];s.equipped={};
+assert.match(otherEquipment(t.equipment()),/No items yet/);
+s.inventory=['boots'];s.equipped={boots:'boots'};
+delete c.items.spare_boots;
+
 s.deck=[];s.shop={profile:'roadside',item:'boots',offers:[],used:[]};s.phase='shop';s.inventory=[];
 assert.match(t.shop(),/Equipment for sale/);
 assert.match(t.shop(),/data-choice="item" data-item="boots"/);

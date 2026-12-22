@@ -198,6 +198,17 @@ func TestStrikeTechniqueArtwork(t *testing.T) {
 	}
 }
 
+// Every guard and movement design has an independently mapped illustration.
+func TestGuardAndMovementArtwork(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range c.AbilityOrder {
+		category := c.Abilities[id].Category
+		if (category == "guard" || category == "movement") && c.Artwork["abilities"][id] == "" {
+			t.Errorf("%s technique %s is missing artwork", category, id)
+		}
+	}
+}
+
 // The complete equipment catalogue has individual artwork for every item.
 func TestEquipmentArtwork(t *testing.T) {
 	c := testCatalog(t)

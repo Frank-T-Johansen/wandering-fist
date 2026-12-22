@@ -197,3 +197,14 @@ func TestEquipmentArtwork(t *testing.T) {
 		}
 	}
 }
+
+// Every early road and every shared encounter has a dedicated image.
+func TestEarlyEncounterArtwork(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range c.EncounterOrder {
+		e := c.Encounters[id]
+		if (e.Chapter == "1" || e.Chapter == "common") && c.Artwork["encounters"][id] == "" {
+			t.Errorf("early encounter %s is missing artwork", id)
+		}
+	}
+}

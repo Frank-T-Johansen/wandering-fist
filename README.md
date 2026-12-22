@@ -164,8 +164,9 @@ Original ink-wash illustrations are stored as transparent, compressed WebP image
 artwork with transparent edges. Technique illustrations are muted backgrounds
 with no added card height; equipment and road cards reserve a separate area.
 The same image is reused for an upgraded technique. Cards without an image
-retain their existing layout. The first three examples are High Chop, Springstep
-Boots and Stone Steps.
+retain their existing layout. In v0.3.15 all nine starter technique designs
+(12 starting copies), including High Chop, have individual ink illustrations.
+Springstep Boots and Stone Steps retain the approved preview illustrations.
 
 Add future WebP files under the appropriate directory and rebuild/deploy;
 the server discovers them from the catalogue, embeds them in the binary,

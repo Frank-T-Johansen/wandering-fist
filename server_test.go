@@ -176,3 +176,14 @@ func TestArtworkDelivery(t *testing.T) {
 		}
 	}
 }
+
+// Every base technique in the initial deck has an illustration, so all
+// starting hands can be used to evaluate the art treatment.
+func TestStarterTechniqueArtwork(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range c.AbilityOrder {
+		if c.Abilities[id].Starter > 0 && c.Artwork["abilities"][id] == "" {
+			t.Errorf("starter technique %s is missing artwork", id)
+		}
+	}
+}

@@ -4,7 +4,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const base=process.argv[2]||'http://127.0.0.1:8080';
 const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
-const stripped=source.slice(0,source.lastIndexOf('(async()=>{try{[catalog,state]'));
+const stripped=source.slice(0,source.lastIndexOf('// Start the application.'));
 const mock={querySelector(){return {};},addEventListener(){},querySelectorAll(){return [];}};
 const ctx=vm.createContext({document:mock,console});
 vm.runInContext(stripped+'\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,reward,shop,aftermath,finished,collection,rules,actual,cost,targets,faceAllowed,roadAvailable};',ctx);

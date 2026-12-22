@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -203,6 +204,14 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, run)
 }
 func (s *Server) handler() http.Handler {
+	// The catalogue is immutable for the lifetime of this handler. Hash it once
+	// so open browser tabs can detect added or rebalanced content on any API
+	// response, without downloading the full catalogue after every action.
+	data, err := json.Marshal(s.catalog)
+	if err != nil {
+		panic(fmt.Errorf("catalog fingerprint: %w", err))
+	}
+	catalogVersion := fmt.Sprintf("%x", sha256.Sum256(data))
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		if !method(w, r, "GET") {
@@ -248,6 +257,9 @@ func (s *Server) handler() http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		w.Header().Set("Cache-Control", "no-store")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("X-WF-Catalog-Version", catalogVersion)
+		}
 		if s.secure {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		}

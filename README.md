@@ -92,7 +92,7 @@ curl -fsS http://127.0.0.1:8080/healthz
 | `/var/lib/wandering-fist/` | Private server-side JSON saves |
 | `/etc/systemd/system/wandering-fist.service` | Service configuration |
 
-Back up `/var/lib/wandering-fist` securely if you want to preserve journeys. Its filenames are bearer session identifiers; do not publish them. The game uses atomic file replacement, so an individual saved file is normally consistent; stop the service for a point-in-time backup of all saves. The source is root-owned and the service account has write access only to state and private temporary storage. No save cleanup job is installed; if many people test the game, implement a retention policy and monitor disk space. Cookies expire after 90 days of inactivity (successful actions refresh them); old files remain until manually deleted. Deleting the cookie or using another browser profile starts a different anonymous session. There is no login or cross-device recovery in v0.2.
+Back up `/var/lib/wandering-fist` securely if you want to preserve journeys. Its filenames are bearer session identifiers; do not publish them. The game uses atomic file replacement, so an individual saved file is normally consistent; stop the service for a point-in-time backup of all saves. The source is root-owned and the service account has write access only to state and private temporary storage. No save cleanup job is installed; if many people test the game, implement a retention policy and monitor disk space. Cookies expire after 90 days of inactivity (successful actions refresh them); old files remain until manually deleted. Deleting the cookie or using another browser profile starts a different anonymous session. There is no login or cross-device recovery in this prototype. After deploying v0.3.9, refresh previously open browser tabs once (Ctrl+F5) to load the new client; do not delete session cookies. The client then checks the catalogue fingerprint on API responses and reloads updated content when necessary. If loading fails after a saved action, use Reload saved journey to recover with read-only requests, without replaying the action.
 
 To update the application, edit the archive's source or `data/*.csv`, then re-run the playbook. Catalog changes require rebuilding because the CSVs are embedded. Existing saves reference ability/encounter IDs, so avoid removing or renaming IDs or changing fundamental schemas mid-run. Version 0.3.0 migrates v1 saves to the new equipment format, preserving the journey and completed rounds. Any unresolved combat round is reset (played cards return to the hand). A backup is required if you want to roll back to an earlier binary. Back up before changing data. To stop the game without removing saves, `sudo systemctl disable --now wandering-fist`.
 
@@ -137,6 +137,7 @@ Optional Node.js 18+ development check against a **disposable** local server (it
 
 ```bash
 node --check web/app.js
+node tests/frontend-unit.js
 node tests/frontend-smoke.js http://127.0.0.1:8080
 ```
 

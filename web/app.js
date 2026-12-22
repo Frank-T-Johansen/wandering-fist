@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dialog'), dc=$('#di
 const zones=['TL','TM','TR','ML','MM','MR','BL','BM','BR'], zoneNames=['High left','High center','High right','Middle left','Middle center','Middle right','Low left','Low center','Low right'];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>x||[], has=(m,i)=>!!(m&(1<<i)), count=m=>zones.reduce((n,_,i)=>n+Number(has(m,i)),0), cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1):'', titleCase=s=>String(s).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-let catalog, state=null, view='game', busy=false, filter={q:'',rarity:'all',category:'all'};
+let catalog, catalogVersion='', state=null, view='game', busy=false, recovering=false, filter={q:'',rarity:'all',category:'all'};
 const item=id=>catalog.items?.[id], gearSlots=['boots','pants','gloves','chest','helmet'];
 const ability=id=>catalog.abilities[id], encounter=id=>catalog.encounters[id], price=n=>Math.max(1,n-(state.face>=6?1:0));
 function faceAllowed(requirement,face=state?.face){return face==null||((requirement?.min==null||face>=requirement.min)&&(requirement?.max==null||face<=requirement.max));}
@@ -244,15 +244,95 @@ function log(){if(!state)return '';return `<details class="log"><summary>Journey
 function updateHandHint(){const hand=app.querySelector('.combat-screen .hand'),hint=app.querySelector('.hand-hint');if(hand&&hint)hint.hidden=hand.scrollWidth<=hand.clientWidth;}
 function render(){const oldHand=app.querySelector('.combat-screen .hand'),handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);stats();document.querySelectorAll('nav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));let html='';if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(view==='catalog')html=collection(false);else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='about')html=about();else if(!state)html=intro();else html=({travel,combat,reward,shop,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}}
 function error(msg){let el=$('#error');el.textContent=msg||'';el.hidden=!msg;}
-async function request(path,opts){const response=await fetch(path,opts),body=await response.json();if(!response.ok){let e=new Error(body.error||`HTTP ${response.status}`);e.status=response.status;throw e;}return body;}
-async function send(type,attrs={}){if(busy)return;busy=true;document.body.classList.add('busy');error('');try{const next=await request('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-WF-Action':'1'},body:JSON.stringify({type,revision:state?.revision||0,...attrs})});state=next;if(dlg.open)dlg.close();render();}catch(e){if(e.status===409){try{state=await request('/api/state');if(dlg.open)dlg.close();render();}catch(_){} }error(e.message||'Request failed.');}finally{busy=false;document.body.classList.remove('busy');}}
+// A saved state can reference content added by a deployment since this tab
+// loaded. Check IDs as a fallback for servers without the version header.
+function missingCatalogReferences(s,c){
+  if(!s)return [];
+  const missing=new Set();
+  function check(group,id){if(id&&!Object.prototype.hasOwnProperty.call(c?.[group]||{},id))missing.add(`${group}:${id}`);}
+  function cards(list){for(const card of arr(list))check('abilities',card?.ability);}
+  cards(s.deck);
+  for(const id of arr(s.reward?.offers))check('abilities',id);
+  for(const id of arr(s.shop?.offers))check('abilities',id);
+  check('items',s.shop?.item);
+  for(const id of arr(s.inventory))check('items',id);
+  for(const id of Object.values(s.equipped||{}))check('items',id);
+  for(const id of arr(s.roads))check('encounters',id);
+  check('encounters',s.encounter);
+  if(s.combat){
+    const f=s.combat;
+    check('encounters',f.encounter);
+    for(const pile of [f.hand,f.draw,f.discard,f.stances,f.spentStances])cards(pile);
+    for(const turn of [f.player,f.enemy])cards(arr(turn?.played).map(p=>p.card));
+  }
+  return [...missing];
+}
+async function request(path,opts){
+  const response=await fetch(path,{cache:'no-store',...opts}),body=await response.json();
+  if(!response.ok){let e=new Error(body?.error||`HTTP ${response.status}`);e.status=response.status;throw e;}
+  return {body,version:response.headers?.get('X-WF-Catalog-Version')||''};
+}
+// Adopt a successful POST's new revision immediately. If a deployment races
+// the catalogue GET, read the saved state once more; never repeat the POST.
+async function syncState(result,force=false){
+  state=result.body;
+  for(let attempt=0;attempt<2;attempt++){
+    const mismatch=!!result.version&&result.version!==catalogVersion;
+    if(force||!catalog||mismatch||missingCatalogReferences(state,catalog).length){
+      const fresh=await request('/api/catalog');
+      catalog=fresh.body;catalogVersion=fresh.version;force=false;
+    }
+    if(result.version!==catalogVersion&&(result.version||catalogVersion)){
+      if(attempt===0){result=await request('/api/state');state=result.body;continue;}
+      throw new Error('The game catalogue changed again while loading.');
+    }
+    const missing=missingCatalogReferences(state,catalog);
+    if(missing.length)throw new Error('The current catalogue is missing '+missing.join(', ')+'.');
+    recovering=false;
+    return;
+  }
+}
+function setBusy(on){busy=on;document.body.classList.toggle('busy',on);}
+function recoveryScreen(message){
+  recovering=true;
+  if(dlg.open)dlg.close();
+  error(message);
+  app.innerHTML='<section class="panel intro"><h2>Could not load the game catalogue</h2><p>Retry loading your saved journey. This will not start a new game or repeat your previous action.</p>'+action('Reload saved journey','reload_saved')+'</section>';
+}
+async function loadGame(){
+  if(busy)return;
+  setBusy(true);error('');
+  try{await syncState(await request('/api/state'),true);render();}
+  catch(e){recoveryScreen(e.message||'Could not load game.');}
+  finally{setBusy(false);}
+}
+async function send(type,attrs={}){
+  if(busy||recovering)return;
+  setBusy(true);error('');
+  let accepted=false;
+  try{
+    const next=await request('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-WF-Action':'1'},body:JSON.stringify({type,revision:state?.revision||0,...attrs})});
+    accepted=true;
+    if(dlg.open)dlg.close();
+    await syncState(next);
+    render();
+  }catch(e){
+    if(accepted){
+      recoveryScreen('Your action was saved, but the updated game could not be displayed. '+(e.message||'Please retry.'));
+    }else if(e.status===409){
+      try{await syncState(await request('/api/state'));if(dlg.open)dlg.close();render();error(e.message||'Game changed.');}
+      catch(cause){recoveryScreen(cause.message||'Could not reload the saved journey.');}
+    }else{error(e.message||'Request failed.');}
+  }finally{setBusy(false);}
+}
 function cardDetailsDialog(card){dc.innerHTML=cardHTML(actual(card),{card,turn:state.combat.player});dlg.showModal();}
 function targetDialog(card){let a=actual(card),t=state.combat.player,m=targets(a,t);dc.innerHTML=`<h3>${esc(a.name)} · Choose a target</h3><p class="muted">Select one eligible zone for ${a.targetAmount} attack.</p><div class="matrix">${zones.map((z,i)=>has(m,i)?action(z,'play_target',{card:card.id,target:z},false,'cell syn'):`<span class="cell" aria-label="${zoneNames[i]} unavailable">·</span>`).join('')}</div>`;dlg.showModal();}
 function serviceDialog(choice){let eligible=state.deck.filter(c=>choice!=='upgrade'||!c.upgraded);dc.innerHTML=`<h3>${choice==='upgrade'?'Refine':'Forget'} a technique</h3><p class="muted">Price: ${price(5)} gold.</p><label>Choose a card <select id="service-card">${eligible.map(c=>`<option value="${c.id}">${esc(actual(c).name)}${c.upgraded?' +':''} · #${c.id}${choice==='upgrade'?' · '+esc(upgradeText(actual(c))):''}</option>`).join('')}</select></label><p>${action('Confirm','shop_confirm',{choice})}</p>`;dlg.showModal();}
 function newPrompt(){if(!state){view='game';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. The technique catalog is unchanged.</p><p><label>Optional seed <input id="new-seed" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label></p>'+action('Replace saved journey','new_confirm');dlg.showModal();}
 function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw!==''){let n=Number(raw);if(!Number.isSafeInteger(n)||n<0){error('Seed must be a nonnegative safe integer.');return;}attrs.seed=n;}view='game';send('new',attrs);}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!catalog)return;if(b.dataset.view){view=b.dataset.view;filter={q:'',rarity:'all',category:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'new':newGame('#seed');break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
-function updateCollection(){if(view!=='deck'&&view!=='catalog')return;let t=collection(view==='deck');let temp=document.createElement('div');temp.innerHTML=t;$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){view=b.dataset.view;filter={q:'',rarity:'all',category:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'new':newGame('#seed');break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
+function updateCollection(){if(busy||recovering||(view!=='deck'&&view!=='catalog'))return;let t=collection(view==='deck');let temp=document.createElement('div');temp.innerHTML=t;$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
 document.defaultView?.addEventListener('resize',updateHandHint);
 document.addEventListener('input',e=>{if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(e.target.id==='rarity'||e.target.id==='category'){filter[e.target.id]=e.target.value;updateCollection();}});
-(async()=>{try{[catalog,state]=await Promise.all([request('/api/catalog'),request('/api/state')]);render();}catch(e){error(e.message||'Could not load game.');app.innerHTML='<p>Reload the page to retry.</p>';}})();
+// Start the application.
+loadGame();

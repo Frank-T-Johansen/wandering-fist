@@ -41,6 +41,10 @@ func TestHTTPPersistenceAndSecurity(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("new: %d %s", w.Code, w.Body.String())
 	}
+	version := w.Header().Get("X-WF-Catalog-Version")
+	if len(version) != 64 || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("missing catalogue fingerprint or cache control")
+	}
 	cookie := w.Result().Cookies()[0]
 	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || len(cookie.Value) != 64 {
 		t.Fatal("unsafe cookie")
@@ -56,13 +60,20 @@ func TestHTTPPersistenceAndSecurity(t *testing.T) {
 		t.Fatal("revision")
 	}
 	h2 := (&Server{catalog: c, dir: dir}).handler()
+	w = req(h2, "GET", "/api/catalog", "", cookie, "", "")
+	if w.Code != 200 || w.Header().Get("X-WF-Catalog-Version") != version {
+		t.Fatal("catalogue fingerprint differs from action response")
+	}
 	w = req(h2, "GET", "/api/state", "", cookie, "", "")
+	if w.Header().Get("X-WF-Catalog-Version") != version {
+		t.Fatal("state fingerprint differs from action response")
+	}
 	var resumed Run
 	if e := json.Unmarshal(w.Body.Bytes(), &resumed); e != nil || resumed.Seed != 123 || len(resumed.Deck) != 12 {
 		t.Fatal("save failed")
 	}
 	w = req(h2, "POST", "/api/action", `{"type":"continue","revision":0}`, cookie, "http://localhost", "1")
-	if w.Code != 409 {
+	if w.Code != 409 || w.Header().Get("X-WF-Catalog-Version") != version {
 		t.Fatal("stale revision accepted")
 	}
 	w = req(h2, "POST", "/api/action", `{"type":"continue","revision":1}`, cookie, "http://localhost", "1")
@@ -95,5 +106,28 @@ func TestHTTPPersistenceAndSecurity(t *testing.T) {
 	w = req(h2, "GET", "/data/ability.csv", "", nil, "", "")
 	if w.Code != 404 {
 		t.Fatal("unexpected asset exposure")
+	}
+}
+
+func TestCatalogVersionChanges(t *testing.T) {
+	fingerprint := func(c *Catalog) string {
+		h := (&Server{catalog: c, dir: t.TempDir()}).handler()
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/catalog", nil))
+		if w.Code != 200 {
+			t.Fatalf("catalog: %d", w.Code)
+		}
+		return w.Header().Get("X-WF-Catalog-Version")
+	}
+	original := fingerprint(testCatalog(t))
+	fresh := testCatalog(t)
+	if len(original) != 64 || fingerprint(fresh) != original {
+		t.Fatal("catalogue fingerprint must be stable across identical deployments")
+	}
+	a := fresh.Abilities["straight_punch"]
+	a.Cost++
+	fresh.Abilities["straight_punch"] = a
+	if fingerprint(fresh) == original {
+		t.Fatal("changing an existing technique must change the fingerprint")
 	}
 }

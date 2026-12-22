@@ -5,12 +5,12 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
-const end = source.lastIndexOf('(async()=>{try{[catalog,state]');
+const end = source.lastIndexOf('// Start the application.');
 const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}, listeners={};
 const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s){catalog=c;state=s;},travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 const ability = {id:'tiger',name:'Tiger Prowl Stance',rarity:'common',category:'stance',cost:2,affinity:40,attack:zero(),defense:zero(),next:0,persistent:0,targetRule:'fixed',stanceSynergy:32,stanceAttack:40,stanceDefense:0,upgradeKind:'stance_attack',upgradeMask:16,flavor:'Maintain pressure.'};
 const strike = {...ability,id:'wide',name:'Wide Attack',category:'strike',stanceSynergy:0,stanceAttack:0,attack:[0,0,0,2,0,2,0,0,0]};
@@ -215,4 +215,109 @@ async function testEncounterCompletion(){
     assert.match(appElement.innerHTML,/Begin journey/);
     assert.equal(calls,2);
 }
-testEncounterCompletion().then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+// Regression: an already-open tab encounters a technique added by a deployment.
+async function testCatalogueRefresh(){
+    const steps={...road,id:'stone_steps',name:'Stone Steps',kind:'training',
+        aLabel:'Practice on the stairs',aEffects:'learn:common:3',aFace:{},forcedFace:{},
+        bLabel:'Rest at the summit',bCost:0,bEffects:'heal:4'};
+    const old={...c,encounters:{...c.encounters,stone_steps:steps}};
+    const newTechnique={...strike,id:'left_ridge_hand',name:'Left Ridge Hand'};
+    const fresh={...old,abilities:{...old.abilities,left_ridge_hand:newTechnique},
+        abilityOrder:[...old.abilityOrder,newTechnique.id]};
+    const before={...s,phase:'travel',revision:10,face:3,roads:[steps.id],deck:[card],
+        inventory:[],equipped:{},shop:null,combat:null,log:[],messages:[]};
+    const after={...before,phase:'reward',revision:11,encounter:steps.id,roads:[],
+        reward:{kind:'learn',offers:['left_ridge_hand','wide']}};
+    const done={...after,revision:12,phase:'aftermath',reward:null};
+    const resp=(body,version='',status=200)=>({ok:status<400,status,
+        headers:{get:name=>name==='X-WF-Catalog-Version'?version:null},json:async()=>body});
+    const choose=()=>t.send('encounter',{encounter:steps.id,choice:'a'});
+    function expectReward(name='Left Ridge Hand'){
+        assert.equal(errorElement.hidden,true,errorElement.textContent);
+        assert.ok(appElement.innerHTML.includes(name));
+        assert.match(appElement.innerHTML,/Learn technique/);
+        assert.match(appElement.innerHTML,/Decline reward/);
+    }
+    // The newly added technique triggers a single catalogue refresh, not a
+    // repeated encounter action. The next action uses the accepted revision.
+    let calls=[];
+    ctx.fetch=async(url,opts)=>{
+        assert.equal(opts.cache,'no-store');
+        calls.push(url);
+        if(url==='/api/catalog')return resp(fresh,'new');
+        const req=JSON.parse(opts.body);
+        assert.equal(opts.method,'POST');
+        if(calls.length===1){
+            assert.deepEqual(req,{type:'encounter',revision:10,encounter:steps.id,choice:'a'});
+            return resp(after,'new');
+        }
+        assert.deepEqual(req,{type:'reward',revision:11,choice:'skip'});
+        return resp(done,'new');
+    };
+    t.set(old,before,'old');t.render();
+    assert.match(appElement.innerHTML,/Practice on the stairs/);
+    await choose();expectReward();
+    assert.equal(t.getState().revision,11);
+    assert.deepEqual(calls,['/api/action','/api/catalog']);
+    await t.send('reward',{choice:'skip'});
+    assert.equal(errorElement.hidden,true,errorElement.textContent);
+    assert.match(appElement.innerHTML,/Continue travelling/);
+    assert.deepEqual(calls,['/api/action','/api/catalog','/api/action']);
+
+    // Even when all IDs are known, changed card values must be refreshed.
+    const rebalanced={...fresh,abilities:{...fresh.abilities,wide:{...fresh.abilities.wide,name:'Rebalanced Wide Attack'}}};
+    const known={...after,reward:{kind:'learn',offers:['wide']}};
+    calls=[];
+    ctx.fetch=async(url)=>{calls.push(url);return url==='/api/action'?resp(known,'new'):resp(rebalanced,'new');};
+    t.set(old,before,'old');await choose();expectReward('Rebalanced Wide Attack');
+    assert.deepEqual(calls,['/api/action','/api/catalog']);
+
+    // Older servers without the header still recover from missing IDs.
+    calls=[];
+    ctx.fetch=async(url)=>{calls.push(url);return url==='/api/action'?resp(after):resp(fresh);};
+    t.set(old,before);await choose();expectReward();
+    assert.deepEqual(calls,['/api/action','/api/catalog']);
+
+    // A failed refresh keeps the accepted save and blocks further actions.
+    // Reloading is GET-only, so the encounter cannot be charged twice.
+    calls=[];
+    ctx.fetch=async(url)=>{calls.push(url);return url==='/api/action'?resp(after,'new'):resp({error:'Unavailable'},'new',503);};
+    t.set(old,before,'old');await choose();
+    assert.equal(t.getState().revision,11);
+    assert.match(errorElement.textContent,/Your action was saved/);
+    assert.match(appElement.innerHTML,/Reload saved journey/);
+    await choose();
+    assert.deepEqual(calls,['/api/action','/api/catalog']);
+    ctx.fetch=async(url)=>{calls.push(url);return url==='/api/state'?resp(after,'new'):resp(fresh,'new');};
+    await t.loadGame();expectReward();
+    assert.deepEqual(calls,['/api/action','/api/catalog','/api/state','/api/catalog']);
+
+    // A second deployment between the action and catalogue GET is handled
+    // by pairing the newer catalogue with the latest saved state.
+    calls=[];
+    ctx.fetch=async(url)=>{
+        calls.push(url);
+        return url==='/api/action'?resp(after,'middle'):url==='/api/catalog'?resp(fresh,'new'):resp(after,'new');
+    };
+    t.set(old,before,'old');await choose();expectReward();
+    assert.deepEqual(calls,['/api/action','/api/catalog','/api/state']);
+
+    // A stale revision (e.g. another tab) also reloads the matching catalogue.
+    calls=[];
+    ctx.fetch=async(url)=>{
+        calls.push(url);
+        return url==='/api/action'?resp({error:'Game changed'},'new',409):url==='/api/state'?resp(after,'new'):resp(fresh,'new');
+    };
+    t.set(old,before,'old');await choose();
+    assert.match(appElement.innerHTML,/Left Ridge Hand/);
+    assert.match(errorElement.textContent,/Game changed/);
+    assert.deepEqual(calls,['/api/action','/api/state','/api/catalog']);
+
+    // Unknown references elsewhere in a journey cannot crash their views.
+    const missing=t.missingCatalogReferences({...before,inventory:['new_boots'],
+        shop:{offers:['new_shop_card'],item:'new_hat'},
+        combat:{hand:[{ability:'new_hand_card'}],enemy:{played:[{card:{ability:'new_enemy_card'}}]}}},old);
+    assert.deepEqual([...missing].sort(),['abilities:new_shop_card','items:new_hat','items:new_boots','abilities:new_hand_card','abilities:new_enemy_card'].sort());
+    console.log('Catalogue refresh, Stone Steps reward, accepted-action recovery, version changes and stale revisions passed.');
+}
+testEncounterCompletion().then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

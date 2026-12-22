@@ -167,8 +167,8 @@ The same image is reused for an upgraded technique. Cards without an image
 retain their existing layout. In v0.3.15 all nine starter technique designs
 (12 starting copies), including High Chop, have individual ink illustrations.
 In v0.3.16 all 27 equipment designs are illustrated, including the original
-Springstep Boots artwork. In v0.3.17 every Chapter 1 and shared encounter
-(47 designs including Stone Steps) has its own ink-wash scene.
+Springstep Boots artwork. In v0.3.18 all 110 encounter designs, throughout the three chapters,
+shared deck and final challenges, have their own ink-wash illustration.
 
 Add future WebP files under the appropriate directory and rebuild/deploy;
 the server discovers them from the catalogue, embeds them in the binary,

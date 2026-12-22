@@ -188,6 +188,16 @@ func TestStarterTechniqueArtwork(t *testing.T) {
 	}
 }
 
+// All strike technique designs have individually mapped illustrations.
+func TestStrikeTechniqueArtwork(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range c.AbilityOrder {
+		if c.Abilities[id].Category == "strike" && c.Artwork["abilities"][id] == "" {
+			t.Errorf("strike technique %s is missing artwork", id)
+		}
+	}
+}
+
 // The complete equipment catalogue has individual artwork for every item.
 func TestEquipmentArtwork(t *testing.T) {
 	c := testCatalog(t)

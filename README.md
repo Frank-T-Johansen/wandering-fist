@@ -184,6 +184,8 @@ retain their existing layout. In v0.3.15 all nine starter technique designs
 In v0.3.16 all 27 equipment designs are illustrated, including the original
 Springstep Boots artwork. In v0.3.18 all 110 encounter designs, throughout the three chapters,
 shared deck and final challenges, have their own ink-wash illustration.
+In v0.3.20 all 56 strike designs are illustrated, bringing the total to 61
+illustrated techniques (including the five non-strike starter techniques).
 
 Add future WebP files under the appropriate directory and rebuild/deploy;
 the server discovers them from the catalogue, embeds them in the binary,

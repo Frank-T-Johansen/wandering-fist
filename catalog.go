@@ -1,10 +1,13 @@
 package main
 
 import (
+	"crypto/sha256"
 	"embed"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"strconv"
 	"strings"
 )
@@ -222,6 +225,7 @@ type Encounter struct {
 	KnockoutOnly bool `json:"knockoutOnly"`
 }
 type Catalog struct {
+	Artwork map[string]map[string]string `json:"artwork,omitempty"`
 	Items map[string]Item `json:"items"`
 	ItemOrder []string `json:"itemOrder"`
 	Abilities      map[string]Ability   `json:"abilities"`
@@ -409,5 +413,38 @@ func loadCatalog() (c *Catalog, err error) {
 			}
 		}
 	}
+	if err := c.loadArtwork(); err != nil {
+		return nil, err
+	}
 	return c, nil
+}
+
+// Discover illustrations by stable card ID. Missing illustrations are valid.
+func (c *Catalog) loadArtwork() error {
+	c.Artwork = map[string]map[string]string{}
+	for group, ids := range map[string][]string{
+		"abilities": c.AbilityOrder, "items": c.ItemOrder, "encounters": c.EncounterOrder,
+	} {
+		for _, id := range ids {
+			name := "art/" + group + "/" + id + ".webp"
+			if strings.Contains(id, "/") || !fs.ValidPath(name) {
+				return fmt.Errorf("invalid artwork id %q", id)
+			}
+			data, err := assets.ReadFile("web/" + name)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
+				return fmt.Errorf("invalid WebP artwork: %s", name)
+			}
+			if c.Artwork[group] == nil {
+				c.Artwork[group] = map[string]string{}
+			}
+			c.Artwork[group][id] = fmt.Sprintf("/%s?v=%x", name, sha256.Sum256(data))
+		}
+	}
+	return nil
 }

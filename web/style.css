@@ -188,3 +188,20 @@
 .fight-summary-details .last-round{margin:.35rem 0 0}
 .legacy-fight-summary{margin:.25rem 0 .7rem}
 @media(max-width:750px){.fight-summary-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Frameless card illustrations. Techniques keep their original height:
+   a quiet ink wash sits behind the legible, foreground rules and grids. */
+.ability.has-art{position:relative;isolation:isolate;overflow:hidden}
+.ability-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:right bottom;opacity:.22;filter:sepia(.4);pointer-events:none;z-index:0}
+.ability.has-art>:not(.ability-art){position:relative;z-index:1}
+.ability.has-art .cell{background-color:#ece8d9cc}
+.ability.has-art .cell.atk{background-color:#e0b7a9ed}
+.ability.has-art .cell.def{background-color:#bdd2d9ed}
+.ability.has-art .cell.syn{background-color:#c5d6bced}
+/* Equipment and travel illustrations reserve space but never widen a card.
+   The transparent original is dark ink on paper; on dark road panels use
+   pale ink instead, avoiding a filled rectangular picture area. */
+.item-art,.encounter-art{display:block;width:100%;flex:none;object-fit:contain;pointer-events:none}
+.item-art{height:135px}
+.encounter-art{height:clamp(115px,14vw,170px);filter:invert(1);opacity:.8}
+@media(max-width:750px){.item-art{height:110px}.encounter-art{height:135px}}

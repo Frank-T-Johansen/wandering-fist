@@ -42,6 +42,24 @@
       - web/app.js
       - web/style.css
   pre_tasks:
+    - name: Discover artwork on the Ansible controller
+      ansible.builtin.find:
+        paths: "{{ playbook_dir }}/../web/art"
+        patterns: '*.webp'
+        recurse: true
+        file_type: file
+      delegate_to: localhost
+      become: false
+      run_once: true
+      register: wf_local_art
+
+    - name: Require the prototype illustrations
+      ansible.builtin.assert:
+        that:
+          - wf_local_art.matched >= 3
+        fail_msg: "The web/art directory is incomplete. Apply the artwork patch using git apply."
+      run_once: true
+
     - name: Verify source files exist on the Ansible controller
       ansible.builtin.stat:
         path: "{{ playbook_dir }}/../{{ item }}"
@@ -149,6 +167,32 @@
         group: root
         mode: '0644'
       loop: "{{ wf_source_files }}"
+
+    - name: Deploy artwork directories and image files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../web/art/"
+        dest: "{{ wf_root }}/src/web/art/"
+        owner: root
+        group: root
+        mode: '0644'
+        directory_mode: '0755'
+
+    - name: Discover previously deployed illustrations
+      ansible.builtin.find:
+        paths: "{{ wf_root }}/src/web/art"
+        patterns: '*.webp'
+        recurse: true
+        file_type: file
+      register: wf_remote_art
+
+    - name: Remove stale illustrations from the managed artwork directory
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ wf_remote_art.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when: (item.path | regex_replace('^.*/web/art/', '')) not in (wf_local_art.files | map(attribute='path') | map('regex_replace', '^.*/web/art/', '') | list)
 
     - name: Test and build application (Go caches unchanged work)
       environment:

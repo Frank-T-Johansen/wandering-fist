@@ -388,4 +388,22 @@ async function testCatalogueRefresh(){
     assert.deepEqual([...missing].sort(),['abilities:new_shop_card','items:new_hat','items:new_boots','abilities:new_hand_card','abilities:new_enemy_card'].sort());
     console.log('Catalogue refresh, Stone Steps reward, accepted-action recovery, version changes and stale revisions passed.');
 }
+// Optional artwork retains the card's normal contents and layout.
+function testArtwork(){
+    const v='a'.repeat(64);
+    c.artwork={abilities:{wide:'/art/abilities/wide.webp?v='+v},items:{boots:'/art/items/boots.webp?v='+v},encounters:{watch:'/art/encounters/watch.webp?v='+v}};
+    t.set(c,s);
+    assert.match(t.cardHTML(strike,{compact:true}),/has-art"><img class="ability-art"[^>]+aria-hidden="true"[^>]*><div class="card-top">/);
+    assert.match(t.cardHTML(strike),/class="card-grids"/);
+    assert.doesNotMatch(t.cardHTML(ability),/ability-art/);
+    assert.match(t.itemCard(boots),/<img class="item-art"[^>]*><div class="gear-grids">/);
+    const roadHTML=t.travel();
+    assert.match(roadHTML,/<h3>Village Watch<\/h3><img class="encounter-art"/);
+    assert.equal((roadHTML.match(/class="encounter-art"/g)||[]).length,1);
+    c.artwork.abilities.wide='https://example.com/unsafe.webp';
+    assert.doesNotMatch(t.cardHTML(strike),/ability-art/);
+    delete c.artwork;
+    console.log('Optional frameless technique, gear and encounter artwork checks passed.');
+}
+testArtwork();
 testEncounterCompletion().then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

@@ -239,14 +239,28 @@ func (s *Server) handler() http.Handler {
 	})
 	web, _ := fs.Sub(assets, "web")
 	static := http.FileServer(http.FS(web))
+	artRoutes := map[string]string{}
+	for _, group := range s.catalog.Artwork {
+		for _, artworkURL := range group {
+			path, query, _ := strings.Cut(artworkURL, "?")
+			artRoutes[path] = query
+		}
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" {
+		artQuery, isArt := artRoutes[r.URL.Path]
+		if !isArt && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" {
 			http.NotFound(w, r)
 			return
 		}
 		if r.Method != "GET" && r.Method != "HEAD" {
 			w.WriteHeader(405)
 			return
+		}
+		if isArt {
+			w.Header().Set("Content-Type", "image/webp")
+			if r.URL.RawQuery == artQuery {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
 		}
 		static.ServeHTTP(w, r)
 	})

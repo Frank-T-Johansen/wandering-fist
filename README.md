@@ -155,3 +155,20 @@ This smoke test uses actual HTTP requests and the frontend rendering functions i
 The service uses HTTP request/body limits and timeouts, same-origin action checks with a custom request header, no CORS, strict session cookies, a Content Security Policy, output escaping, an unprivileged service account, root-owned code, private save storage and systemd restrictions. It never executes card text as code. These are baseline security measures, not an independent security audit. Keep the OS/compiler patched and redeploy after toolchain security updates. The runtime is single-instance; running multiple replicas against one save directory is not supported. The default installer now uses an HTTPS reverse proxy and loopback-only Go listener. For restricted playtests, add proxy authentication or put the site behind a VPN. The default public site remains anonymous. The browser has access to the public card catalog and solo run state, including planned draw/travel piles; it is not an adversarial or multiplayer anti-cheat design.
 
 No actual balance playtest has been performed. The automated journeys check mechanics and state transitions, not whether the game is fun or fair. Treat this as a playable testbed for iterating on your card combinations, not a finished game.
+
+### Optional card artwork (preview)
+
+Original ink-wash illustrations are stored as transparent, compressed WebP images in
+`web/art/abilities/<id>.webp`, `web/art/items/<id>.webp` and
+`web/art/encounters/<id>.webp`, using the existing CSV card IDs. Use unframed
+artwork with transparent edges. Technique illustrations are muted backgrounds
+with no added card height; equipment and road cards reserve a separate area.
+The same image is reused for an upgraded technique. Cards without an image
+retain their existing layout. The first three examples are High Chop, Springstep
+Boots and Stone Steps.
+
+Add future WebP files under the appropriate directory and rebuild/deploy;
+the server discovers them from the catalogue, embeds them in the binary,
+and uses content-versioned URLs for caching. Ansible copies the artwork and
+removes stale WebP files from its managed source directory. No external image
+hosting is used. Keep high-resolution originals separately for eventual print art.

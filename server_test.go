@@ -131,3 +131,48 @@ func TestCatalogVersionChanges(t *testing.T) {
 		t.Fatal("changing an existing technique must change the fingerprint")
 	}
 }
+
+func TestArtworkDelivery(t *testing.T) {
+	c := testCatalog(t)
+	h := (&Server{catalog: c, dir: t.TempDir()}).handler()
+	for group, id := range map[string]string{
+		"abilities": "high_chop", "items": "springstep_boots", "encounters": "stone_steps",
+	} {
+		url := c.Artwork[group][id]
+		if !strings.HasPrefix(url, "/art/"+group+"/"+id+".webp?v=") {
+			t.Fatalf("missing or malformed artwork URL: %q", url)
+		}
+		for _, method := range []string{"GET", "HEAD"} {
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest(method, url, nil))
+			if w.Code != 200 || w.Header().Get("Content-Type") != "image/webp" ||
+				!strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+				t.Fatalf("artwork %s %s: %d %v", method, url, w.Code, w.Header())
+			}
+			if method == "GET" && (w.Body.Len() < 12 || string(w.Body.Bytes()[8:12]) != "WEBP") {
+				t.Fatal("response is not a WebP image")
+			}
+			if method == "HEAD" && w.Body.Len() != 0 {
+				t.Fatal("HEAD returned body")
+			}
+		}
+		path, _, _ := strings.Cut(url, "?")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path+"?v=old", nil))
+		if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("old asset URL must not be cached permanently")
+		}
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", url, nil))
+		if w.Code != 405 {
+			t.Fatal("unexpected method accepted for artwork")
+		}
+	}
+	for _, path := range []string{"/art/", "/art/abilities/", "/art/abilities/missing.webp", "/data/ability.csv"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != 404 {
+			t.Fatalf("unexpected static route %s: %d", path, w.Code)
+		}
+	}
+}

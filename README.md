@@ -166,7 +166,8 @@ with no added card height; equipment and road cards reserve a separate area.
 The same image is reused for an upgraded technique. Cards without an image
 retain their existing layout. In v0.3.15 all nine starter technique designs
 (12 starting copies), including High Chop, have individual ink illustrations.
-Springstep Boots and Stone Steps retain the approved preview illustrations.
+In v0.3.16 all 27 equipment designs are illustrated, including the original
+Springstep Boots artwork. Stone Steps retains its approved preview illustration.
 
 Add future WebP files under the appropriate directory and rebuild/deploy;
 the server discovers them from the catalogue, embeds them in the binary,

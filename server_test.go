@@ -187,3 +187,13 @@ func TestStarterTechniqueArtwork(t *testing.T) {
 		}
 	}
 }
+
+// The complete equipment catalogue has individual artwork for every item.
+func TestEquipmentArtwork(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range c.ItemOrder {
+		if c.Artwork["items"][id] == "" {
+			t.Errorf("equipment %s is missing artwork", id)
+		}
+	}
+}

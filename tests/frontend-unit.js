@@ -453,5 +453,98 @@ function testArtwork(){
     delete c.artwork;
     console.log('Optional frameless technique, gear and encounter artwork checks passed.');
 }
+// Theme switching must never send a game action, re-render the current
+// combat, or depend on the catalogue being loaded successfully.
+function testThemes(){
+    const stored=new Map(), button={id:'theme-toggle',disabled:false,dataset:{}};
+    const root={dataset:{theme:'dark'}}, page={innerHTML:'Current hand'};
+    const clickHandlers={};
+    const document={
+        documentElement:root,
+        querySelector(sel){return sel==='#theme-toggle'?button:sel==='#app'?page:{};},
+        addEventListener(type,handler){clickHandlers[type]=handler;}
+    };
+    const localStorage={
+        getItem(key){return stored.get(key)??null;},
+        setItem(key,value){stored.set(key,value);}
+    };
+    const sandbox=vm.createContext({document,localStorage,fetch(){throw new Error('Theme must not access the API');}});
+    vm.runInContext(source.slice(0,end)+'\n globalThis.themeTest={readTheme,setTheme,lock(){busy=true;recovering=true;}};',sandbox);
+    const theme=sandbox.themeTest, key='wandering-fist-theme';
+    const click=()=>clickHandlers.click({target:{closest(){return button;}}});
+    assert.equal(theme.readTheme(),'dark');
+    theme.setTheme(theme.readTheme());
+    assert.equal(button.textContent,'Light mode');
+    click();
+    assert.equal(root.dataset.theme,'light');
+    assert.equal(button.textContent,'Dark mode');
+    assert.equal(stored.get(key),'light');
+    assert.equal(theme.readTheme(),'light');
+    // Reloading the preference must not reset it, and invalid values fall back.
+    root.dataset.theme='dark';
+    theme.setTheme(theme.readTheme());
+    assert.equal(root.dataset.theme,'light');
+    theme.lock();
+    click();
+    assert.equal(root.dataset.theme,'dark');
+    assert.equal(stored.get(key),'dark');
+    assert.equal(page.innerHTML,'Current hand');
+    stored.set(key,'invalid');
+    assert.equal(theme.readTheme(),'dark');
+    // Private browsing or disabled storage still permits theme switching.
+    sandbox.localStorage={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}};
+    assert.equal(theme.readTheme(),'dark');
+    click();
+    assert.equal(root.dataset.theme,'light');
+    assert.equal(page.innerHTML,'Current hand');
+    const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
+    const css=fs.readFileSync(path.join(__dirname,'../web/style.css'),'utf8');
+    assert.match(index,/<html lang="en" data-theme="dark">/);
+    assert.match(index,/<button type="button" id="theme-toggle"[^>]*>Light mode<\/button>/);
+    assert.match(source,/setTheme\(readTheme\(\)\);\s*loadGame\(\);/);
+    assert.match(css,/:root\[data-theme="light"\]\s*\{[^}]*--art-filter:none/);
+    assert.match(css,/:root\s*\{[^}]*--art-filter:invert\(1\)/);
+    assert.match(css,/\.ability-art\{[^}]*filter:var\(--art-filter\)/);
+    assert.match(css,/\.item-art,\.encounter-art\{[^}]*filter:var\(--art-filter\)/);
+    assert.match(css,/\.road\{background:var\(--card-surface\)/);
+    assert.match(css,/\.ability\{[^}]*background:var\(--card-surface\)/);
+    // Check the foreground and composited grid colors against the darkest
+    // parchment endpoint and the actual dark card surface.
+    const tokens=rule=>Object.fromEntries([...rule.matchAll(/(--[\w-]+):([^;\n}]+)/g)].map(m=>[m[1],m[2].trim()]));
+    const dark=tokens(css.match(/:root\s*\{([^}]+)\}/)[1]);
+    const light={...dark,...tokens(css.match(/:root\[data-theme="light"\]\s*\{([^}]+)\}/)[1])};
+    const rgba=hex=>{
+        let h=hex.slice(1);
+        if(h.length===3||h.length===4)h=[...h].map(c=>c+c).join('');
+        if(h.length===6)h+='ff';
+        assert.match(h,/^[0-9a-f]{8}$/i);
+        return h.match(/../g).map(c=>parseInt(c,16)/255);
+    };
+    const composite=(fg,bg)=>fg.slice(0,3).map((v,i)=>v*fg[3]+bg[i]*(1-fg[3]));
+    const luminance=rgb=>rgb.slice(0,3).reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+    const contrast=(a,b)=>{
+        const x=luminance(a),y=luminance(b);
+        return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+    };
+    for(const [name,palette,background] of [['dark',dark,dark['--panel']],['light',light,'#e9e1ce']]){
+        const base=rgba(background),color=key=>rgba(palette['--'+key]);
+        for(const key of ['ink','muted','gold','green','danger-text','locked-text']){
+            assert.ok(contrast(color(key),base)>=4.5,name+' '+key+' on card');
+        }
+        for(const [fg,bg] of [
+            ['grid-ink','grid-bg'],['attack-ink','attack-bg'],['attack-ink','hit-bg'],
+            ['defense-ink','defense-bg'],['synergy-ink','synergy-bg'],['history-ink','history-bg'],
+            ['grid-ink','art-grid-bg'],['attack-ink','art-attack-bg'],
+            ['defense-ink','art-defense-bg'],['synergy-ink','art-synergy-bg'],
+            ['button-ink','gold-fill'],['button-ink','gold-hover'],
+            ['cost-ink','cost-bg'],['cost-ink','discount-bg'],
+            ['card-action-ink','card-action'],['card-action-ink','card-action-hover']
+        ]){
+            assert.ok(contrast(color(fg),composite(color(bg),base))>=4.5,name+' '+fg+' on '+bg);
+        }
+    }
+    console.log('Theme switching, persistence, unavailable storage, busy/recovery state, shared artwork palette and text contrast passed.');
+}
+testThemes();
 testArtwork();
 testEncounterCompletion().then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

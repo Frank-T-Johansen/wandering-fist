@@ -179,3 +179,21 @@ New Go and Python regression tests cover exact allocation, uneven match
 counts, wrapped band seeds, deterministic results, and raw aggregation.
 The Python tests and report verification passed. Go tests require a real Go
 compiler, unavailable in this environment.
+
+
+## v0.3.19 — light/dark theme
+
+Run `node tests/frontend-unit.js` for the theme regression checks:
+default dark mode, light/dark switching, persisted preference, invalid or
+unavailable browser storage, switching during a busy/recovering game,
+and shared CSS ink filters and card surfaces.
+
+Manual browser acceptance after deployment:
+
+- Switch themes on Journey, My deck, Equipment, Rules and all three About catalogues.
+- During combat, switch themes with a partly played hand; verify energy, damage,
+  the active stance, Undo availability and hand scroll position do not change.
+- Open the technique Info and target-selection dialogs in both themes.
+- Verify readability of attack, defense, synergy, rarity, locked choices and
+  all artwork, including cards without illustrations.
+- Reload, start another journey, and verify the selected theme remains.

@@ -156,6 +156,21 @@ The service uses HTTP request/body limits and timeouts, same-origin action check
 
 No actual balance playtest has been performed. The automated journeys check mechanics and state transitions, not whether the game is fun or fair. Treat this as a playable testbed for iterating on your card combinations, not a finished game.
 
+### Light and dark mode
+
+Use the **Light mode / Dark mode** button in the navigation bar to switch
+between the two themes at any time, including during combat. Dark is the
+default. The chosen theme is remembered in this browser independently of
+the saved game, including when starting a new journey. If browser storage
+is unavailable, theme switching still works until the page is reloaded.
+
+All techniques, equipment and encounter cards share the same surface:
+warm parchment in light mode and charcoal in dark mode. CSS applies
+`filter: invert(1)` to the existing transparent ink illustrations only in
+dark mode; the source images and card layout are unchanged. Attack,
+defense and synergy retain their red, blue and green semantic colors,
+using a contrast-appropriate palette in each theme.
+
 ### Optional card artwork (preview)
 
 Original ink-wash illustrations are stored as transparent, compressed WebP images in

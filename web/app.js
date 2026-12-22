@@ -1,5 +1,21 @@
 'use strict';
 const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dialog'), dc=$('#dialog-content');
+// Keep display preferences separate from the saved journey and its API.
+const themeKey='wandering-fist-theme';
+function readTheme(){
+  try{return localStorage.getItem(themeKey)==='light'?'light':'dark';}
+  catch{return 'dark';}
+}
+function setTheme(theme,save=false){
+  const current=theme==='light'?'light':'dark';
+  document.documentElement.dataset.theme=current;
+  const button=$('#theme-toggle');
+  const next=current==='dark'?'light':'dark';
+  button.textContent=next==='light'?'Light mode':'Dark mode';
+  button.title='Switch to '+next+' mode';
+  if(save){try{localStorage.setItem(themeKey,current);}catch{/* Still usable with storage disabled. */}}
+}
+function toggleTheme(){setTheme(document.documentElement.dataset.theme==='light'?'dark':'light',true);}
 const zones=['TL','TM','TR','ML','MM','MR','BL','BM','BR'], zoneNames=['High left','High center','High right','Middle left','Middle center','Middle right','Low left','Low center','Low right'];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>x||[], has=(m,i)=>!!(m&(1<<i)), count=m=>zones.reduce((n,_,i)=>n+Number(has(m,i)),0), cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1):'', titleCase=s=>String(s).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -387,9 +403,10 @@ function targetDialog(card){let a=actual(card),t=state.combat.player,m=targets(a
 function serviceDialog(choice){let eligible=state.deck.filter(c=>choice!=='upgrade'||!c.upgraded);dc.innerHTML=`<h3>${choice==='upgrade'?'Refine':'Forget'} a technique</h3><p class="muted">Price: ${price(5)} gold.</p><label>Choose a card <select id="service-card">${eligible.map(c=>`<option value="${c.id}">${esc(actual(c).name)}${c.upgraded?' +':''} · #${c.id}${choice==='upgrade'?' · '+esc(upgradeText(actual(c))):''}</option>`).join('')}</select></label><p>${action('Confirm','shop_confirm',{choice})}</p>`;dlg.showModal();}
 function newPrompt(){if(!state){view='game';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. The technique catalog is unchanged.</p><p><label>Optional seed <input id="new-seed" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label></p>'+action('Replace saved journey','new_confirm');dlg.showModal();}
 function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw!==''){let n=Number(raw);if(!Number.isSafeInteger(n)||n<0){error('Seed must be a nonnegative safe integer.');return;}attrs.seed=n;}view='game';send('new',attrs);}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){view=b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'new':newGame('#seed');break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){view=b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'new':newGame('#seed');break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
 function updateCollection(){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
 document.defaultView?.addEventListener('resize',updateHandHint);
 document.addEventListener('input',e=>{if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(['rarity','category','chapter'].includes(e.target.id)){filter[e.target.id]=e.target.value;updateCollection();}});
 // Start the application.
+setTheme(readTheme());
 loadGame();

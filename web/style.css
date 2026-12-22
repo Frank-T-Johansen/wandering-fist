@@ -205,3 +205,12 @@
 .item-art{height:135px}
 .encounter-art{height:clamp(115px,14vw,170px);filter:invert(1);opacity:.8}
 @media(max-width:750px){.item-art{height:110px}.encounter-art{height:135px}}
+
+/* Public catalogues belong to About, not the active journey. */
+.about-navigation{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+.reference-roads{display:flex;flex-wrap:wrap;align-items:stretch;gap:.7rem}
+.reference-roads>.road{flex:none;width:min(100%,340px);min-height:0;overflow-wrap:anywhere}
+.reference-roads .reference-option{display:block;color:var(--gold);font-size:.9rem;margin-bottom:.35rem}
+.reference-roads .reference-condition{color:var(--gold);font-size:.78rem}
+.reference-roads .reference-opponent{font-size:.82rem}
+.reference-price{font-size:.72rem;color:#6f5422;white-space:nowrap;font-weight:700}

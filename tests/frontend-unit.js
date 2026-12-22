@@ -199,6 +199,7 @@ async function testEncounterCompletion(){
     // About is the rightmost navigation tab, accessible without modifying a save.
     const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
     assert.match(index,/data-view="about" class="nav">About<\/button><\/nav>/);
+    assert.doesNotMatch(index, /data-view="(?:catalog|encounter-catalog|equipment-catalog)"/);
     const saved=JSON.stringify(nextRoad);
     nav('about');
     assert.match(appElement.innerHTML,/The Wandering Fist/);
@@ -207,6 +208,53 @@ async function testEncounterCompletion(){
     assert.match(appElement.innerHTML,/AI was used extensively/);
     assert.match(appElement.innerHTML,/href="https:\/\/github\.com\/Frank-T-Johansen\/wandering-fist\/issues"/);
     assert.match(appElement.innerHTML,/href="https:\/\/github\.com\/Frank-T-Johansen\/wandering-fist\/pulls"/);
+    for(const id of ['catalog','encounter-catalog','equipment-catalog']){
+        assert.match(appElement.innerHTML,new RegExp('data-view="'+id+'"'));
+    }
+    c.encounterOrder=Object.keys(c.encounters);
+    c.itemOrder=Object.keys(c.items);
+    c.artwork={abilities:{wide:'/art/abilities/wide.webp?v='+'a'.repeat(64)},items:{boots:'/art/items/boots.webp?v='+'a'.repeat(64)},encounters:{watch:'/art/encounters/watch.webp?v='+'a'.repeat(64)}};
+    nav('catalog');
+    assert.match(appElement.innerHTML,/All techniques · 2 designs/);
+    assert.match(appElement.innerHTML,/class="ability-art"/);
+    assert.match(appElement.innerHTML,/data-view="catalog" class="nav active" aria-current="page"/);
+    nav('encounter-catalog');
+    assert.match(appElement.innerHTML,/All encounters · 4 designs/);
+    assert.match(appElement.innerHTML,/class="encounter-art"/);
+    assert.match(appElement.innerHTML,/Forced fight at Face 3 or below/);
+    assert.match(appElement.innerHTML,/Requires Face 2\+/);
+    assert.match(appElement.innerHTML,/Accept the public humiliation · Free/);
+    assert.match(appElement.innerHTML,/Breathing Vest/);
+    assert.doesNotMatch(appElement.innerHTML,/Already owned|data-action=|Unavailable during a forced challenge|face-req locked/);
+    nav('equipment-catalog');
+    assert.match(appElement.innerHTML,/All equipment · 3 designs/);
+    assert.match(appElement.innerHTML,/class="item-art"/);
+    assert.match(appElement.innerHTML,/Test Boots/);
+    assert.match(appElement.innerHTML,/Breathing Vest/);
+    assert.match(appElement.innerHTML,/7 gold/);
+    assert.doesNotMatch(appElement.innerHTML,/data-action=|equipped-mark/);
+    // Catalogues render without any current game and filters do not affect its save.
+    t.set(c,null);
+    nav('encounter-catalog');
+    assert.match(appElement.innerHTML,/All encounters · 4 designs/);
+    vm.runInContext("filter.chapter='common';render()",ctx);
+    assert.match(appElement.innerHTML,/1 shown/);
+    assert.match(appElement.innerHTML,/<h3>Checkpoint<\/h3>/);
+    assert.doesNotMatch(appElement.innerHTML,/<h3>Village Watch<\/h3>/);
+    vm.runInContext("filter.category='shop';render()",ctx);
+    assert.match(appElement.innerHTML,/No matching encounters/);
+    nav('equipment-catalog');
+    assert.match(appElement.innerHTML,/3 shown/);
+    vm.runInContext("filter.category='boots';filter.q='test';render()",ctx);
+    assert.match(appElement.innerHTML,/1 shown/);
+    assert.match(appElement.innerHTML,/<h3>Test Boots<\/h3>/);
+    assert.doesNotMatch(appElement.innerHTML,/<h3>Breathing Vest<\/h3>/);
+    nav('about');
+    assert.match(appElement.innerHTML,/GNU General Public License v3\.0/);
+    nav('catalog');
+    assert.match(appElement.innerHTML,/2 shown/);
+    t.set(c,nextRoad);
+    delete c.artwork;
     nav('help');
     assert.match(appElement.innerHTML,/All stance cards in your deck appear in the opening hand/);
     assert.match(appElement.innerHTML,/if you own more stances than your hand-size limit, the opening hand expands/);

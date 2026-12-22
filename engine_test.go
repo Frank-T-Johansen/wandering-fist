@@ -229,6 +229,103 @@ func TestRoundOutcome(t *testing.T) {
 		t.Fatal("draw/recovery failed")
 	}
 }
+// Full-fight summaries must reconcile vitality across every round and remain
+// stable when the game applies healing, recovery or reward choices afterward.
+func TestCombatSummary(t *testing.T) {
+	for _, tc := range []struct {
+		name                     string
+		start, end, current      int
+		enemyEnd                 int
+		dealt, received          []int
+		outcome                  string
+		gear, legacyMidFight     bool
+		playerOver, enemyOver    int
+	}{
+		{"proud apprentice screenshot", 20, 11, 11, 0, []int{2, 3, 2, 6}, []int{3, 2, 3, 1}, "Victory", false, true, 0, 0},
+		{"overkill and victory healing", 12, 8, 9, 0, []int{20}, []int{4}, "Victory", true, false, 0, 7},
+		{"double knockout and recovery", 4, 0, 6, 0, []int{18}, []int{7}, "Draw", false, false, 3, 5},
+		{"timeout win while injured", 12, 5, 5, 5, []int{2, 2, 2, 2}, []int{1, 2, 2, 2}, "Victory", false, false, 0, 0},
+		{"timeout loss", 20, 11, 11, 12, []int{1, 0, 0, 0}, []int{3, 2, 3, 1}, "Defeat", false, false, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := testCatalog(t)
+			s := c.newRun(1)
+			e := c.Encounters["the_proud_apprentice"]
+			s.Vitality, s.Encounter = tc.start, e.ID
+			if tc.gear {
+				c.acquire(s, "crane_gloves")
+			}
+			if err := c.startCombat(s, e); err != nil {
+				t.Fatal(err)
+			}
+			for i := range tc.dealt {
+				f := s.Combat
+				if f == nil {
+					t.Fatal("fight ended early")
+				}
+				// Set effective attacks directly to isolate resolution from drawing.
+				f.Player = Turn{Attack: Grid{tc.dealt[i]}}
+				f.Enemy = Turn{Attack: Grid{tc.received[i]}}
+				if err := c.endRound(s); err != nil {
+					t.Fatal(err)
+				}
+				if i < len(tc.dealt)-1 {
+					if s.Combat == nil || s.LastFight == nil || s.LastFight.Summary != nil {
+						t.Fatal("premature final summary")
+					}
+					if tc.legacyMidFight {
+						// Simulate a pre-upgrade save, including its persisted HP.
+						s.Combat.StartEnemyVitality = 0
+					}
+					data, err := json.Marshal(s)
+					if err != nil {
+						t.Fatal(err)
+					}
+					var resumed Run
+					if err := json.Unmarshal(data, &resumed); err != nil {
+						t.Fatal(err)
+					}
+					s = &resumed
+				}
+			}
+			r := s.LastFight
+			if s.Combat != nil || r == nil || r.Summary == nil || r.Round != len(tc.dealt) {
+				t.Fatal("missing completed summary")
+			}
+			want := FightSummary{
+				Outcome: tc.outcome, PlayerStartVitality: tc.start, EnemyStartVitality: e.Vitality,
+				PlayerVitalityLost: tc.start - tc.end, EnemyVitalityLost: e.Vitality - tc.enemyEnd,
+				PlayerOverkill: tc.playerOver, EnemyOverkill: tc.enemyOver,
+			}
+			if *r.Summary != want || r.PlayerVitality != tc.end || r.EnemyVitality != tc.enemyEnd || s.Vitality != tc.current {
+				t.Fatalf("summary %+v, want %+v; last round %+v, current HP %d", *r.Summary, want, r, s.Vitality)
+			}
+			if r.PlayerDamage != tc.received[len(tc.received)-1] || r.EnemyDamage != tc.dealt[len(tc.dealt)-1] {
+				t.Fatal("last-round statistics were overwritten")
+			}
+			if s.Log[len(s.Log)-1].Outcome != tc.outcome {
+				t.Fatal("summary disagrees with combat result")
+			}
+			if s.Phase == "reward" {
+				if err := c.reward(s, Action{Choice: "skip"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			data, err := json.Marshal(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var resumed Run
+			if err := json.Unmarshal(data, &resumed); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(resumed.LastFight, r) {
+				t.Fatal("summary not preserved through rewards and save/load")
+			}
+		})
+	}
+}
+
 func TestDeterministicSeed(t *testing.T) {
 	c := testCatalog(t)
 	if !reflect.DeepEqual(c.newRun(123), c.newRun(123)) {

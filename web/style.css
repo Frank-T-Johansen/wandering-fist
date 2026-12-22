@@ -161,3 +161,21 @@
 .deck-synergies .grid-group{margin-top:.6rem;gap:1rem}
 .deck-synergies .grid-unit{flex:0 1 130px;min-width:95px;max-width:130px}
 .deck-synergies .muted{margin-bottom:0}
+
+/* Completed combat: compact totals are visible; final-round details are optional. */
+.fight-summary{border:1px solid var(--line);border-radius:7px;background:var(--panel);margin:.7rem 0 1rem;padding:.8rem 1rem;min-width:0}
+.fight-summary-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.25rem .8rem}
+.fight-summary-heading span{font-size:.85rem;color:var(--muted)}
+.fight-outcome.win{color:var(--green)}
+.fight-outcome.loss{color:#e59a8b}
+.fight-summary-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin:.65rem 0}
+.fight-stat{border:1px solid var(--line);border-radius:5px;background:#ffffff05;padding:.4rem .6rem;min-width:0}
+.fight-stat small{display:block;font-size:.78rem;color:var(--muted)}
+.fight-stat strong{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.fight-stat.dealt strong{color:var(--green)}
+.fight-stat.received strong{color:#e59a8b}
+.fight-summary .fight-summary-note{margin:.4rem 0;font-size:.83rem;color:var(--muted)}
+.fight-summary-details{font-size:.82rem;margin-top:.55rem}
+.fight-summary-details .last-round{margin:.35rem 0 0}
+.legacy-fight-summary{margin:.25rem 0 .7rem}
+@media(max-width:750px){.fight-summary-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

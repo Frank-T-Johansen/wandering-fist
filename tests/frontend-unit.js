@@ -207,6 +207,45 @@ async function testEncounterCompletion(){
         assert.match(appElement.innerHTML,/Decline reward/);
         assert.equal(appElement.innerHTML.includes('Round 2 resolved:'),!!lastFight);
     }
+    // Older completed fights remain readable but must not be presented as full totals.
+    t.set(c,battleResult);t.render();
+    assert.match(appElement.innerHTML,/Last round only — full combat totals are unavailable/);
+    assert.doesNotMatch(appElement.innerHTML,/class="fight-summary"/);
+    // Reproduce the four-round screenshot: the last round alone was 6/1,
+    // but the complete fight cost 9 vitality and defeated a 13 HP opponent.
+    const complete={round:4,enemyDamage:6,playerDamage:1,playerVitality:11,enemyVitality:0,
+        summary:{outcome:'Victory',playerStartVitality:20,enemyStartVitality:13,
+            playerVitalityLost:9,enemyVitalityLost:13,playerOverkill:0,enemyOverkill:0}};
+    const full={...battleResult,vitality:11,lastFight:complete};
+    for(const phase of ['reward','aftermath','finished']){
+        t.set(c,{...full,phase,deck:[card],reward:{kind:'learn',offers:['wide']},outcome:'Victory'});
+        t.render();
+        const html=appElement.innerHTML;
+        assert.match(html,/class="fight-summary"/);
+        assert.match(html,/>Victory<\/h3>/);
+        assert.match(html,/Combat completed in 4 rounds/);
+        assert.match(html,/Your vitality<\/small><strong>20 → 11/);
+        assert.match(html,/Opponent vitality<\/small><strong>13 → 0/);
+        assert.match(html,/Damage dealt \(vitality lost\)<\/small><strong>13/);
+        assert.match(html,/Damage received \(vitality lost\)<\/small><strong>9/);
+        assert.match(html,/<summary>Final round details<\/summary>/);
+        assert.match(html,/Round 4 resolved:<\/strong> you dealt 6 and received 1 damage/);
+        assert.doesNotMatch(html,/Excess damage beyond zero|Current vitality after recovery|undefined/);
+    }
+    // Actual vitality lost is distinct from both overkill and later recovery.
+    const knockout={round:1,enemyDamage:18,playerDamage:7,playerVitality:0,enemyVitality:0,
+        summary:{outcome:'Draw',playerStartVitality:4,enemyStartVitality:13,
+            playerVitalityLost:4,enemyVitalityLost:13,playerOverkill:3,enemyOverkill:5}};
+    t.set(c,{...full,phase:'aftermath',vitality:6,lastFight:knockout});
+    t.render();
+    assert.match(appElement.innerHTML,/Combat completed in 1 round<\/span>/);
+    assert.match(appElement.innerHTML,/Your vitality<\/small><strong>4 → 0/);
+    assert.match(appElement.innerHTML,/Damage received \(vitality lost\)<\/small><strong>4/);
+    assert.match(appElement.innerHTML,/Excess damage beyond zero \(not vitality lost\): dealt 5 · received 3/);
+    assert.match(appElement.innerHTML,/Current vitality after recovery and encounter effects: <strong>6\/20<\/strong> \(\+6 since combat ended\)/);
+    t.set(c,{...full,phase:'aftermath',lastFight:null});
+    t.render();
+    assert.doesNotMatch(appElement.innerHTML,/fight-summary|Final round details/);
     t.set(c,null);
     nav('help');assert.match(appElement.innerHTML,/Rules of The Wandering Fist/);
     nav('about');

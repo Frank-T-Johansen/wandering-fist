@@ -146,7 +146,7 @@ This smoke test uses actual HTTP requests and the frontend rendering functions i
 1. Open the browser and start a new journey. Confirm all 3 roads and the 12-card deck.
 2. Enter a combat encounter. Verify six cards plus equipment bonuses (or all stances if more than the hand-size limit), enemy intent, energy reduction, and damage preview; play a few cards, undo each in reverse order, replay them and end the round. Confirm Undo cannot cross a round boundary.
 3. Reload mid-round; verify the hand, energy, played sequence and vitality are preserved. Restart the service and reload again.
-4. Visit a shop or choose a learning reward. Check price, deck contents and independent upgrades.
+4. Finish a multi-round fight. The full combat summary on reward and resolution screens reports starting and ending vitality, actual vitality lost, and any excess damage past zero; healing after combat is listed separately. Expand Final round details to inspect the last exchange. Verify a shop or learning reward, prices, deck contents and independent upgrades.
 5. Complete a run through all 49 encounters. Verify the final summary and start another run.
 6. Test a mobile-width browser and any accessibility requirements before wider release.
 

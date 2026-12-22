@@ -136,6 +136,18 @@ func (c *Catalog) ability(card Card) Ability {
 	return a
 }
 
+// FightSummary describes a completed combat before any reward or recovery.
+// Damage is actual vitality lost; excess damage beyond zero is kept separately.
+type FightSummary struct {
+	Outcome             string `json:"outcome"`
+	PlayerStartVitality int    `json:"playerStartVitality"`
+	EnemyStartVitality  int    `json:"enemyStartVitality"`
+	PlayerVitalityLost  int    `json:"playerVitalityLost"`
+	EnemyVitalityLost   int    `json:"enemyVitalityLost"`
+	PlayerOverkill      int    `json:"playerOverkill"`
+	EnemyOverkill       int    `json:"enemyOverkill"`
+}
+
 type RoundResult struct {
 	Round          int  `json:"round"`
 	ToPlayer       Grid `json:"toPlayer"`
@@ -144,6 +156,7 @@ type RoundResult struct {
 	EnemyDamage    int  `json:"enemyDamage"`
 	PlayerVitality int  `json:"playerVitality"`
 	EnemyVitality  int  `json:"enemyVitality"`
+	Summary        *FightSummary `json:"summary,omitempty"`
 }
 type Combat struct {
 	Encounter     string       `json:"encounter"`
@@ -151,6 +164,7 @@ type Combat struct {
 	Pattern       int          `json:"pattern"`
 	EnemyVitality int          `json:"enemyVitality"`
 	StartVitality int          `json:"startVitality"`
+	StartEnemyVitality int     `json:"startEnemyVitality,omitempty"`
 	Draw          []Card       `json:"draw"`
 	Hand          []Card       `json:"hand"`
 	Discard       []Card       `json:"discard"`
@@ -407,7 +421,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	return c.effects(s, fx)
 }
 func (c *Catalog) startCombat(s *Run, e Encounter) error {
-	f := &Combat{Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
+	f := &Combat{Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, StartEnemyVitality: e.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
 	g := c.gear(s)
 	f.MaxEnergy, f.RegenEnergy, f.HandSize = g.MaxEnergy, g.RegenEnergy, g.HandSize
 	f.Armor, f.RenewingArmor, f.OpeningSynergy = g.Armor, g.RenewingArmor, g.OpeningSynergy
@@ -524,8 +538,9 @@ func (c *Catalog) endRound(s *Run) error {
 	e := c.Encounters[f.Encounter]
 	gp, dp := damage(f.Enemy.effectiveAttack(), f.Player.effectiveDefense())
 	ge, de := damage(f.Player.effectiveAttack(), f.Enemy.effectiveDefense())
-	s.Vitality = max(0, s.Vitality-dp)
-	f.EnemyVitality = max(0, f.EnemyVitality-de)
+	playerBefore, enemyBefore := s.Vitality, f.EnemyVitality
+	s.Vitality = max(0, playerBefore-dp)
+	f.EnemyVitality = max(0, enemyBefore-de)
 	result := &RoundResult{Round: f.Round, ToPlayer: gp, ToEnemy: ge, PlayerDamage: dp, EnemyDamage: de, PlayerVitality: s.Vitality, EnemyVitality: f.EnemyVitality}
 	f.Last = result
 	f.wearArmor(gp)
@@ -545,9 +560,29 @@ func (c *Catalog) endRound(s *Run) error {
 				outcome = "Draw"
 			}
 		}
-		fx := e.Loss
+		// Record the combat-only result before victory healing, knockout
+		// recovery or encounter effects change vitality. Earlier rounds cannot
+		// have overkill because reaching zero ends combat immediately.
 		if win {
 			outcome = "Victory"
+		}
+		startEnemy := f.StartEnemyVitality
+		if startEnemy == 0 {
+			// Saves already in combat before this feature retain their original
+			// start vitality; the encounter supplies the opponent's initial HP.
+			startEnemy = e.Vitality
+		}
+		result.Summary = &FightSummary{
+			Outcome: outcome,
+			PlayerStartVitality: f.StartVitality,
+			EnemyStartVitality: startEnemy,
+			PlayerVitalityLost: max(0, f.StartVitality-result.PlayerVitality),
+			EnemyVitalityLost: max(0, startEnemy-result.EnemyVitality),
+			PlayerOverkill: max(0, dp-playerBefore),
+			EnemyOverkill: max(0, de-enemyBefore),
+		}
+		fx := e.Loss
+		if win {
 			fx = e.AEffects
 			if heal := c.gear(s).VictoryHeal; heal > 0 && s.Vitality < maxVitality {
 				old := s.Vitality

@@ -6,3 +6,25 @@
 *.retry
 .env
 .env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Development artifacts
+/wandering-fist-*.patch
+/wandering-fist-*.zip
+/coverage.out
+*.test
+*.log
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Private keys
+*.pem
+*.key

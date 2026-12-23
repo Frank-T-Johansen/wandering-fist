@@ -73,9 +73,8 @@ func (c *Catalog) recordRound(s *Run,f *Combat,playerBefore,enemyBefore int,r *R
 		if atk>with { f.BlockedRows |= 1<<(i/3) }
 	}
 }
-func objectiveMet(e Encounter,f *Combat,r *RoundResult) bool {
+func objectiveMet(e Encounter,f *Combat) bool {
 	switch e.Objective {
-	case "flawless": return r.PlayerVitality==f.StartVitality
 	case "swift": return f.Round<=3
 	case "no_rare": return !f.UsedRare
 	case "three_rows": return f.BlockedRows==7
@@ -117,14 +116,25 @@ func (c *Catalog) resolveFight(s *Run,e Encounter,f *Combat,outcome string) erro
 		s.FinalResult=outcome
 		if win { points=150 }
 	}
-	bonus:=win && f.FightType!="" && s.Chapter!=4 && r!=nil && objectiveMet(e,f,r)
+	bonus:=win && f.FightType!="" && s.Chapter!=4 && r!=nil && objectiveMet(e,f)
 	if bonus {
 		note="Combat objective completed"
 		if points<3 { points++ } else { s.adjustFace(1);note+=" (+1 Face)" }
 		s.msg(note+".")
 	}
+	// Check combat vitality before any practice recovery or victory healing.
+	// This is a global bonus, independent of the optional objective or
+	// the usual three-point cap (including the final challenge).
+	flawless := win && r != nil && r.PlayerVitality == f.StartVitality
+	if flawless {
+		points++
+		if note != "" { note += " · " }
+		note += "Flawless victory (+1 point)"
+		s.msg("Flawless victory: +1 victory point.")
+	}
 	if win && e.Mercy && f.FightType!="" {
 		s.MercyBonus=points-max(1,e.APoints)
+		s.MercyFlawless=flawless
 		s.Phase="mercy"
 		s.msg("The defeated guards await your decision.")
 		return nil
@@ -180,10 +190,15 @@ func (c *Catalog) mercy(s *Run,choice string) error {
 	fx,note,points:="face:1","Spared the guards",3
 	switch choice {
 	case "spare":
-	case "loot": fx,note,points=e.AEffects,"Finished the guards and took their loot",min(3,e.APoints+s.MercyBonus)
+	case "loot": fx,note,points=e.AEffects,"Finished the guards and took their loot",e.APoints+s.MercyBonus
 	default: return errors.New("Invalid mercy choice.")
 	}
+	if s.MercyFlawless {
+		if choice == "spare" { points++ }
+		note += " · Flawless victory (+1 point)"
+	}
 	s.MercyBonus=0
+	s.MercyFlawless=false
 	s.record(e.Name,"Victory",points,note)
 	s.msg(note+".")
 	if heal:=c.gear(s).VictoryHeal;heal>0 { s.Vitality=min(c.gear(s).MaxVitality,s.Vitality+heal) }

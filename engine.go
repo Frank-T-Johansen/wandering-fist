@@ -216,6 +216,7 @@ type Run struct {
 	Stats JourneyStats `json:"stats"`
 	RefinedItems []string `json:"refinedItems,omitempty"`
 	MercyBonus int `json:"mercyBonus,omitempty"`
+	MercyFlawless bool `json:"mercyFlawless,omitempty"`
 	Mode string `json:"mode,omitempty"`
 	AuditID string `json:"auditId,omitempty"`
 	Version       int          `json:"version"`
@@ -391,18 +392,21 @@ func (e Encounter) canChoose(s *Run, choice string) bool {
 	}
 }
 
-func (e Encounter) forced(face int) bool { return e.ForcedFace.defined() && e.ForcedFace.allows(face) }
+func (e Encounter) forced(face, gold int) bool {
+	return (e.ForcedFace.defined() && e.ForcedFace.allows(face)) ||
+		(e.ForcedMinGold != nil && gold >= *e.ForcedMinGold)
+}
 
 func (c *Catalog) hasForcedRoad(s *Run) bool {
 	for _, id := range s.Roads {
-		if c.Encounters[id].forced(s.Face) { return true }
+		if c.Encounters[id].forced(s.Face, s.Gold) { return true }
 	}
 	return false
 }
 
 func (c *Catalog) roadChoiceAllowed(s *Run, id, choice string) bool {
 	e := c.Encounters[id]
-	if c.hasForcedRoad(s) && !e.forced(s.Face) { return false }
+	if c.hasForcedRoad(s) && !e.forced(s.Face, s.Gold) { return false }
 	return e.canChoose(s, choice)
 }
 
@@ -430,7 +434,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 		return errors.New("This road is not available.")
 	}
 	e := c.Encounters[id]
-	if c.hasForcedRoad(s) && !e.forced(s.Face) { return errors.New("You must choose one of the forced encounters.") }
+	if c.hasForcedRoad(s) && !e.forced(s.Face, s.Gold) { return errors.New("You must choose one of the forced encounters.") }
 	cost, fx, label, requirement := e.ACost, e.AEffects, e.ALabel, e.AFace
 	if choice == "b" && e.BLabel != "" && e.Chapter != "final" {
 		cost, fx, label, requirement = e.BCost, e.BEffects, e.BLabel, e.BFace

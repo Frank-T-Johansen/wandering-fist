@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -48,17 +49,17 @@ func TestMercyAndObjectiveScoring(t *testing.T) {
 		b:=undoSnapshot(t,s)
 		if c.mercy(s,"bad")==nil || b!=undoSnapshot(t,s) { t.Fatal("illegal mercy choice changed state") }
 		if err:=c.mercy(s,choice);err!=nil { t.Fatal(err) }
-		want:=2
-		if choice=="spare" { want=3;if s.Face!=2 || s.Gold!=12 || s.Reward!=nil { t.Fatal("wrong mercy reward",s) } } else if s.Gold!=15 || s.Reward==nil { t.Fatal("wrong loot reward",s) }
+		want:=3
+		if choice=="spare" { want=4;if s.Face!=2 || s.Gold!=12 || s.Reward!=nil { t.Fatal("wrong mercy reward",s) } } else if s.Gold!=15 || s.Reward==nil { t.Fatal("wrong loot reward",s) }
 		if s.EntryPoints[0]!=want || s.Log[0].Outcome!="Victory" || s.EntryNotes[0]=="" || c.mercy(s,choice)==nil { t.Fatal("mercy selected twice or wrong points") }
 	}
-	s:=c.newRun(4);e:=c.Encounters["village_sparring_ring"]
+	s:=c.newRun(4);e:=c.Encounters["the_proud_apprentice"]
 	s.Encounter=e.ID
 	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
 	s.Combat.Player=Turn{Attack:Grid{100}};s.Combat.Enemy=Turn{}
 	oldGold:=s.Gold
 	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
-	if s.EntryPoints[0]!=min(3,e.APoints+1) || s.EntryNotes[0]=="" || s.Gold!=oldGold { t.Fatal("wrong objective reward",s) }
+	if s.EntryPoints[0]!=min(3,e.APoints+1)+1 || !strings.Contains(s.EntryNotes[0],"Combat objective completed") || !strings.Contains(s.EntryNotes[0],"Flawless victory") || s.Gold!=oldGold { t.Fatal("wrong objective reward",s) }
 	// A timeout cannot count as lethal victory, even with more damage dealt.
 	s=c.newRun(4);e=c.Encounters["roadside_cutpurse"]
 	s.Encounter=e.ID
@@ -224,5 +225,135 @@ func TestReputationEncounterAlternatives(t *testing.T) {
 	}
 	if err := c.act(s, Action{Type: "encounter", Encounter: "roadside_sparrer", Choice: "b"}); err != nil || s.Face != 0 || s.Gold != 0 {
 		t.Fatal("bribe failed at Face zero", err)
+	}
+}
+
+func TestGlobalFlawlessVictory(t *testing.T) {
+	c := testCatalog(t)
+	for _, tc := range []struct {
+		id string
+		priorDamage, finalDamage, base, points int
+		chapter int
+		mercy string
+	}{
+		{"village_sparring_ring", 0, 0, 1, 2, 1, ""},
+		{"village_sparring_ring", 0, 1, 1, 1, 1, ""},
+		{"bridge_toll_bully", 1, 0, 1, 1, 1, ""},
+		{"bridge_toll_bully", 0, 0, 3, 4, 1, ""},
+		{"roadside_cutpurse", 0, 0, 2, 3, 1, ""},
+		{"the_master_of_the_nine_gates", 0, 0, 3, 151, 4, ""},
+		{"the_master_of_the_nine_gates", 1, 0, 3, 150, 4, ""},
+		{"patrol_village", 0, 0, 2, 4, 1, "spare"},
+		{"patrol_village", 0, 1, 2, 3, 1, "spare"},
+		{"patrol_village", 0, 0, 2, 3, 1, "loot"},
+		{"patrol_village", 1, 0, 2, 2, 1, "loot"},
+	} {
+		e := c.Encounters[tc.id]
+		old := e
+		e.APoints = tc.base
+		c.Encounters[tc.id] = e
+		s := c.newRun(9)
+		s.Chapter, s.Encounter = tc.chapter, e.ID
+		s.Vitality = 16 // A flawless victory need not start at full health.
+		if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+		if tc.priorDamage > 0 {
+			s.Combat.Player = Turn{}
+			s.Combat.Enemy = Turn{Attack: Grid{tc.priorDamage}}
+			if err := c.endRound(s); err != nil { t.Fatal(err) }
+			if s.Phase != "combat" || s.Vitality != 16-tc.priorDamage { t.Fatal("prior round failed", s) }
+		}
+		s.Combat.Player = Turn{Attack: Grid{100}, Defense: Grid{2}}
+		// Block two attack points; only actual damage after defense matters.
+		s.Combat.Enemy = Turn{Attack: Grid{2+tc.finalDamage}}
+		if err := c.endRound(s); err != nil { t.Fatal(err) }
+		if tc.mercy != "" {
+			if s.Phase != "mercy" || s.MercyFlawless != (tc.priorDamage+tc.finalDamage == 0) {
+				t.Fatal("incorrect pending mercy bonus", tc, s)
+			}
+			// Reload a pending guard choice to ensure the bonus survives a restart.
+			wire, err := json.Marshal(s)
+			if err != nil { t.Fatal(err) }
+			var resumed Run
+			if err := json.Unmarshal(wire, &resumed); err != nil { t.Fatal(err) }
+			s = &resumed
+			if err := c.mercy(s, tc.mercy); err != nil { t.Fatal(err) }
+		}
+		if len(s.EntryPoints) != 1 || s.EntryPoints[0] != tc.points || s.Log[0].Outcome != "Victory" ||
+			strings.Contains(s.EntryNotes[0], "Flawless victory") != (tc.priorDamage+tc.finalDamage == 0) {
+			t.Fatalf("%+v: wrong flawless reward, points %v notes %v", tc, s.EntryPoints, s.EntryNotes)
+		}
+		c.Encounters[tc.id] = old
+	}
+	// An objective at the normal cap still awards Face; flawless remains +1 VP.
+	e := c.Encounters["the_proud_apprentice"]
+	e.APoints = 3
+	c.Encounters[e.ID] = e
+	s := c.newRun(1)
+	s.Encounter = e.ID
+	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+	s.Combat.Player, s.Combat.Enemy = Turn{Attack: Grid{100}}, Turn{}
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	if s.EntryPoints[0] != 4 || s.Face != 5 || !strings.Contains(s.EntryNotes[0],"Combat objective completed (+1 Face)") {
+		t.Fatal("objective cap interferes with global bonus", s)
+	}
+	// Damage-free draw does not earn a victory bonus.
+	s = c.newRun(1)
+	e = c.Encounters["bridge_toll_bully"]
+	s.Encounter = e.ID
+	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+	s.Combat.Round = e.RoundLimit
+	s.Combat.Player, s.Combat.Enemy = Turn{}, Turn{}
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	if s.Log[0].Outcome != "Draw" || s.EntryPoints[0] != 1 || strings.Contains(s.EntryNotes[0],"Flawless victory") {
+		t.Fatal("draw earned victory bonus", s)
+	}
+}
+
+func TestWealthDrivenBandits(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range []string{"bandits_county","bandits_provincial","wayside_robbers","bandits_village"} {
+		for face:=0;face<=10;face++ {
+			for gold:=0;gold<=10;gold++ {
+				s:=c.newRun(1)
+				s.Face,s.Gold=face,gold
+				s.Roads=[]string{id,"bridge_toll_bully"}
+				want:=gold>=8
+				if id=="bandits_village" { want=face>=7 }
+				if c.hasForcedRoad(s)!=want || c.roadChoiceAllowed(s,"bridge_toll_bully","a")==want ||
+					!c.roadChoiceAllowed(s,id,"a") {
+					t.Fatalf("%s Face %d gold %d: incorrect forced gate",id,face,gold)
+				}
+				if want {
+					b:=undoSnapshot(t,s)
+					if c.act(s,Action{Type:"encounter",Encounter:"bridge_toll_bully",Choice:"a"})==nil ||
+						c.act(s,Action{Type:"skip_road"})==nil || undoSnapshot(t,s)!=b {
+						t.Fatal("forced gold or Face gate bypass")
+					}
+				}
+			}
+		}
+	}
+	// Both independent conditions may be active simultaneously.
+	s:=c.newRun(1)
+	s.Face,s.Gold=3,8
+	s.Roads=[]string{"patrol_village","wayside_robbers","bridge_toll_bully"}
+	if !c.roadChoiceAllowed(s,"patrol_village","b") ||
+		!c.roadChoiceAllowed(s,"wayside_robbers","a") ||
+		c.roadChoiceAllowed(s,"bridge_toll_bully","a") {
+		t.Fatal("mixed forced encounter choice failed")
+	}
+	// The bribe stays a valid alternative when both roads are forced.
+	if err:=c.act(s,Action{Type:"encounter",Encounter:"patrol_village",Choice:"b"});err!=nil || s.Gold!=5 {
+		t.Fatal("forced authority bribe failed",err)
+	}
+}
+
+func TestLostScrollPoints(t *testing.T) {
+	c:=testCatalog(t)
+	for _,tc:=range []struct{choice string; points int}{{"a",1},{"b",2}} {
+		s:=c.newRun(1)
+		s.Roads=[]string{"the_lost_scroll"}
+		if err:=c.encounter(s,"the_lost_scroll",tc.choice);err!=nil { t.Fatal(err) }
+		if len(s.EntryPoints)!=1 || s.EntryPoints[0]!=tc.points { t.Fatal("Lost Scroll score",tc,s) }
 	}
 }

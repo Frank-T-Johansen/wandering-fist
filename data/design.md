@@ -266,7 +266,7 @@ The travel deck is completely separate from the player's ability deck. There are
 2. After sixteen encounters, advance to the next chapter. Discard the old chapter deck, keep the shared deck and its discard pile, and shuffle the next chapter deck. Completed shared encounters never return. Recover vitality between encounters only from equipped travel-healing items; recover 4 at chapter transitions, capped at 20.
 3. After Chapter 3, reveal the three final masters and choose one. They are free, unrestricted, and require knockout to win. The journey has 49 resolved steps.
 
-**Forced challenges.** When an offered card has a forced Face requirement that matches the player's current Face, it becomes mandatory. Watch or patrol challenges trigger at Face 0–3; bounty hunters or robber challenges trigger at Face 7–10. If more than one offered card is forced, choose only between those. Other roads and passing are disabled. Outside the forced Face range these fights may be selected normally. The primary fight is always free. At Face 0–3, the four authority challenges also offer a 3-gold bribe which costs 1 Face (clamped at 0), earns 2 victory points and skips combat. At Face 0–6 with 0–2 gold, the four reputation-triggered bandit encounters offer a free meal which heals 2 vitality up to the current maximum and earns 1 victory point. Both alternatives resolve the encounter immediately and do not grant combat rewards or count as fights. A meal is not available when another offered encounter is forced. A balanced reputation reduces the risk without preventing voluntary fights.
+**Forced challenges.** When an offered card has a forced Face or gold requirement that matches the player's current resources, it becomes mandatory. Watch or patrol challenges trigger at Face 0–3; Roadside Bounty Hunters challenge famous fighters at Face 7–10; Red Lantern Ambush, Black Banner Gang and Wayside Robbers trigger at 8 or more gold. If more than one offered card is forced, choose only between those. Other roads and passing are disabled. Outside the forced resource thresholds these fights may be selected normally. The primary fight is always free. At Face 0–3, the four authority challenges also offer a 3-gold bribe which costs 1 Face (clamped at 0), earns 2 victory points and skips combat. At Face 0–6 with 0–2 gold, the four conditional bandit encounters offer a free meal which heals 2 vitality up to the current maximum and earns 1 victory point. Both alternatives resolve the encounter immediately and do not grant combat rewards or count as fights. A meal is not available when another offered encounter is forced. A balanced reputation and spending excess gold reduce the risk without preventing voluntary fights.
 
 For training, events and rest encounters choose action A or B on the card; for combat choose to enter and pay the fee if listed, then win or lose. Shops use the shop procedure below, or their listed alternative action. Entry fees must be affordable and are paid upfront, not returned on loss. If no revealed destination has an affordable legal action satisfying Face requirements, take a free uneventful travel step, recycle the unchosen offers and count it as one encounter resolved. This is a safety valve against a stalled journey.
 
@@ -402,7 +402,8 @@ discount applies to items as well. No item changes the enemy's energy budget.
 | `option_a_label`, `option_a_cost` | Primary action and upfront gold cost |
 | `opponent`, `vitality`, `round_limit` | Combatant name, maximum/starting vitality, round cap |
 | `enemy_energy`, `knockout_only` | Independent energy budget, default 5; true requires a knockout for victory |
-| `forced_min_face`, `forced_max_face` | Optional inclusive bounds that make an offered combat card mandatory |
+| `forced_min_face`, `forced_max_face` | Optional inclusive Face bounds that make an offered combat card mandatory |
+| `forced_min_gold` | Optional inclusive minimum gold that makes the offered combat card mandatory, independent of Face |
 | `opponent_patterns` | Semicolon-delimited alternative turns; `>` separates ordered card IDs; optional `+` refines a card; optional `@ZONE` supplies target |
 | `win_or_a_effects` | Effects on combat victory, or primary action effects for noncombat |
 | `loss_effects` | Combat non-win effects, blank for noncombat |
@@ -571,8 +572,18 @@ bouts restore entry vitality; duels retain damage with bounded knockout
 recovery; lethal fights end the journey at zero vitality. Surrender requires
 and consumes 2 Face and earns zero points. Four guard fights offer a
 post-victory mercy choice: spare for Face and higher points or take loot.
-Optional combat objectives award one point up to the cap, otherwise Face.
-A final victory still awards 150. Low-Face recovery roads, specialist
+Optional combat objectives award one point up to the three-point cap, otherwise Face. A global flawless victory grants one additional point without that cap, including either mercy decision and the final challenge. Check vitality before practice recovery or equipment healing; a draw, defeat, surrender or noncombat action cannot earn a flawless victory bonus. The final victory awards 150 base points (151 if flawless). Low-Face recovery roads, specialist
 training from Chapters 2–3, gear selling/trades/refinement and public
 end-of-journey statistics expand the campaign. Existing ranked results
 are archived as legacy under the new rules version.
+
+
+### v0.4.3 scoring and forced challenges
+
+The Lost Scroll awards one point for studying it or two for returning it.
+Only ordinary wealth-seeking bandits switch to gold-based forced combat;
+Roadside Bounty Hunters seek fame and retain the Face-based trigger.
+The three former flawless objectives are removed because the bonus is
+available for every victory. A regular encounter may now earn up to four
+points; the present 48-encounter maximum before the boss is at most 143,
+so the final victory still supplies at least half the maximum score.

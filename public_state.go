@@ -8,7 +8,7 @@ func publicRun(run *Run) interface{} {
 	view := map[string]interface{}{
 		"version": run.Version, "revision": run.Revision,
 		"mode": run.Mode, "phase": run.Phase, "rulesVersion":run.RulesVersion,
-		"mercyBonus":run.MercyBonus,"entryPoints":run.EntryPoints,"entryNotes":run.EntryNotes,"stats":run.Stats,"refinedItems":run.RefinedItems,
+		"mercyBonus":run.MercyBonus,"mercyFlawless":run.MercyFlawless,"entryPoints":run.EntryPoints,"entryNotes":run.EntryNotes,"stats":run.Stats,"refinedItems":run.RefinedItems,
 		"chapter": run.Chapter, "chapterLength": run.ChapterLength, "step": run.Step,
 		"gold": run.Gold, "face": run.Face, "vitality": run.Vitality,
 		"maxVitality": run.MaxVitality, "score": run.Score,

@@ -222,6 +222,7 @@ type Encounter struct {
 	BFace       FaceRequirement `json:"bFace"`
 	BMaxGold    *int            `json:"bMaxGold,omitempty"`
 	ForcedFace FaceRequirement `json:"forcedFace"`
+	ForcedMinGold *int `json:"forcedMinGold,omitempty"`
 	EnemyEnergy int `json:"enemyEnergy"`
 	KnockoutOnly bool `json:"knockoutOnly"`
 	FightType string `json:"fightType,omitempty"`
@@ -377,6 +378,11 @@ func loadCatalog() (c *Catalog, err error) {
 		}
 		e.ForcedFace, faceErr = parseFaceRequirement(m, "forced_")
 		if faceErr != nil { return faceErr }
+		if raw := strings.TrimSpace(m["forced_min_gold"]); raw != "" {
+			limit, err := strconv.Atoi(raw)
+			if err != nil || limit < 0 { return fmt.Errorf("%s: invalid forced_min_gold", e.ID) }
+			e.ForcedMinGold = &limit
+		}
 		e.FightType, e.Style, e.Objective = m["fight_type"], m["style"], m["objective"]
 		e.APoints, e.BPoints = num(m,"option_a_points"), num(m,"option_b_points")
 		e.Mercy = m["mercy"] == "true"
@@ -385,7 +391,7 @@ func loadCatalog() (c *Catalog, err error) {
 		}
 		if e.Kind == "combat" {
 			if !contains([]string{"practice","duel","lethal"},e.FightType) || e.Style=="" { return fmt.Errorf("missing fight type/style") }
-			if e.Objective!="" && !contains([]string{"flawless","swift","no_rare","three_rows","chain"},e.Objective) { return fmt.Errorf("unknown objective") }
+			if e.Objective!="" && !contains([]string{"swift","no_rare","three_rows","chain"},e.Objective) { return fmt.Errorf("unknown objective") }
 			if e.Mercy && (e.FightType!="duel" || e.Chapter=="final") { return fmt.Errorf("mercy requires a regular duel") }
 		} else if e.FightType!="" || e.Mercy || e.Objective!="" { return fmt.Errorf("combat options on event") }
 		e.EnemyEnergy = num(m, "enemy_energy")
@@ -396,10 +402,10 @@ func loadCatalog() (c *Catalog, err error) {
 		}
 		if e.EnemyEnergy < 1 || e.EnemyEnergy > 10 { return fmt.Errorf("invalid enemy energy") }
 		if !contains([]string{"1","2","3","common","final"}, e.Chapter) { return fmt.Errorf("invalid encounter deck %q", e.Chapter) }
-		if e.ForcedFace.defined() {
+		if e.ForcedFace.defined() || e.ForcedMinGold != nil {
 			if e.Kind != "combat" || e.ACost != 0 || e.Chapter == "final" { return fmt.Errorf("forced encounter must be a free nonfinal combat") }
 			for face:=0; face<=10; face++ {
-				if e.ForcedFace.allows(face) && !e.AFace.allows(face) { return fmt.Errorf("forced encounter must be available at triggering Face") }
+				if (e.ForcedMinGold != nil || e.ForcedFace.allows(face)) && !e.AFace.allows(face) { return fmt.Errorf("forced encounter must be available at every triggering Face") }
 			}
 		}
 		if e.Chapter == "final" && (e.ACost != 0 || e.AFace.Min != nil || e.AFace.Max != nil || e.BLabel != "") {

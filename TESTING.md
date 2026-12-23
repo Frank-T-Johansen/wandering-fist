@@ -279,3 +279,18 @@ ceiling when setting up a legal choice.
 forced-road precedence, disabled buttons and noncombat reward rendering.
 `python3 tests/gear-catalog.py` verifies the eight data rows and their
 point values, and rejects noncombat alternatives on final challenges.
+
+
+## v0.4.3 — flawless victory and forced wealth thresholds
+
+The new Go tests cover the global flawless-victory bonus below full health,
+after armor/defense absorbs all damage, after damage in an earlier or final
+round, in practice bouts, against lethal opponents and the final challenge,
+with optional objectives and both mercy choices (including save/reload).
+A damage-free draw still earns only its regular point. Lost Scroll choices
+and Face/gold forcing are checked on the server, including multiple forced
+cards and rejected bypass attempts. The frontend tests verify that the
+global bonus is absent from encounter cards and that forced gold conditions
+and actual mercy rewards are displayed correctly. The Python catalogue test
+also checks a conservative upper bound for points before the final boss
+(143), preserving its share of the possible total.

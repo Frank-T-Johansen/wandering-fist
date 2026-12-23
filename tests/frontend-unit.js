@@ -31,7 +31,7 @@ assert.doesNotMatch(t.travel(),/Unavailable during a forced challenge/);
 // as the backend, and do not display win/loss effects for the alternative.
 {
     const bribe={...road,bLabel:'Bribe the officials',bCost:3,bFace:{max:3},bEffects:'face:-1',bPoints:2,mercy:true,fightType:'duel'};
-    const robbers={...road,id:'robbers',name:'Wayside Robbers',forcedFace:{min:7},bLabel:'Share a meal with the bandits',bCost:0,bFace:{max:6},bMaxGold:2,bEffects:'heal:2',bPoints:1,fightType:'lethal'};
+    const robbers={...road,id:'robbers',name:'Wayside Robbers',forcedFace:{},forcedMinGold:8,bLabel:'Share a meal with the bandits',bCost:0,bFace:{max:6},bMaxGold:2,bEffects:'heal:2',bPoints:1,fightType:'lethal'};
     const altCatalog={...c,encounters:{...c.encounters,watch:bribe,robbers}};
     const altState={...s,roads:['watch','robbers','shop']};
     t.set(altCatalog,altState);
@@ -40,6 +40,20 @@ assert.doesNotMatch(t.travel(),/Unavailable during a forced challenge/);
         assert.equal(t.roadAvailable(bribe,'b'),face<=3&&gold>=3);
         assert.equal(t.roadAvailable(robbers,'b'),face>=4&&face<7&&gold<3);
     }
+    for(let face=0;face<=10;face++)for(let gold=0;gold<=10;gold++){
+        altState.face=face;altState.gold=gold;
+        assert.equal(t.roadAvailable(altCatalog.encounters.shop,'a'),face>3&&gold<8);
+        assert.equal(t.roadAvailable(robbers,'a'),face>3||gold>=8);
+    }
+    altState.face=10;altState.gold=7;
+    assert(t.roadAvailable(altCatalog.encounters.shop,'a'));
+    altState.gold=8;
+    assert(!t.roadAvailable(altCatalog.encounters.shop,'a'));
+    assert.match(t.roadCard(robbers,true),/Forced challenge at 8 gold or more/);
+    const bounty={...robbers,id:'bounty',forcedFace:{min:7},forcedMinGold:null};
+    t.set({...altCatalog,encounters:{...altCatalog.encounters,bounty}},{...altState,face:7,gold:0,roads:['bounty','shop']});
+    assert(!t.roadAvailable(altCatalog.encounters.shop,'a'));
+    t.set(altCatalog,altState);
     altState.face=3;altState.gold=3;
     assert.match(t.travel(),/Bribe the officials · 3 gold/);
     const bribeHtml=t.roadCard(bribe).split('Bribe the officials')[1];
@@ -626,6 +640,8 @@ function testCampaignUI(){
     assert.match(t.roadCard(e,true),/Lethal/);
     assert.match(t.roadCard(e,true),/Zero vitality ends the journey/);
     assert.match(t.roadCard(e,true),/Victory points on victory: 3/);
+    assert.doesNotMatch(t.roadCard(e,true),/Objectiv[e]|without taking damage|Flawless victory/);
+    assert.match(t.roadCard({...e,objective:'swift'},true),/Objective: Win within 3 rounds/);
     assert.match(t.roadCard(evt,true),/Victory points: 1/);
     assert.match(t.roadCard(evt,true),/Victory points: 3/);
     const fight={encounter:'watch',round:1,enemyVitality:13,player:{energy:3,attack:zero(),defense:zero(),played:[]},enemy:{attack:zero(),defense:zero(),played:[]},hand:[],drawCount:6,discardCount:0};
@@ -637,6 +653,9 @@ function testCampaignUI(){
     t.set({...c,encounters:{...c.encounters,watch:guard}},{...s,encounter:'watch',phase:'mercy'});
     assert.match(t.mercy(),/Spare the guards/);
     assert.match(t.mercy(),/Finish the guards and take the loot/);
+    assert.match(t.mercy(),/Victory points: 3/);
+    t.set({...c,encounters:{...c.encounters,watch:guard}},{...s,encounter:'watch',phase:'mercy',mercyFlawless:true,mercyBonus:1});
+    assert.match(t.mercy(),/Victory points: 4/);
     assert.match(t.mercy(),/Victory points: 3/);
     assert.match(t.journeyStatistics({wins:2,losses:1,techniques:{wide:7},causeOfDeath:'Bandit &amp; road'}),/Wide Attack · 7 plays/);
     t.set(c,{...s,chapter:1,phase:'finished',mode:'ranked',outcome:'Death',vitality:0,deck:[card],log:[{name:'Bandit',outcome:'Death'}],entryPoints:[0],stats:{causeOfDeath:'Bandit',losses:1}});

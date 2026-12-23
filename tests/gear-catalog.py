@@ -62,7 +62,13 @@ assert sum(int(i["max_vitality"]) > 0 for i in items.values()) == 5
 
 # Reputation-triggered encounters include noncombat alternatives. These
 # requirements are independent of the existing inclusive forced bounds.
-bandits = {r["id"] for r in encounters.values() if r["forced_min_face"] == "7"}
+fame = {r["id"] for r in encounters.values() if r["forced_min_face"] == "7"}
+wealth = {r["id"] for r in encounters.values() if r["forced_min_gold"] == "8"}
+assert fame == {"bandits_village"}
+assert wealth == {"bandits_county", "bandits_provincial", "wayside_robbers"}
+assert not fame & wealth
+bandits = fame | wealth
+assert (encounters["the_lost_scroll"]["option_a_points"], encounters["the_lost_scroll"]["option_b_points"]) == ("1", "2")
 officials = {r["id"] for r in encounters.values() if r["forced_max_face"] == "3"}
 assert bandits == {"bandits_village", "bandits_county", "bandits_provincial", "wayside_robbers"}
 assert officials == {"patrol_village", "patrol_county", "patrol_provincial", "roadside_sparrer"}
@@ -80,6 +86,19 @@ for row in encounters.values():
     if row["chapter"] == "final":
         assert not row["option_b_label"]
 
+# A global flawless bonus can exceed the regular three-point cap. Verify
+# that the boss is still worth more than any 48 non-final encounters,
+# even when every fight and optional objective is won perfectly.
+def maximum_points(row):
+    a = int(row["option_a_points"])
+    if row["kind"] == "combat":
+        a = min(3, a + bool(row["objective"])) + 1
+        if row["mercy"]:
+            a = max(a, 4)
+    return max(a, int(row["option_b_points"] or 0))
+maximum_regular = sum(sorted((maximum_points(r) for r in encounters.values() if r["chapter"] != "final"), reverse=True)[:48])
+assert maximum_regular < 150 and maximum_regular + 151 <= 294, maximum_regular
+
 gifts = fights = patterns = 0
 types = {"practice":0,"duel":0,"lethal":0}
 mercy = 0
@@ -93,7 +112,7 @@ for row in encounters.values():
         if row["mercy"]:
             assert row["fight_type"] == "duel" and row["forced_max_face"] == "3"
             mercy += 1
-        assert row["objective"] in ("","flawless","swift","no_rare","three_rows","chain")
+        assert row["objective"] in ("","swift","no_rare","three_rows","chain")
     else:
         assert not (row["fight_type"] or row["mercy"] or row["objective"])
     for col in ("win_or_a_effects","loss_effects","option_b_effects"):

@@ -300,5 +300,7 @@
 .opponent-style,.combat-objective{font-size:.75rem}
 .combat-objective{color:var(--gold)}
 .gear-services{display:grid;gap:.35rem;margin-top:.4rem}
+.gear-refinement{font-size:.75rem;line-height:1.3;margin:.1rem 0 0;text-align:center;color:var(--ink)}
+.gear-refinement strong{color:var(--green);white-space:nowrap}
 .journey-statistics{margin:1rem 0}
 .journey-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.45rem;margin:.55rem 0}

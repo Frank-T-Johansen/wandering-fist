@@ -329,3 +329,9 @@ historical defeats under the prior rules, and lethal timeout explanations.
 The independent Python catalogue test checks all three final masters are
 eight-round duels and the 150-point boss award remains more than the maximum
 non-final score.
+
+## v0.4.7 — armor refinement preview
+
+The frontend regression covers single- and multi-zone armor, before/after
+values, current card values, one refinement per visit, already refined or
+unaffordable items, Face discounts, armorless items and roadside merchants.

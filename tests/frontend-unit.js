@@ -197,6 +197,44 @@ delete c.items.spare_boots;
 s.deck=[];s.shop={profile:'roadside',item:'boots',offers:[],used:[]};s.phase='shop';s.inventory=[];
 assert.match(t.shop(),/Equipment for sale/);
 assert.match(t.shop(),/data-choice="item" data-item="boots"/);
+// Armor refinement preview must match the first occupied zone, not the
+// largest armor value or every occupied zone. Keep the base catalogue intact.
+{
+    const vest={...boots,id:'vest',name:'Breathing Vest',slot:'chest',armor:[0,0,0,0,1,0,0,0,0]};
+    const headband={...boots,id:'headband',name:'Woven Headband',slot:'helmet',armor:[0,1,0,0,0,0,0,0,0]};
+    const pants={...boots,id:'pants',name:'Reed Weave Trousers',slot:'pants',armor:[0,0,0,0,0,0,2,0,3]};
+    const unarmored={...boots,id:'unarmored',name:'Unarmored Gloves',slot:'gloves',armor:zero()};
+    const catalogue={...c,items:{...c.items,vest,headband,pants,unarmored}};
+    const owned={...s,face:3,gold:10,shop:{profile:'town',item:'boots',offers:[],used:[]},
+        inventory:['vest','headband','pants','unarmored'],equipped:{chest:'vest',helmet:'headband',pants:'pants'},refinedItems:[]};
+    t.set(catalogue,owned);
+    const gearCard=(id,html=t.shop())=>html.split('<article class="ability gear-card').find(card=>card.includes('data-choice="refine_item" data-item="'+id+'"'));
+    let html=t.shop();
+    assert.match(gearCard('vest',html),/Armor upgrade · Middle center: <strong>1 → 2<\/strong>/);
+    assert.match(gearCard('headband',html),/Armor upgrade · High center: <strong>1 → 2<\/strong>/);
+    assert.match(gearCard('pants',html),/Armor upgrade · Low left: <strong>2 → 3<\/strong>/);
+    assert.doesNotMatch(gearCard('pants',html),/Armor upgrade · Low right:/);
+    assert.match(gearCard('vest',html),/data-choice="refine_item" data-item="vest" >Refine armor · 6 gold/);
+    assert.match(gearCard('unarmored',html),/data-choice="refine_item" data-item="unarmored" disabled>No armor to refine/);
+    assert.doesNotMatch(gearCard('unarmored',html),/Armor upgrade/);
+    owned.face=6; owned.gold=5;
+    assert.match(gearCard('vest'),/data-choice="refine_item" data-item="vest" >Refine armor · 5 gold/);
+    owned.gold=4;
+    assert.match(gearCard('vest'),/data-choice="refine_item" data-item="vest" disabled>Refine armor · 5 gold/);
+    assert.match(gearCard('vest'),/Middle center: <strong>1 → 2/);
+    owned.gold=10;owned.refinedItems=['vest'];owned.shop.used=['refine_item'];
+    assert.match(gearCard('vest'),/Breathing Vest \+/);
+    assert.match(gearCard('vest'),/aria-label="Middle center 2">2/);
+    assert.match(gearCard('vest'),/Refined · Middle center: <strong>1 → 2/);
+    assert.match(gearCard('vest'),/disabled>Armor already refined/);
+    assert.match(gearCard('headband'),/disabled>Refinement used this visit/);
+    assert.deepEqual(vest.armor,[0,0,0,0,1,0,0,0,0]);
+    owned.shop.used=[];owned.shop.profile='capital';
+    assert.match(gearCard('headband'),/Refine armor · 5 gold/);
+    owned.shop.profile='roadside';
+    assert.doesNotMatch(t.shop(),/Armor upgrade|refine_item/);
+    t.set(c,s);
+}
 // Counts include duplicate copies, upgrades, and union of overlapping masks.
 c.abilities.wide={...strike,next:8,persistent:8,upgradeKind:'next',upgradeMask:128};
 c.abilityOrder=['tiger','wide'];s.deck=[card,{id:2,ability:'wide',upgraded:true},{id:3,ability:'wide'}];

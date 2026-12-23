@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.6
+# The Wandering Fist — browser prototype v0.4.7
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -406,3 +406,9 @@ completed in v0.4.1.
   Previously ranked journeys remain eligible; earlier legacy and custom-seed
   journeys remain unranked. Old scores are retained as achieved, including
   those earned under the stricter final knockout rule.
+
+### v0.4.7 — armor refinement preview
+
+Town and capital shops show the exact armor zone and its before/after value
+next to the refinement button. Refined armor displays its existing upgrade
+and is marked as already refined. The refinement rule and price are unchanged.

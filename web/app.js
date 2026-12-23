@@ -142,7 +142,10 @@ function equipmentServices(sh){
     if(trade&&!equipped)buttons.push(action(`Trade · ${tradePrice} gold`,'gear_service_prompt',{choice:'trade_item',item:i.id},state.gold<tradePrice,'secondary'));
     if(special){
       if(!equipped)buttons.push(action('Exchange for a lesson','gear_service_prompt',{choice:'trade_training',item:i.id},used.includes('trade_training')||!state.deck.some(c=>!c.upgraded),'secondary'));
-      buttons.push(action(`Refine armor · ${price(6)} gold`,'shop',{choice:'refine_item',item:i.id},used.includes('refine_item')||arr(state.refinedItems).includes(i.id)||!i.armor.some(Boolean)||state.gold<price(6),'secondary'));
+      const upgrade=armorRefinement(i),refined=arr(state.refinedItems).includes(i.id),serviceUsed=used.includes('refine_item');
+      if(upgrade)buttons.push(`<p class="gear-refinement">${refined?'Refined':'Armor upgrade'} · ${esc(zoneNames[upgrade.zone])}: <strong>${upgrade.before} → ${upgrade.after}</strong></p>`);
+      const label=refined?'Armor already refined':!upgrade?'No armor to refine':serviceUsed?'Refinement used this visit':`Refine armor · ${price(6)} gold`;
+      buttons.push(action(label,'shop',{choice:'refine_item',item:i.id},serviceUsed||refined||!upgrade||state.gold<price(6),'secondary'));
     }
     return itemCard(i,`<div class="gear-services">${buttons.join('')}</div>`,equipped);
   }).join('')}</div>`;
@@ -174,9 +177,15 @@ function finished(){let win=state.outcome==='Victory';return `<section class="pa
 
 function itemBonuses(i){return [i.maxVitality?`+${i.maxVitality} maximum vitality`:'',i.maxEnergy?`+${i.maxEnergy} max energy`:'',i.regenEnergy?`+${i.regenEnergy} energy regeneration`:'',i.handSize?`+${i.handSize} card per round`:'',i.travelHeal?`+${i.travelHeal} travel healing`:'',i.roundHeal?`+${i.roundHeal} healing per combat round`:'',i.openingSynergy?`Opening synergy: ${maskText(i.openingSynergy)}`:''].filter(Boolean);}
 function itemSummary(i){return [`${sum(i.armor)} armor`,i.renewing?'renewing':'wear-out',...itemBonuses(i)].join(' · ');}
+// Match the server's refinedArmor: +1 in the first occupied zone
+// (top-left to bottom-right). Use the same preview for the owned card.
+function armorRefinement(i){
+  const zone=i.armor.findIndex(v=>v>0);
+  return zone<0?null:{zone,before:i.armor[zone],after:i.armor[zone]+1};
+}
 function itemCard(i,button='',equipped=false,reference=false){
   const refined=!reference&&arr(state?.refinedItems).includes(i.id)&&arr(state?.inventory).includes(i.id);
-  if(refined){const armor=[...i.armor],z=armor.findIndex(v=>v>0);if(z>=0)armor[z]++;i={...i,name:i.name+' +',armor};}
+  if(refined){const armor=[...i.armor],upgrade=armorRefinement(i);if(upgrade)armor[upgrade.zone]=upgrade.after;i={...i,name:i.name+' +',armor};}
   const bonuses=itemBonuses(i);
   return `<article class="ability gear-card ${esc(i.rarity)}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}</div></div>${equipped?'<span class="equipped-mark">Equipped</span>':reference?`<span class="reference-price">${esc(i.price)} gold</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def'})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy}):''}</div><p class="mechanic">${i.renewing?'Renewing armor':'Wear-out armor'}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${button}</article>`;
 }

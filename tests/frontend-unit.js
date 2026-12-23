@@ -680,7 +680,35 @@ function testCampaignUI(){
     t.set(c,s);
     console.log('Campaign fight categories, laurels, surrender, mercy and death statistics UI checks passed.');
 }
+function testFinalTimeoutUI(){
+    const boss={...road,id:'boss',name:'The Master of the Nine Gates',chapter:'final',knockoutOnly:true,fightType:'duel',vitality:44,roundLimit:8};
+    const catalogue={...c,encounters:{...c.encounters,boss}};
+    const r={round:8,playerVitality:13,enemyVitality:7,enemyDamage:4,playerDamage:1,summary:{outcome:'Defeat',playerStartVitality:19,enemyStartVitality:44,playerVitalityLost:6,enemyVitalityLost:37}};
+    const final={...s,chapter:4,step:0,phase:'aftermath',mode:'legacy',encounter:'boss',vitality:13,score:73,finalResult:'Defeat',deck:[card],log:[{name:'Earlier duel',outcome:'Victory'},{name:boss.name,outcome:'Defeat'}],entryPoints:[3,0],lastFight:r,messages:[]};
+    t.set(catalogue,final);
+    assert.match(t.roadCard(boss,true),/knock out the opponent within 8 rounds/);
+    t.render();
+    assert.match(appElement.innerHTML,/Defeat by timeout: you had to knock out the opponent within 8 rounds/);
+    assert.match(appElement.innerHTML,/opponent still had 7 vitality/);
+    assert.match(appElement.innerHTML,/No points earned/);
+    assert.doesNotMatch(appElement.innerHTML,/Victory points earned/);
+    t.set(catalogue,{...final,phase:'finished',encounter:'',outcome:'Defeat',step:1});
+    let html=t.finished();
+    assert.match(html,/Final result: <strong>Defeat<\/strong> · 73 victory points/);
+    assert.match(html,/Defeat by timeout/);
+    assert.match(html,/opponent still had 7 vitality/);
+    // A true knockout or a regular timed duel must not be labelled a
+    // knockout-only timeout.
+    t.set(catalogue,{...final,phase:'finished',encounter:'',outcome:'Victory',finalResult:'Victory',lastFight:{...r,enemyVitality:0,summary:{...r.summary,outcome:'Victory'}}});
+    assert.doesNotMatch(t.finished(),/Defeat by timeout/);
+    t.set(catalogue,{...final,chapter:1,encounter:'watch'});
+    t.render();
+    assert.doesNotMatch(appElement.innerHTML,/Defeat by timeout/);
+    t.set(c,s);
+    console.log('Final challenge timeout, encounter points and completed journey UI checks passed.');
+}
 testCampaignUI();
+testFinalTimeoutUI();
 testThemes();
 testArtwork();
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

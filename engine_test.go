@@ -950,11 +950,35 @@ func TestFixedEnemyOpeningAndBossKnockout(t *testing.T) {
 		if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
 	}
 	if !reflect.DeepEqual(a.Combat.Enemy, b.Combat.Enemy) || a.Combat.Pattern != 0 || !e.KnockoutOnly { t.Fatal("boss opening or knockout rule") }
+	// Reproduce the reported result: a clear damage lead, but the final
+	// round ends with both fighters standing.
 	a.Combat.Round = e.RoundLimit
-	a.Combat.EnemyVitality = 1
-	a.Combat.Enemy.Attack = Grid{}
+	a.Combat.StartVitality = 19
+	a.Vitality = 13
+	a.Combat.EnemyVitality = 7
+	a.Combat.Player = Turn{}
+	a.Combat.Enemy = Turn{}
 	if err := c.endRound(a); err != nil { t.Fatal(err) }
-	if a.FinalResult != "Defeat" { t.Fatal("boss won by points without knockout") }
+	if a.FinalResult != "Defeat" || a.LastFight.Summary.Outcome != "Defeat" ||
+		a.Log[len(a.Log)-1].Outcome != "Defeat" || a.EntryPoints[len(a.EntryPoints)-1] != 0 {
+		t.Fatal("final boss timeout must be recorded as a defeat with no points")
+	}
+	if err := c.next(a); err != nil { t.Fatal(err) }
+	if a.Outcome != "Defeat" || a.Phase != "finished" || a.LastFight.Summary.Outcome != a.Outcome {
+		t.Fatal("final result changed when continuing from aftermath")
+	}
+	// A knockout in the very last round does still count as victory.
+	b.Combat.Round = e.RoundLimit
+	b.Combat.EnemyVitality = 1
+	b.Combat.Player = Turn{Attack: Grid{1}}
+	b.Combat.Enemy = Turn{}
+	if err := c.endRound(b); err != nil { t.Fatal(err) }
+	if b.FinalResult != "Victory" || b.LastFight.Summary.Outcome != "Victory" ||
+		b.EntryPoints[len(b.EntryPoints)-1] != 151 {
+		t.Fatal("last-round knockout must win with the flawless bonus")
+	}
+	if err := c.next(b); err != nil { t.Fatal(err) }
+	if b.Outcome != "Victory" || b.Phase != "finished" { t.Fatal("final victory not preserved") }
 }
 
 func TestIndependentTravelPilesAndJustInTimeDraw(t *testing.T) {

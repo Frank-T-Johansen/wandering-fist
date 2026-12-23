@@ -306,3 +306,10 @@ tests verify conditional defense totals, updated bonuses and gear labels,
 bribe text without combat effects, and healed-damage summaries. The independent
 random-hand simulator uses the same conditional rule and its self-test includes
 repeated defenses.
+
+## v0.4.5 — final challenge timeout
+
+The frontend regression covers a damage lead with both fighters still standing
+after eight rounds, on both the aftermath and reloaded completed journey.
+The Go regression checks that the recorded final result, points, and completed
+journey agree; a knockout still wins.

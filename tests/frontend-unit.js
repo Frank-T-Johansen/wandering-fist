@@ -10,7 +10,7 @@ const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}
 const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,stats,openScores,leaderboard};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 const ability = {id:'tiger',name:'Tiger Prowl Stance',rarity:'common',category:'stance',cost:2,affinity:40,attack:zero(),defense:zero(),next:0,persistent:0,targetRule:'fixed',stanceSynergy:32,stanceAttack:40,stanceDefense:0,upgradeKind:'stance_attack',upgradeMask:16,flavor:'Maintain pressure.'};
 const strike = {...ability,id:'wide',name:'Wide Attack',category:'strike',stanceSynergy:0,stanceAttack:0,attack:[0,0,0,2,0,2,0,0,0]};
@@ -472,35 +472,33 @@ function testThemes(){
     vm.runInContext(source.slice(0,end)+'\n globalThis.themeTest={readTheme,setTheme,lock(){busy=true;recovering=true;}};',sandbox);
     const theme=sandbox.themeTest, key='wandering-fist-theme';
     const click=()=>clickHandlers.click({target:{closest(){return button;}}});
-    assert.equal(theme.readTheme(),'dark');
-    theme.setTheme(theme.readTheme());
-    assert.equal(button.textContent,'Light mode');
-    click();
-    assert.equal(root.dataset.theme,'light');
-    assert.equal(button.textContent,'Dark mode');
-    assert.equal(stored.get(key),'light');
     assert.equal(theme.readTheme(),'light');
-    // Reloading the preference must not reset it, and invalid values fall back.
-    root.dataset.theme='dark';
     theme.setTheme(theme.readTheme());
-    assert.equal(root.dataset.theme,'light');
-    theme.lock();
+    assert.equal(button.textContent,'Dark mode');
     click();
     assert.equal(root.dataset.theme,'dark');
+    assert.equal(button.textContent,'Light mode');
     assert.equal(stored.get(key),'dark');
-    assert.equal(page.innerHTML,'Current hand');
-    stored.set(key,'invalid');
     assert.equal(theme.readTheme(),'dark');
-    // Private browsing or disabled storage still permits theme switching.
-    sandbox.localStorage={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}};
-    assert.equal(theme.readTheme(),'dark');
+    root.dataset.theme='light';
+    theme.setTheme(theme.readTheme());
+    assert.equal(root.dataset.theme,'dark');
+    theme.lock();
     click();
     assert.equal(root.dataset.theme,'light');
+    assert.equal(stored.get(key),'light');
+    assert.equal(page.innerHTML,'Current hand');
+    stored.set(key,'invalid');
+    assert.equal(theme.readTheme(),'light');
+    sandbox.localStorage={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}};
+    assert.equal(theme.readTheme(),'light');
+    click();
+    assert.equal(root.dataset.theme,'dark');
     assert.equal(page.innerHTML,'Current hand');
     const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
     const css=fs.readFileSync(path.join(__dirname,'../web/style.css'),'utf8');
-    assert.match(index,/<html lang="en" data-theme="dark">/);
-    assert.match(index,/<button type="button" id="theme-toggle"[^>]*>Light mode<\/button>/);
+    assert.match(index,/<html lang="en" data-theme="light">/);
+    assert.match(index,/<button type="button" id="theme-toggle"[^>]*>Dark mode<\/button>/);
     assert.match(source,/setTheme\(readTheme\(\)\);\s*loadGame\(\);/);
     assert.match(css,/:root\[data-theme="light"\]\s*\{[^}]*--art-filter:none/);
     assert.match(css,/:root\s*\{[^}]*--art-filter:invert\(1\)/);
@@ -545,6 +543,39 @@ function testThemes(){
     }
     console.log('Theme switching, persistence, unavailable storage, busy/recovery state, shared artwork palette and text contrast passed.');
 }
+async function testScoreAndVitalityUI(){
+    const final={...s,chapter:4,step:1,chapterLength:16,phase:'finished',outcome:'Victory',
+        score:153,maxVitality:26,vitality:24,scoreSubmitted:false,log:[{name:'Road',outcome:'Victory'}]};
+    t.set(c,final);
+    t.stats();
+    assert.match(statsElement.innerHTML,/title="Vitality\/Health"/);
+    assert.match(statsElement.innerHTML,/24\/26/);
+    assert.match(statsElement.innerHTML,/title="Face \(honor\)"/);
+    assert.match(statsElement.innerHTML,/title="Gold"/);
+    assert.match(statsElement.innerHTML,/title="Victory points"/);
+    assert.match(statsElement.innerHTML,/laurel\.webp/);
+    assert.match(t.finished(),/153 victory points/);
+    assert.match(t.finished(),/maxlength="3"/);
+    final.scoreSubmitted=true;
+    assert.match(t.finished(),/Your score has been submitted/);
+    assert.doesNotMatch(t.finished(),/data-action="submit_score"/);
+    c.items.boots.maxVitality=2;
+    assert.match(t.itemCard(c.items.boots),/\+2 maximum vitality/);
+    delete c.items.boots.maxVitality;
+    const entry={id:'testid',initials:'ABC',score:153,outcome:'Victory',date:'2026-12-23T12:00:00Z',
+        journey:[{name:'<script>bad</script>',outcome:'Victory',points:150}]};
+    ctx.fetch=async (url,opts)=>{assert.equal(url,'/api/scores');return {ok:true,json:async()=>[entry]};};
+    await t.openScores();
+    assert.match(appElement.innerHTML,/ABC/);
+    assert.match(appElement.innerHTML,/153/);
+    vm.runInContext("scoreSelection='testid';render();",ctx);
+    assert.match(appElement.innerHTML,/&lt;script&gt;bad&lt;\/script&gt;/);
+    assert.doesNotMatch(appElement.innerHTML,/<script>/);
+    assert.match(appElement.innerHTML,/>150<\/td>/);
+    vm.runInContext("view='game';scoreSelection=null;",ctx);
+    t.set(c,s);
+    console.log('Victory points, initials UI, leaderboard, public journey escaping and vitality checks passed.');
+}
 testThemes();
 testArtwork();
-testEncounterCompletion().then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

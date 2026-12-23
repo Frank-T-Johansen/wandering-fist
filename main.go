@@ -69,6 +69,7 @@ func (s *Server) read(id string) (*Run, error) {
 	if run.Combat != nil {
 		run.Combat.MaxEnergy = s.catalog.gear(&run).MaxEnergy
 	}
+	s.refreshDerived(&run)
 	return &run, nil
 }
 func (s *Server) save(id string, run *Run) error {
@@ -190,12 +191,19 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 			fail(w, 409, "Game changed in another tab. Refresh and try again.")
 			return
 		}
-		if e = s.catalog.act(run, a); e != nil {
+		if a.Type == "submit_score" {
+			if run.Phase != "finished" || run.ScoreSubmitted || !validInitials(a.Initials) {
+				fail(w, 400, "Submit exactly three letters A–Z once per completed journey.")
+				return
+			}
+			if e = s.submitScore(id,run,a.Initials); e != nil { s.internal(w,e);return }
+		} else if e = s.catalog.act(run, a); e != nil {
 			fail(w, 400, e.Error())
 			return
 		}
 		run.Revision++
 	}
+	s.refreshDerived(run)
 	if e = s.save(id, run); e != nil {
 		s.internal(w, e)
 		return
@@ -227,6 +235,7 @@ func (s *Server) handler() http.Handler {
 		reply(w, 200, run)
 	})
 	mux.HandleFunc("/api/action", s.action)
+	mux.HandleFunc("/api/scores", s.highScores)
 	mux.HandleFunc("/api/catalog", func(w http.ResponseWriter, r *http.Request) {
 		if method(w, r, "GET") {
 			reply(w, 200, s.catalog)
@@ -244,6 +253,12 @@ func (s *Server) handler() http.Handler {
 		for _, artworkURL := range group {
 			path, query, _ := strings.Cut(artworkURL, "?")
 			artRoutes[path] = query
+		}
+	}
+	for _, id := range []string{"face", "gold", "heart", "laurel"} {
+		name := "art/ui/" + id + ".webp"
+		if data, err := assets.ReadFile("web/" + name); err == nil {
+			artRoutes["/"+name] = fmt.Sprintf("v=%x", sha256.Sum256(data))
 		}
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

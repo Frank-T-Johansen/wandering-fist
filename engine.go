@@ -209,6 +209,9 @@ type Run struct {
 	Gold          int          `json:"gold"`
 	Face          int          `json:"face"`
 	Vitality      int          `json:"vitality"`
+	MaxVitality int `json:"maxVitality"`
+	Score int `json:"score"`
+	ScoreSubmitted bool `json:"scoreSubmitted,omitempty"`
 	NextID        int          `json:"nextId"`
 	Deck          []Card       `json:"deck"`
 	Inventory []string `json:"inventory"`
@@ -553,7 +556,7 @@ func (c *Catalog) endRound(s *Run) error {
 		if f.EnemyVitality == 0 && s.Vitality == 0 {
 			outcome = "Draw"
 		} else if !e.KnockoutOnly && s.Vitality > 0 && f.EnemyVitality > 0 {
-			a := (e.Vitality - f.EnemyVitality) * maxVitality
+			a := (e.Vitality - f.EnemyVitality) * c.gear(s).MaxVitality
 			b := (f.StartVitality - s.Vitality) * e.Vitality
 			win = a > b
 			if a == b {
@@ -584,9 +587,9 @@ func (c *Catalog) endRound(s *Run) error {
 		fx := e.Loss
 		if win {
 			fx = e.AEffects
-			if heal := c.gear(s).VictoryHeal; heal > 0 && s.Vitality < maxVitality {
+			if heal := c.gear(s).VictoryHeal; heal > 0 && s.Vitality < c.gear(s).MaxVitality {
 				old := s.Vitality
-				s.Vitality = min(maxVitality, s.Vitality+heal)
+				s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+heal)
 				s.msg(fmt.Sprintf("Equipment restores %d vitality after victory.", s.Vitality-old))
 			}
 		} else if s.Vitality == 0 {
@@ -706,7 +709,7 @@ func (c *Catalog) advanceEffects(s *Run) error {
 			s.msg(fmt.Sprintf("Face %+d", s.Face-old))
 		case "heal":
 			old := s.Vitality
-			s.Vitality = min(maxVitality, s.Vitality+n)
+			s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+n)
 			s.msg(fmt.Sprintf("Vitality +%d", s.Vitality-old))
 		case "learn":
 			k, _ := strconv.Atoi(p[2])
@@ -837,7 +840,7 @@ func (c *Catalog) shop(s *Run, a Action) error {
 		price = 5
 	case "heal":
 		price = 4
-		if s.Vitality == maxVitality {
+		if s.Vitality >= c.gear(s).MaxVitality {
 			return errors.New("Already at full vitality.")
 		}
 	default:
@@ -861,7 +864,7 @@ func (c *Catalog) shop(s *Run, a Action) error {
 			return err
 		}
 	case "heal":
-		s.Vitality = min(maxVitality, s.Vitality+6)
+		s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+6)
 		s.msg("Recovered vitality.")
 	}
 	s.Gold -= price
@@ -884,15 +887,15 @@ func (c *Catalog) next(s *Run) error {
 	if length == 0 {
 		length = 4
 	}
-	if heal := c.gear(s).TravelHeal; heal > 0 && s.Vitality < maxVitality {
+	if heal := c.gear(s).TravelHeal; heal > 0 && s.Vitality < c.gear(s).MaxVitality {
 		old := s.Vitality
-		s.Vitality = min(maxVitality, s.Vitality+heal)
+		s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+heal)
 		s.msg(fmt.Sprintf("Equipment restores %d vitality while travelling.", s.Vitality-old))
 	}
 	if s.Step >= length {
 		s.Step = 0
 		s.Chapter++
-		s.Vitality = min(maxVitality, s.Vitality+4)
+		s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+4)
 		s.msg("A new chapter begins. Recover up to 4 vitality.")
 		c.enterChapter(s)
 	} else {
@@ -911,6 +914,7 @@ type Action struct {
 	Ability   string `json:"ability"`
 	Item string `json:"item"`
 	Seed      *int64 `json:"seed,omitempty"`
+	Initials string `json:"initials,omitempty"`
 }
 
 func (c *Catalog) act(s *Run, a Action) error {

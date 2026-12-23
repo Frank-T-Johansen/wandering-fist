@@ -32,6 +32,9 @@
       - catalog.go
       - engine.go
       - gear.go
+      - scores.go
+      - scores_test.go
+      - balance_test.go
       - gear_test.go
       - engine_test.go
       - server_test.go
@@ -56,7 +59,7 @@
     - name: Require the prototype illustrations
       ansible.builtin.assert:
         that:
-          - wf_local_art.matched >= 3
+          - wf_local_art.matched >= 298
         fail_msg: "The web/art directory is incomplete. Apply the artwork patch using git apply."
       run_once: true
 
@@ -168,14 +171,50 @@
         mode: '0644'
       loop: "{{ wf_source_files }}"
 
-    - name: Deploy artwork directories and image files
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../web/art/"
-        dest: "{{ wf_root }}/src/web/art/"
-        owner: root
-        group: root
-        mode: '0644'
-        directory_mode: '0755'
+    # WebP is already compressed. Send one tar file instead of hundreds of
+    # small files, which cost multiple SSH round trips per image.
+    - name: Deploy artwork as one archive
+      block:
+        - name: Allocate temporary artwork bundle on the controller
+          ansible.builtin.tempfile:
+            state: file
+            suffix: .tar
+          delegate_to: localhost
+          become: false
+          run_once: true
+          register: wf_art_bundle
+
+        - name: Pack local artwork
+          ansible.builtin.command:
+            argv:
+              - tar
+              - --create
+              - --file
+              - "{{ wf_art_bundle.path }}"
+              - --directory
+              - "{{ playbook_dir }}/../web"
+              - --mode=u=rwX,go=rX
+              - art
+          delegate_to: localhost
+          become: false
+          run_once: true
+          changed_when: false
+
+        - name: Transfer and extract artwork
+          ansible.builtin.unarchive:
+            src: "{{ wf_art_bundle.path }}"
+            dest: "{{ wf_root }}/src/web"
+            owner: root
+            group: root
+      always:
+        - name: Remove controller artwork bundle
+          ansible.builtin.file:
+            path: "{{ wf_art_bundle.path }}"
+            state: absent
+          delegate_to: localhost
+          become: false
+          run_once: true
+          when: wf_art_bundle.path is defined
 
     - name: Discover previously deployed illustrations
       ansible.builtin.find:
@@ -203,7 +242,7 @@
         GOFLAGS: '-mod=readonly'
       block:
         - name: Run Go unit and HTTP integration tests
-          ansible.builtin.command: go test ./...
+          ansible.builtin.command: go test -count=1 ./...
           args:
             chdir: "{{ wf_root }}/src"
           changed_when: false

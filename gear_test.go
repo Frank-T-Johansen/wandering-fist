@@ -244,3 +244,22 @@ func TestLegacyHandSizeTransition(t *testing.T) {
 		t.Fatal("legacy save did not pick up new hand size on next draw")
 	}
 }
+
+func TestMaximumVitalityEquipment(t *testing.T) {
+	c:=testCatalog(t)
+	s:=c.newRun(8)
+	c.acquire(s,"reed_sandals")
+	c.acquire(s,"padded_vest")
+	if c.gear(s).MaxVitality!=24 || s.Vitality!=20 { t.Fatal("maximum must not grant free healing") }
+	if err:=c.effects(s,"heal:30");err!=nil { t.Fatal(err) }
+	if s.Vitality!=24 { t.Fatal("new healing limit",s.Vitality) }
+	c.acquire(s,"pilgrim_boots")
+	if err:=c.equip(s,"pilgrim_boots");err!=nil { t.Fatal(err) }
+	if c.gear(s).MaxVitality!=22 || s.Vitality!=22 { t.Fatal("replacement must clamp current vitality") }
+	c.acquire(s,"iron_lotus_helm")
+	if c.gear(s).MaxVitality!=28 || s.Vitality!=22 { t.Fatal("rare vitality bonus") }
+	c.acquire(s,"cloth_wraps")
+	if c.gear(s).HandSize!=7 { t.Fatal("common draw bonus") }
+	c.acquire(s,"practice_trousers")
+	if c.gear(s).HandSize!=8 { t.Fatal("draw bonuses must stack") }
+}

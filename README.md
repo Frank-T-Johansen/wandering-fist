@@ -107,7 +107,7 @@ To update the application, edit the archive's source or `data/*.csv`, then re-ru
 - Face limits are inclusive. Authorities can force a fight at Face 0–3 and bandits at Face 7–10; when multiple forced fights appear, only those fights are selectable. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
 - Energy starts at the equipped regeneration amount (3 unarmored), capped at maximum (4 unarmored); each subsequent round adds regenerated energy to unspent energy, capped at maximum. Energy equipment can increase either value. Chapter 2 opponents now use seven energy and Chapter 3 opponents eight, with stronger fixed sequences containing respectively one and two upgraded attacking techniques per round. Chapter 1, shared encounters and final boss scripts are unchanged.
 - Equip up to one item per slot: boots, pants, gloves, chest and helmet. Equipment acquired with no item in that slot auto-equips; other gear remains in inventory until equipped between combats. Armor adds defense by zone. If damage gets through that zone, its ordinary armor wears out for the remainder of combat; renewing rare armor does not. All armor refreshes at the next combat.
-- Practice Trousers (uncommon) and Flowing Form Wraps (rare) each add one card to every draw, instead of an energy bonus. Some items restore vitality while travelling (no bare-character regeneration) or after victory, or grant a round-long synergy square in the opening round. The existing four-point chapter recovery remains.
+- Five items, including common Cloth Hand Wraps and Woven Headband, each add one card to every draw, instead of an energy bonus. Some items restore vitality while travelling (no bare-character regeneration) or after victory, or grant a round-long synergy square in the opening round. The existing four-point chapter recovery remains.
 - Each shop has a random unowned item in addition to its techniques. Nineteen new encounters offer a specified item after victory, paying gold or sacrificing Face; the reward is visible before accepting the task. Duplicate items do not stack.
 - Learning, refinement, forgetting, recovery and shop stock follow the CSV data. A three-choice rare learning reward offers one rare, one uncommon and one common technique; an uncommon reward offers one uncommon and two common techniques. Common rewards and shop rarity distributions are unchanged. Rewards may be declined. My deck and the Techniques catalogue under About allow inspection and filtering without altering combat. Their synergy grids count each card’s affinity and union of outgoing synergy zones, including stance synergy; deck counts include copies and upgrades, while the catalogue counts base designs. Run `python3 tests/catalog_balance.py` for catalogue-wide incidence and enemy pattern statistics. The v0.3.8 additions (17 common, 10 uncommon, 3 rare) bring each of the nine zones to equal base-card affinity and outgoing-synergy counts without altering earlier techniques, equipment or enemy scripts.
 - The game adds an explicit aftermath screen to allow reading consequences before the next road. The original game design does not require that extra screen; it is a browser UX choice. Face is the only reputation track. Honor, multiplayer, account management and RPG-specific rules are not included yet.
@@ -159,7 +159,7 @@ No actual balance playtest has been performed. The automated journeys check mech
 ### Light and dark mode
 
 Use the **Light mode / Dark mode** button in the navigation bar to switch
-between the two themes at any time, including during combat. Dark is the
+between the two themes at any time, including during combat. Light is the
 default. The chosen theme is remembered in this browser independently of
 the saved game, including when starting a new journey. If browser storage
 is unavailable, theme switching still works until the page is reloaded.
@@ -187,7 +187,10 @@ shared deck and final challenges, have their own ink-wash illustration.
 In v0.3.20 all 56 strike designs are illustrated, bringing the total to 61
 illustrated techniques (including the five non-strike starter techniques).
 In v0.3.21 all 27 guard and all 18 movement designs are illustrated,
-bringing the technique total to 101 of 157.
+bringing the technique total to 101 of 157. In v0.3.22 the remaining 56
+technique designs are illustrated, completing all 157 abilities, 110 encounters
+and 27 equipment cards. Four additional transparent status symbols show
+Face, gold, vitality and victory points.
 
 Add future WebP files under the appropriate directory and rebuild/deploy;
 the server discovers them from the catalogue, embeds them in the binary,
@@ -196,3 +199,29 @@ removes stale WebP files from its managed source directory. No external image
 hosting is used. Keep high-resolution originals separately for eventual print art.
 
 The About page also contains read-only, searchable catalogues of every encounter and equipment item, independent of the current journey. The main Equipment tab continues to manage only owned items.
+
+
+### v0.3.22 — equipment vitality and high scores
+
+Light is the initial theme. Previously saved theme choices are retained. Five existing
+items now increase maximum vitality (common +2, uncommon +4, rare +6); equipping
+them raises the healing cap without healing. Replacing gear clamps vitality to the
+new cap. Cloth Hand Wraps, Woven Headband and Iron Thread Trousers also grant
+one additional card per round, alongside Practice Trousers and Flowing Form Wraps.
+
+Each completed noncombat encounter or draw earns 1 victory point, each ordinary
+victory earns 3, and each defeat earns 0. Final victory earns 150 (more than the
+maximum 144 points from the preceding 48 encounters). Card plays, Undo and
+individual shop services are not separate scoring opportunities. Completed journeys
+may be submitted once with three ASCII letters; the server computes the total and
+stores the top 100 entries with their public encounter logs in highscores.json in the
+private saves directory. Back up this file along with save files. No IP address,
+session identifier, or seed is published. Seeded journeys are eligible. Equal scores are ordered by submission time.
+This protects against client-submitted scores and malformed initials, but it
+is not a competitive anti-cheat system: browser clients can inspect solo-run
+state and scripts can play the game through legitimate actions.
+
+Run `ansible-playbook ansible/install.yml` from WSL; the installer copies the
+sources and runs `go test -count=1 ./...` on the target before replacing the
+live application. Go is not needed on the controller. Artwork is transferred
+in one tar archive rather than hundreds of individual file-copy operations.

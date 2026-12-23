@@ -1,0 +1,121 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+const scoreLimit = 100
+
+type ScoredEntry struct {
+	Name string `json:"name"`
+	Outcome string `json:"outcome"`
+	Points int `json:"points"`
+}
+
+type HighScore struct {
+	ID string `json:"id"`
+	Initials string `json:"initials"`
+	Score int `json:"score"`
+	Outcome string `json:"outcome"`
+	Date string `json:"date"`
+	Journey []ScoredEntry `json:"journey"`
+}
+
+// A journey's legitimate progress is its server-maintained log, not the
+// number of HTTP requests, cards played, purchases or undo actions.
+func journeyScore(run *Run) (int, []ScoredEntry) {
+	points := 0
+	entries := make([]ScoredEntry, 0, len(run.Log))
+	for i, entry := range run.Log {
+		p := 1
+		switch entry.Outcome {
+		case "Defeat": p = 0
+		case "Victory":
+			p = 3
+			if i == len(run.Log)-1 && run.Chapter == 4 && run.FinalResult == "Victory" {
+				// More than every possible non-final encounter combined.
+				p = 150
+			}
+		}
+		points += p
+		entries = append(entries, ScoredEntry{entry.Name,entry.Outcome,p})
+	}
+	return points, entries
+}
+
+func (s *Server) refreshDerived(run *Run) {
+	run.MaxVitality = s.catalog.gear(run).MaxVitality
+	run.Vitality = min(run.MaxVitality,run.Vitality)
+	run.Score,_ = journeyScore(run)
+}
+
+func validInitials(name string) bool {
+	if len(name) != 3 { return false }
+	for i:=0;i<len(name);i++ {
+		b:=name[i]
+		if !(b>='A' && b<='Z' || b>='a' && b<='z') { return false }
+	}
+	return true
+}
+
+// Called only under the server mutex. The filename cannot come from a client.
+func (s *Server) readScores() ([]HighScore,error) {
+	f,e:=os.Open(filepath.Join(s.dir,"highscores.json"))
+	if os.IsNotExist(e) { return []HighScore{},nil }
+	if e!=nil { return nil,e }
+	defer f.Close()
+	var scores []HighScore
+	e=json.NewDecoder(io.LimitReader(f,4*1024*1024)).Decode(&scores)
+	if scores==nil { scores=[]HighScore{} }
+	return scores,e
+}
+
+func (s *Server) saveScores(scores []HighScore) error {
+	f,e:=os.CreateTemp(s.dir,".scores-*")
+	if e!=nil { return e }
+	defer os.Remove(f.Name())
+	defer f.Close()
+	if e=json.NewEncoder(f).Encode(scores);e!=nil { return e }
+	if e=f.Sync();e!=nil { return e }
+	if e=f.Close();e!=nil { return e }
+	return os.Rename(f.Name(),filepath.Join(s.dir,"highscores.json"))
+}
+
+// A revision identifies this finished journey even after the service restarts.
+// Hash a secret session token; never publish the token itself.
+func (s *Server) submitScore(id string, run *Run, initials string) error {
+	if run.Phase!="finished" || run.ScoreSubmitted { return errors.New("Only one score may be submitted per completed journey.") }
+	if !validInitials(initials) { return errors.New("Enter exactly three letters A–Z.") }
+	score,journey:=journeyScore(run)
+	key:=fmt.Sprintf("%x",sha256.Sum256([]byte(fmt.Sprintf("score:%s:%d",id,run.Revision))))
+	scores,e:=s.readScores()
+	if e!=nil { return e }
+	for _,entry:=range scores {
+		if entry.ID==key { run.ScoreSubmitted=true;return nil }
+	}
+	scores=append(scores,HighScore{ID:key,Initials:strings.ToUpper(initials),Score:score,Outcome:run.Outcome,Date:time.Now().UTC().Format(time.RFC3339),Journey:journey})
+	sort.SliceStable(scores,func(i,j int)bool{return scores[i].Score>scores[j].Score})
+	if len(scores)>scoreLimit { scores=scores[:scoreLimit] }
+	if e=s.saveScores(scores);e!=nil { return e }
+	run.ScoreSubmitted=true
+	return nil
+}
+
+func (s *Server) highScores(w http.ResponseWriter,r *http.Request) {
+	if !method(w,r,"GET") { return }
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	scores,e:=s.readScores()
+	if e!=nil { s.internal(w,e);return }
+	reply(w,200,scores)
+}

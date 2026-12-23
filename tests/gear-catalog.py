@@ -53,8 +53,12 @@ for item in items.values():
     assert len(mask(item["opening_synergy"])) <= 1
     assert all(int(item[k]) in (0,1) for k in ("max_energy","regen_energy","travel_heal","hand_size"))
     assert 0 <= int(item["victory_heal"]) <= 2
+    assert int(item["max_vitality"]) in (0, {"common":2,"uncommon":4,"rare":6}[item["rarity"]])
     if int(item["hand_size"]):
         assert int(item["max_energy"]) == int(item["regen_energy"]) == 0
+
+assert sum(int(i["hand_size"]) for i in items.values()) == 5
+assert sum(int(i["max_vitality"]) > 0 for i in items.values()) == 5
 
 gifts = fights = patterns = 0
 for row in encounters.values():

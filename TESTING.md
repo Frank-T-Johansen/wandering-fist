@@ -184,7 +184,7 @@ compiler, unavailable in this environment.
 ## v0.3.19 — light/dark theme
 
 Run `node tests/frontend-unit.js` for the theme regression checks:
-default dark mode, light/dark switching, persisted preference, invalid or
+default light mode, light/dark switching, persisted preference, invalid or
 unavailable browser storage, switching during a busy/recovering game,
 and shared CSS ink filters and card surfaces.
 
@@ -197,3 +197,15 @@ Manual browser acceptance after deployment:
 - Verify readability of attack, defense, synergy, rarity, locked choices and
   all artwork, including cards without illustrations.
 - Reload, start another journey, and verify the selected theme remains.
+
+
+### v0.3.22 tests
+
+* Verify maximum vitality increases without instant healing, healing is capped,
+  equipping lower-cap gear clamps health, and draw gear stacks.
+* Complete the journey, check that each victory/draw/defeat has the correct
+  points, and submit initials. Check rejection of non-ASCII, punctuation,
+  stale revisions, cross-origin requests, duplicate and unfinished submissions,
+  and client-supplied score fields. Restart the service and verify persistence.
+* Light mode is the default without stored preference; existing Dark mode
+  choices survive refresh. All four status icons have hover text.

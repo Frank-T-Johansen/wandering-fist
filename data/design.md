@@ -248,7 +248,7 @@ For a target-selecting scripted card, `@TM` (for example) names its chosen attac
 - Apply `win_or_a_effects` after a win; otherwise apply `loss_effects`. Gold is never negative. Face is clamped to 0–10. If a loss leaves the player at zero vitality, restore them to 6 vitality before applying encounter effects: they were defeated, not killed. If they survived a timed defeat, keep their actual remaining vitality. Do not grant automatic healing for victory.
 - The final challenge ends the run whether won or lost. All three final masters have 40–44 vitality and eight rounds; victory requires a knockout with the player still standing. Timeout is defeat even if ahead on points. A regular defeat does not end the journey. A harsh optional mode may later add permadeath or injuries.
 
-The player maximum vitality is 20; each opponent uses its own listed vitality as its maximum. Damage comparison at the round limit uses actual vitality lost (clamped to the amount available), not overkill. All combatants begin with no existing attack, defense, synergy or energy carryover.
+The base player maximum vitality is 20, increased by equipped gear; each opponent uses its own listed vitality as its maximum. Damage comparison at the round limit uses actual vitality lost (clamped to the amount available), not overkill. All combatants begin with no existing attack, defense, synergy or energy carryover.
 
 ## 9. The road and the encounter deck
 
@@ -533,3 +533,19 @@ uses TL and TM, so it costs 0, attacks TL for 4 and offers MM. Straight Punch
 then costs 1 and attacks MM for 5. Duck similarly allows Foot Hook to cost
 0, opening ML for a free Reverse Punch. These give players additional
 opportunities to specialize in new sequences.
+
+
+## v0.3.22: Victory points and maximum vitality
+
+A resolved travel encounter or draw earns 1 point, a victory earns 3, a defeat
+earns 0, and a final victory earns 150 (at least half the maximum journey score
+of 294). Card plays, Undo, and shop services earn no separate points.
+The server records the encounter name, result and point value in chronological
+order on the public top-100 leaderboard, once per finished journey with three
+ASCII initials. No separate player identity or supplied score is trusted.
+
+Maximum vitality bonuses are +2 common, +4 uncommon or +6 rare. They stack
+across equipped slots, increase the healing cap and do not heal by themselves.
+Replacing an item clamps current vitality to the new cap. The timeout comparison
+uses the equipped maximum. Five equipment items grant +1 hand size, without
+an energy bonus. No changes to enemy patterns or Face effects this release.

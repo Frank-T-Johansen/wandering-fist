@@ -228,3 +228,22 @@ func TestEncounterArtwork(t *testing.T) {
 		}
 	}
 }
+
+// All illustrations must be embedded before a release may be installed.
+func TestCompleteTechniqueAndStatusArtwork(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range c.AbilityOrder {
+		if c.Artwork["abilities"][id] == "" {
+			t.Errorf("technique %s is missing artwork", id)
+		}
+	}
+	h := (&Server{catalog: c, dir: t.TempDir()}).handler()
+	for _, id := range []string{"face", "gold", "heart", "laurel"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/art/ui/"+id+".webp", nil))
+		if w.Code != 200 || w.Header().Get("Content-Type") != "image/webp" ||
+			w.Body.Len() < 12 || string(w.Body.Bytes()[8:12]) != "WEBP" {
+			t.Errorf("status icon %s missing or invalid", id)
+		}
+	}
+}

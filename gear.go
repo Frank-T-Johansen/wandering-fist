@@ -26,6 +26,7 @@ type Item struct {
 	Armor Grid `json:"armor"`
 	Renewing bool `json:"renewing"`
 	HandSize int `json:"handSize"`
+	MaxVitality int `json:"maxVitality"`
 	MaxEnergy int `json:"maxEnergy"`
 	RegenEnergy int `json:"regenEnergy"`
 	TravelHeal int `json:"travelHeal"`
@@ -35,14 +36,14 @@ type Item struct {
 }
 
 type gearStats struct {
-	MaxEnergy, RegenEnergy, TravelHeal, VictoryHeal, HandSize int
+	MaxEnergy, RegenEnergy, TravelHeal, VictoryHeal, HandSize, MaxVitality int
 	Armor Grid
 	RenewingArmor, OpeningSynergy Mask
 }
 
 func (c *Catalog) loadItems() error {
 	return readCSV("data/item.csv", func(m map[string]string) error {
-		i := Item{ID:m["id"], Name:m["name"], Slot:m["slot"], Rarity:m["rarity"], Price:num(m,"price"), HandSize:num(m,"hand_size"), MaxEnergy:num(m,"max_energy"), RegenEnergy:num(m,"regen_energy"), TravelHeal:num(m,"travel_heal"), VictoryHeal:num(m,"victory_heal"), Description:m["description"]}
+		i := Item{ID:m["id"], Name:m["name"], Slot:m["slot"], Rarity:m["rarity"], Price:num(m,"price"), HandSize:num(m,"hand_size"), MaxVitality:num(m,"max_vitality"), MaxEnergy:num(m,"max_energy"), RegenEnergy:num(m,"regen_energy"), TravelHeal:num(m,"travel_heal"), VictoryHeal:num(m,"victory_heal"), Description:m["description"]}
 		var err error
 		i.Armor, err = parseGrid(m["armor_grid"])
 		if err != nil { return err }
@@ -56,6 +57,7 @@ func (c *Catalog) loadItems() error {
 		allowed := armorZones[i.Slot]
 		if i.ID == "" || i.Name == "" || c.Items[i.ID].ID != "" || allowed == 0 || i.Price < 1 ||
 			!contains([]string{"common","uncommon","rare"}, i.Rarity) ||
+			(i.MaxVitality != 0 && i.MaxVitality != map[string]int{"common":2,"uncommon":4,"rare":6}[i.Rarity]) ||
 			i.HandSize < 0 || i.HandSize > 1 || (i.HandSize > 0 && (i.MaxEnergy > 0 || i.RegenEnergy > 0)) ||
 			i.MaxEnergy < 0 || i.MaxEnergy > 1 || i.RegenEnergy < 0 || i.RegenEnergy > 1 ||
 			i.TravelHeal < 0 || i.TravelHeal > 1 || i.VictoryHeal < 0 || i.VictoryHeal > 2 ||
@@ -72,12 +74,13 @@ func (c *Catalog) loadItems() error {
 }
 
 func (c *Catalog) gear(s *Run) gearStats {
-	g := gearStats{MaxEnergy:baseMaxEnergy, RegenEnergy:baseRegenEnergy, HandSize:handSize}
+	g := gearStats{MaxEnergy:baseMaxEnergy, RegenEnergy:baseRegenEnergy, HandSize:handSize, MaxVitality:maxVitality}
 	for _, slot := range gearSlots {
 		id := s.Equipped[slot]
 		i, ok := c.Items[id]
 		if !ok || !contains(s.Inventory,id) || i.Slot != slot { continue }
 		g.HandSize += i.HandSize
+		g.MaxVitality += i.MaxVitality
 		g.MaxEnergy += i.MaxEnergy
 		g.RegenEnergy += i.RegenEnergy
 		g.TravelHeal += i.TravelHeal
@@ -115,6 +118,7 @@ func (c *Catalog) equip(s *Run, id string) error {
 	if !ok || !contains(s.Inventory,id) { return errors.New("You do not own this item.") }
 	if s.Equipped == nil { s.Equipped = map[string]string{} }
 	s.Equipped[i.Slot] = id
+	s.Vitality = min(s.Vitality,c.gear(s).MaxVitality)
 	s.msg("Equipped " + i.Name + ".")
 	return nil
 }

@@ -302,6 +302,7 @@ func TestCombatSummary(t *testing.T) {
 				PlayerVitalityLost: tc.start + healing - tc.end, EnemyVitalityLost: e.Vitality - tc.enemyEnd,
 				PlayerOverkill: tc.playerOver, EnemyOverkill: tc.enemyOver,
 			}
+			if tc.end > 0 && tc.enemyEnd > 0 { want.TimeoutRule = "points" }
 			if *r.Summary != want || r.PlayerVitality != tc.end || r.EnemyVitality != tc.enemyEnd || s.Vitality != tc.current {
 				t.Fatalf("summary %+v, want %+v; last round %+v, current HP %d", *r.Summary, want, r, s.Vitality)
 			}
@@ -940,45 +941,71 @@ func TestForcedRoads(t *testing.T) {
 	if c.hasForcedRoad(s) || !c.roadChoiceAllowed(s, "bridge_toll_bully", "a") { t.Fatal("neutral face forced a road") }
 }
 
-func TestFixedEnemyOpeningAndBossKnockout(t *testing.T) {
+func TestFixedEnemyOpeningAndFinalDuel(t *testing.T) {
 	c := testCatalog(t)
-	e := c.Encounters["the_master_of_the_nine_gates"]
-	a, b := c.newRun(1), c.newRun(2)
-	for _, s := range []*Run{a,b} {
-		s.Chapter = 4
-		s.Encounter = e.ID
-		if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+	for _, id := range []string{"the_master_of_the_nine_gates", "the_unbroken_dragon", "the_keeper_of_still_water"} {
+		e := c.Encounters[id]
+		if e.KnockoutOnly || e.FightType != "duel" || e.RoundLimit != 8 { t.Fatal("final challenge must be an eight-round duel", id) }
+		a, b := c.newRun(1), c.newRun(2)
+		for _, s := range []*Run{a,b} {
+			s.Chapter = 4
+			s.Encounter = e.ID
+			if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+		}
+		if !reflect.DeepEqual(a.Combat.Enemy, b.Combat.Enemy) || a.Combat.Pattern != 0 { t.Fatal("boss opening changed", id) }
+		for _, tc := range []struct {
+			name string
+			dealt, received, points int
+			outcome, rule string
+		}{
+			// Nine Gates: the player's exact reported 37 vs 6 damage.
+			{"clear lead", e.Vitality-7, 6, 150, "Victory", "points"},
+			// More raw damage but a smaller proportion of maximum vitality.
+			{"proportional loss", 12, 7, 0, "Defeat", "points"},
+			{"equal proportions", e.Vitality/2, 10, 1, "Draw", "points"},
+			{"flawless points", 1, 0, 151, "Victory", "points"},
+			{"last round knockout", e.Vitality, 1, 150, "Victory", ""},
+			{"double knockout", e.Vitality, 19, 1, "Draw", ""},
+			{"player knockout", 0, 19, 0, "Defeat", ""},
+		} {
+			t.Run(id+"/"+tc.name, func(t *testing.T) {
+				s := c.newRun(1)
+				s.Chapter, s.Encounter, s.Vitality = 4, e.ID, 19
+				if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+				// Commit the last exchange with the requested totals.
+				s.Combat.Round = e.RoundLimit
+				s.Combat.Player = Turn{Attack: Grid{tc.dealt}}
+				s.Combat.Enemy = Turn{Attack: Grid{tc.received}}
+				if err := c.endRound(s); err != nil { t.Fatal(err) }
+				summary := s.LastFight.Summary
+				score,_ := journeyScore(s)
+				if s.FinalResult != tc.outcome || summary.Outcome != tc.outcome || summary.TimeoutRule != tc.rule ||
+					summary.EnemyVitalityLost != tc.dealt || summary.PlayerVitalityLost != tc.received ||
+					s.Log[len(s.Log)-1].Outcome != tc.outcome || score != tc.points {
+					t.Fatalf("final challenge: score %d, result %s, summary %+v, want %s/%s/%d", score, s.FinalResult, summary, tc.outcome, tc.rule, tc.points)
+				}
+				if err := c.next(s); err != nil { t.Fatal(err) }
+				if s.Outcome != tc.outcome || s.Phase != "finished" || s.LastFight.Summary.Outcome != s.Outcome {
+					t.Fatal("final result changed when continuing from aftermath")
+				}
+			})
+		}
 	}
-	if !reflect.DeepEqual(a.Combat.Enemy, b.Combat.Enemy) || a.Combat.Pattern != 0 || !e.KnockoutOnly { t.Fatal("boss opening or knockout rule") }
-	// Reproduce the reported result: a clear damage lead, but the final
-	// round ends with both fighters standing.
-	a.Combat.Round = e.RoundLimit
-	a.Combat.StartVitality = 19
-	a.Vitality = 13
-	a.Combat.EnemyVitality = 7
-	a.Combat.Player = Turn{}
-	a.Combat.Enemy = Turn{}
-	if err := c.endRound(a); err != nil { t.Fatal(err) }
-	if a.FinalResult != "Defeat" || a.LastFight.Summary.Outcome != "Defeat" ||
-		a.Log[len(a.Log)-1].Outcome != "Defeat" || a.EntryPoints[len(a.EntryPoints)-1] != 0 {
-		t.Fatal("final boss timeout must be recorded as a defeat with no points")
-	}
-	if err := c.next(a); err != nil { t.Fatal(err) }
-	if a.Outcome != "Defeat" || a.Phase != "finished" || a.LastFight.Summary.Outcome != a.Outcome {
-		t.Fatal("final result changed when continuing from aftermath")
-	}
-	// A knockout in the very last round does still count as victory.
-	b.Combat.Round = e.RoundLimit
-	b.Combat.EnemyVitality = 1
-	b.Combat.Player = Turn{Attack: Grid{1}}
-	b.Combat.Enemy = Turn{}
-	if err := c.endRound(b); err != nil { t.Fatal(err) }
-	if b.FinalResult != "Victory" || b.LastFight.Summary.Outcome != "Victory" ||
-		b.EntryPoints[len(b.EntryPoints)-1] != 151 {
-		t.Fatal("last-round knockout must win with the flawless bonus")
-	}
-	if err := c.next(b); err != nil { t.Fatal(err) }
-	if b.Outcome != "Victory" || b.Phase != "finished" { t.Fatal("final victory not preserved") }
+}
+
+func TestLethalTimeoutStillRequiresKnockout(t *testing.T) {
+	c := testCatalog(t)
+	e := c.Encounters["roadside_cutpurse"]
+	s := c.newRun(1)
+	s.Encounter = e.ID
+	if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+	s.Combat.Round = e.RoundLimit
+	s.Combat.Player = Turn{Attack: Grid{e.Vitality-1}}
+	s.Combat.Enemy = Turn{}
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	score,_ := journeyScore(s)
+	if s.LastFight.Summary.Outcome != "Defeat" || s.LastFight.Summary.TimeoutRule != "knockout" ||
+		s.Phase != "aftermath" || score != 0 { t.Fatal("lethal timeout must remain a nonfatal defeat", s.LastFight, score) }
 }
 
 func TestIndependentTravelPilesAndJustInTimeDraw(t *testing.T) {

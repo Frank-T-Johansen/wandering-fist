@@ -90,6 +90,7 @@ for row in encounters.values():
         assert row["option_b_description"] == "The guards look the other way while you pass by."
     if row["chapter"] == "final":
         assert not row["option_b_label"]
+        assert (row["fight_type"], row["round_limit"], row["knockout_only"]) == ("duel", "8", "false")
 
 # A global flawless bonus can exceed the regular three-point cap. Verify
 # that the boss is still worth more than any 48 non-final encounters,

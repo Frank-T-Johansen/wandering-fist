@@ -117,6 +117,12 @@ func TestCampaignStatisticsAndLegacy(t *testing.T) {
 	// Scores and sessions from different campaign rules cannot compete.
 	server:=&Server{catalog:c,dir:t.TempDir()}
 	id,err:=newSessionID();if err!=nil { t.Fatal(err) }
+	// Ordinary balance and encounter adjustments (including the final
+	// duel rule) retain the current scoring version and ranked status.
+	s.Mode=modeRanked;s.RulesVersion=campaignRulesVersion
+	if err=server.save(id,s);err!=nil { t.Fatal(err) }
+	current,err:=server.read(id)
+	if err!=nil || current.Mode!=modeRanked || current.Stats.Partial { t.Fatal("current ranked journey was downgraded",err) }
 	s.Mode=modeRanked;s.RulesVersion=0
 	if err=server.save(id,s);err!=nil { t.Fatal(err) }
 	got,err:=server.read(id)

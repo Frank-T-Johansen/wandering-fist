@@ -681,31 +681,48 @@ function testCampaignUI(){
     console.log('Campaign fight categories, laurels, surrender, mercy and death statistics UI checks passed.');
 }
 function testFinalTimeoutUI(){
-    const boss={...road,id:'boss',name:'The Master of the Nine Gates',chapter:'final',knockoutOnly:true,fightType:'duel',vitality:44,roundLimit:8};
+    const boss={...road,id:'boss',name:'The Master of the Nine Gates',chapter:'final',knockoutOnly:false,fightType:'duel',vitality:44,roundLimit:8};
     const catalogue={...c,encounters:{...c.encounters,boss}};
-    const r={round:8,playerVitality:13,enemyVitality:7,enemyDamage:4,playerDamage:1,summary:{outcome:'Defeat',playerStartVitality:19,enemyStartVitality:44,playerVitalityLost:6,enemyVitalityLost:37}};
-    const final={...s,chapter:4,step:0,phase:'aftermath',mode:'legacy',encounter:'boss',vitality:13,score:73,finalResult:'Defeat',deck:[card],log:[{name:'Earlier duel',outcome:'Victory'},{name:boss.name,outcome:'Defeat'}],entryPoints:[3,0],lastFight:r,messages:[]};
+    const r={round:8,playerVitality:13,enemyVitality:7,enemyDamage:4,playerDamage:1,summary:{outcome:'Victory',timeoutRule:'points',playerStartVitality:19,enemyStartVitality:44,playerVitalityLost:6,enemyVitalityLost:37}};
+    const final={...s,chapter:4,step:0,phase:'aftermath',mode:'ranked',encounter:'boss',vitality:13,score:223,finalResult:'Victory',deck:[card],log:[{name:'Earlier duel',outcome:'Victory'},{name:boss.name,outcome:'Victory'}],entryPoints:[3,150],lastFight:r,messages:[]};
     t.set(catalogue,final);
-    assert.match(t.roadCard(boss,true),/knock out the opponent within 8 rounds/);
+    const cardHTML=t.roadCard(boss,true);
+    assert.match(cardHTML,/Win by knockout or by inflicting the greater proportion/);
+    assert.match(cardHTML,/Victory points on victory: 150/);
+    assert.doesNotMatch(cardHTML,/Knockout required|Leading on damage is not enough/);
     t.render();
-    assert.match(appElement.innerHTML,/Defeat by timeout: you had to knock out the opponent within 8 rounds/);
-    assert.match(appElement.innerHTML,/opponent still had 7 vitality/);
-    assert.match(appElement.innerHTML,/No points earned/);
-    assert.doesNotMatch(appElement.innerHTML,/Victory points earned/);
-    t.set(catalogue,{...final,phase:'finished',encounter:'',outcome:'Defeat',step:1});
-    let html=t.finished();
-    assert.match(html,/Final result: <strong>Defeat<\/strong> · 73 victory points/);
-    assert.match(html,/Defeat by timeout/);
-    assert.match(html,/opponent still had 7 vitality/);
-    // A true knockout or a regular timed duel must not be labelled a
-    // knockout-only timeout.
-    t.set(catalogue,{...final,phase:'finished',encounter:'',outcome:'Victory',finalResult:'Victory',lastFight:{...r,enemyVitality:0,summary:{...r.summary,outcome:'Victory'}}});
-    assert.doesNotMatch(t.finished(),/Defeat by timeout/);
-    t.set(catalogue,{...final,chapter:1,encounter:'watch'});
-    t.render();
+    assert.match(appElement.innerHTML,/Victory on points after 8 rounds/);
+    assert.match(appElement.innerHTML,/Points earned: 150/);
     assert.doesNotMatch(appElement.innerHTML,/Defeat by timeout/);
+    t.set(catalogue,{...final,phase:'finished',encounter:'',outcome:'Victory',step:1});
+    let html=t.finished();
+    assert.match(html,/Final result: <strong>Victory<\/strong> · 223 victory points/);
+    assert.match(html,/Victory on points after 8 rounds/);
+    assert.match(html,/Submit score/);
+    // A defeat on points must not be described as a failed knockout.
+    const defeat={...final,phase:'finished',encounter:'',outcome:'Defeat',finalResult:'Defeat',score:73,lastFight:{...r,summary:{...r.summary,outcome:'Defeat',enemyVitalityLost:12,playerVitalityLost:7}}};
+    t.set(catalogue,defeat);
+    assert.match(t.finished(),/Defeat on points after 8 rounds/);
+    assert.doesNotMatch(t.finished(),/Defeat by timeout/);
+    t.set(catalogue,{...defeat,outcome:'Draw',finalResult:'Draw',lastFight:{...r,summary:{...r.summary,outcome:'Draw'}}});
+    assert.match(t.finished(),/Draw on points after 8 rounds/);
+    // Already-resolved old defeats must remain defeats, not manufacture
+    // a win (or points) on reload just because the catalogue changed.
+    t.set(catalogue,{...defeat,mode:'legacy',lastFight:{...r,summary:{...r.summary,outcome:'Defeat',timeoutRule:undefined}}});
+    html=t.finished();
+    assert.match(html,/Final result: <strong>Defeat<\/strong> · 73 victory points/);
+    assert.match(html,/Defeat by timeout \(previous rules\)/);
+    assert.match(html,/Legacy journey \(earlier ranking rules\)/);
+    assert.doesNotMatch(html,/Submit score/);
+    t.set(catalogue,{...final,phase:'finished',encounter:'',outcome:'Victory',lastFight:{...r,enemyVitality:0,summary:{...r.summary,timeoutRule:undefined}}});
+    assert.doesNotMatch(t.finished(),/on points after|Defeat by timeout/);
+    const lethal={...road,id:'lethal',fightType:'lethal'};
+    t.set({...catalogue,encounters:{...catalogue.encounters,lethal}},{...defeat,phase:'aftermath',chapter:1,encounter:'lethal',lastFight:{...r,summary:{...r.summary,outcome:'Defeat',timeoutRule:'knockout'}}});
+    t.render();
+    assert.match(appElement.innerHTML,/Defeat by timeout:/);
+    assert.doesNotMatch(appElement.innerHTML,/previous rules/);
     t.set(c,s);
-    console.log('Final challenge timeout, encounter points and completed journey UI checks passed.');
+    console.log('Eight-round final duel, points, legacy result and lethal timeout UI checks passed.');
 }
 testCampaignUI();
 testFinalTimeoutUI();

@@ -42,7 +42,7 @@ Regression tests cover inclusive/blank/zero bounds, invalid ranges, rejected enc
 
 ## v0.2.4 — Stances, encounter decks and difficulty
 
-New regression tests cover combat-long attack and defense masks, conditional attack bonuses, overlapping synergy and bonuses, stance upgrades, undo before and after committing a stance, just-in-time draw recycling and reset for the next fight. Forced challenges are checked at both inclusive Face thresholds, including multiple simultaneous forced roads, rejected bypass attempts, and normal choices at neutral Face. Fixed enemy openings and final knockout-only victory are also checked. The 100 seeded journey test now selects only legal roads, including forced challenges.
+New regression tests cover combat-long attack and defense masks, conditional attack bonuses, overlapping synergy and bonuses, stance upgrades, undo before and after committing a stance, just-in-time draw recycling and reset for the next fight. Forced challenges are checked at both inclusive Face thresholds, including multiple simultaneous forced roads, rejected bypass attempts, and normal choices at neutral Face. Fixed enemy openings and (at that version) final knockout-only victory are also checked; see v0.4.6 for revised final-duel rules. The 100 seeded journey test now selects only legal roads, including forced challenges.
 
 Independent CSV checks validated all 127 abilities, 91 encounters and 144 opponent patterns, including energy and dynamic targeting, and JavaScript syntax and offline frontend-unit checks passed. The Go compiler is not available in this update environment; run `go test ./...` and the optional live frontend smoke test on the deployment host. Long-run difficulty and stance balance are not yet playtested.
 
@@ -313,3 +313,19 @@ The frontend regression covers a damage lead with both fighters still standing
 after eight rounds, on both the aftermath and reloaded completed journey.
 The Go regression checks that the recorded final result, points, and completed
 journey agree; a knockout still wins.
+
+
+## v0.4.6 — final duels and ranking continuity
+
+The Go regression checks all three final masters, including the reported
+37 damage dealt vs 6 received with 7 enemy vitality remaining; proportional
+damage defeat despite a raw damage lead; tied proportions; a winning
+last-round knockout; simultaneous and player knockouts; flawless points;
+and the unchanged lethal timeout rule. It checks the resulting summary,
+journey log, final outcome and point total. A current-version ranked save
+must stay ranked, while earlier ranking rules stay unranked. Frontend tests
+check both result screens, the final encounter explanation and points,
+historical defeats under the prior rules, and lethal timeout explanations.
+The independent Python catalogue test checks all three final masters are
+eight-round duels and the 150-point boss award remains more than the maximum
+non-final score.

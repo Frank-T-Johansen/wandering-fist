@@ -273,7 +273,7 @@
 .stat-icon{width:2.3rem;height:2.3rem;object-fit:contain;filter:var(--art-filter)}
 .score-stat{display:flex;align-items:center;justify-content:center;padding:.15rem .5rem}
 .laurel-score{display:grid;place-items:center;position:relative;min-width:4rem;height:3rem}
-.laurel-score img{position:absolute;width:100%;height:100%;object-fit:contain;filter:var(--art-filter)}
+.laurel-score img{position:absolute;width:100%;height:100%;object-fit:contain;transform:scaleX(1.4);filter:var(--art-filter)}
 .laurel-score strong{position:relative;font-size:1.1rem}
 .combat-view .stat-icon{width:1.35rem;height:1.35rem}
 .combat-view .laurel-score{height:1.9rem;min-width:3rem}

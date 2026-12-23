@@ -25,7 +25,7 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 	c:=testCatalog(t)
 	s:=&Server{catalog:c,dir:t.TempDir()}
 	id,e:=newSessionID();if e!=nil { t.Fatal(e) }
-	run:=c.newRun(21)
+	run:=c.newRunWithMode(modeRanked,0)
 	run.Revision=7
 	if e=s.save(id,run);e!=nil { t.Fatal(e) }
 	req:=func(h http.Handler,method,path,body,origin string,authenticated bool)*httptest.ResponseRecorder{
@@ -59,5 +59,5 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 	var scores []HighScore
 	if w.Code!=200 || json.Unmarshal(w.Body.Bytes(),&scores)!=nil || len(scores)!=1 { t.Fatal(w.Code,w.Body.String()) }
 	entry:=scores[0]
-	if entry.Initials!="ABC" || entry.Score!=151 || len(entry.Journey)!=2 || entry.Journey[1].Points!=150 || strings.Contains(w.Body.String(),id) { t.Fatal(entry) }
+	if !entry.Ranked || entry.Initials!="ABC" || entry.Score!=151 || len(entry.Journey)!=2 || entry.Journey[1].Points!=150 || strings.Contains(w.Body.String(),id) { t.Fatal(entry) }
 }

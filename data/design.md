@@ -549,3 +549,15 @@ across equipped slots, increase the healing cap and do not heal by themselves.
 Replacing an item clamps current vitality to the new cap. The timeout comparison
 uses the equipped maximum. Five equipment items grant +1 hand size, without
 an energy bonus. No changes to enemy patterns or Face effects this release.
+
+
+### Ranked play and security (v0.3.23)
+
+The regular game is ranked when the server selects randomness without a
+user-specified seed. Custom seeds provide reproducible unranked practice.
+Existing pre-v0.3.23 journeys and scores are labelled legacy. The rules,
+scoring weights, rewards, combat decisions and Undo are unchanged. Neither
+future draw order nor private random state is included in browser responses.
+The server validates actions and maintains a structured journal of attempts
+and visible outcomes for later score investigations. Legitimate automated
+play is not prohibited or detected.

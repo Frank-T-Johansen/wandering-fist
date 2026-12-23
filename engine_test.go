@@ -481,7 +481,7 @@ func TestJourneys(t *testing.T) {
 			if err := c.act(s, a); err != nil {
 				t.Fatalf("seed %d, phase %s: %v", seed, s.Phase, err)
 			}
-			if s.Gold < 0 || s.Face < 0 || s.Face > 10 || s.Vitality < 0 || s.Vitality > 20 || len(s.Deck) < 8 {
+			if s.Gold < 0 || s.Face < 0 || s.Face > 10 || s.Vitality < 0 || s.Vitality > c.gear(s).MaxVitality || len(s.Deck) < 8 {
 				t.Fatalf("invalid resources %+v", s)
 			}
 		}

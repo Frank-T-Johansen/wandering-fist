@@ -209,3 +209,22 @@ Manual browser acceptance after deployment:
   and client-supplied score fields. Restart the service and verify persistence.
 * Light mode is the default without stored preference; existing Dark mode
   choices survive refresh. All four status icons have hover text.
+
+
+## v0.3.23 — ranked/practice isolation and audit trail
+
+The Go suite adds HTTP regression coverage for ranked and explicit-zero-seed
+practice journeys, private pile and seed redaction, persistence and reproducible
+practice roads, legacy-save rejection, separate legacy and ranked score limits,
+and structured audit records with no raw cookies or ignored client input.
+The earlier TestJourneys resource check uses the equipment-adjusted maximum
+vitality rather than a hard-coded 20. The frontend unit tests verify the
+public pile-count projection, ranked and legacy score tables, and the absence
+of a score submission form in practice/legacy mode.
+
+On the deployment host, run the playbook; it executes
+`go test -count=1 ./...` before installing the new binary. Then verify that
+a blank-seed journey is ranked and a numeric-seed journey is practice,
+inspect the browser's API response for draw counts but no future pile order,
+and check the `WF_AUDIT` entries with journalctl. Existing saves must
+remain available and old scores must be labelled legacy.

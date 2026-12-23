@@ -33,7 +33,7 @@ const player={energy:4,attack:[0,0,0,2,0,0,0,0,0],defense:zero(),immediate:0,per
 assert.equal(t.cost(strike,player),1); // Same zone in two active masks only discounts once.
 assert.equal(t.effectiveAttack(player).join(','),'0,0,0,3,0,0,0,0,0');
 assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,1,1,1');
-s.combat={encounter:'watch',round:2,enemyVitality:13,player,enemy:{attack:zero(),defense:zero(),played:[]},stances:[card],draw:[card],discard:[],hand:[{id:2,ability:'wide'}]};
+s.combat={encounter:'watch',round:2,enemyVitality:13,player,enemy:{attack:zero(),defense:zero(),played:[]},stances:[card],drawCount:1,discardCount:0,hand:[{id:2,ability:'wide'}]};
 const html=t.combat();
 assert.match(html,/Draw pile<\/span><strong>1/);
 assert.match(html,/Discard pile<\/span><strong>0/);
@@ -545,7 +545,7 @@ function testThemes(){
 }
 async function testScoreAndVitalityUI(){
     const final={...s,chapter:4,step:1,chapterLength:16,phase:'finished',outcome:'Victory',
-        score:153,maxVitality:26,vitality:24,scoreSubmitted:false,log:[{name:'Road',outcome:'Victory'}]};
+        mode:'ranked',score:153,maxVitality:26,vitality:24,scoreSubmitted:false,log:[{name:'Road',outcome:'Victory'}]};
     t.set(c,final);
     t.stats();
     assert.match(statsElement.innerHTML,/title="Vitality\/Health"/);
@@ -556,18 +556,26 @@ async function testScoreAndVitalityUI(){
     assert.match(statsElement.innerHTML,/laurel\.webp/);
     assert.match(t.finished(),/153 victory points/);
     assert.match(t.finished(),/maxlength="3"/);
+    final.mode='practice';
+    assert.match(t.finished(),/Not eligible for ranked high scores/);
+    assert.doesNotMatch(t.finished(),/data-action="submit_score"/);
+    final.mode='legacy';
+    assert.match(t.finished(),/Legacy journey/);
+    final.mode='ranked';
     final.scoreSubmitted=true;
     assert.match(t.finished(),/Your score has been submitted/);
     assert.doesNotMatch(t.finished(),/data-action="submit_score"/);
     c.items.boots.maxVitality=2;
     assert.match(t.itemCard(c.items.boots),/\+2 maximum vitality/);
     delete c.items.boots.maxVitality;
-    const entry={id:'testid',initials:'ABC',score:153,outcome:'Victory',date:'2026-12-23T12:00:00Z',
+    const entry={id:'testid',ranked:true,initials:'ABC',score:153,outcome:'Victory',date:'2026-12-23T12:00:00Z',
         journey:[{name:'<script>bad</script>',outcome:'Victory',points:150}]};
-    ctx.fetch=async (url,opts)=>{assert.equal(url,'/api/scores');return {ok:true,json:async()=>[entry]};};
+    ctx.fetch=async (url,opts)=>{assert.equal(url,'/api/scores');return {ok:true,json:async()=>[entry,{...entry,id:'legacyid',ranked:false,initials:'OLD'}]};};
     await t.openScores();
     assert.match(appElement.innerHTML,/ABC/);
     assert.match(appElement.innerHTML,/153/);
+    assert.match(appElement.innerHTML,/Legacy scores/);
+    assert.match(appElement.innerHTML,/OLD/);
     vm.runInContext("scoreSelection='testid';render();",ctx);
     assert.match(appElement.innerHTML,/&lt;script&gt;bad&lt;\/script&gt;/);
     assert.doesNotMatch(appElement.innerHTML,/<script>/);

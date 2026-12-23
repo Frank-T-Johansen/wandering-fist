@@ -33,6 +33,9 @@
       - engine.go
       - gear.go
       - scores.go
+      - public_state.go
+      - audit.go
+      - security_test.go
       - scores_test.go
       - balance_test.go
       - gear_test.go

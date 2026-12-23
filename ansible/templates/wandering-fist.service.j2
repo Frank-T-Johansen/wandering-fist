@@ -9,6 +9,9 @@ Group={{ wf_user }}
 WorkingDirectory={{ wf_root }}
 ExecStart={{ wf_root }}/wandering-fist -listen {{ '[' ~ wf_listen_host ~ ']' if ':' in wf_listen_host else wf_listen_host }}:{{ wf_port }} -data-dir {{ wf_state }}{% if wf_secure_cookie | bool %} -secure-cookie{% endif %}
 
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=wandering-fist
 Restart=on-failure
 RestartSec=3s
 UMask=0077

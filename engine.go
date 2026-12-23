@@ -198,7 +198,15 @@ type Entry struct {
 	Name    string `json:"name"`
 	Outcome string `json:"outcome"`
 }
+const (
+	modeRanked = "ranked"
+	modePractice = "practice"
+	modeLegacy = "legacy"
+)
+
 type Run struct {
+	Mode string `json:"mode,omitempty"`
+	AuditID string `json:"auditId,omitempty"`
 	Version       int          `json:"version"`
 	Revision      int          `json:"revision"`
 	Seed          int64        `json:"seed"`
@@ -235,15 +243,23 @@ type Run struct {
 	LastFight     *RoundResult `json:"lastFight,omitempty"`
 }
 
-func randomSeed() int64 {
+// OS-backed randomness for ranked journeys. math/rand supplies bounded
+// sampling and shuffling, not the random bits; each source value comes from
+// crypto/rand. Seed is deliberately a no-op for this non-deterministic source.
+type secureSource struct{}
+func (secureSource) Seed(int64) {}
+func (secureSource) Uint64() uint64 {
 	var b [8]byte
-	if _, e := rand.Read(b[:]); e != nil {
-		panic(e)
-	}
-	return int64(binary.LittleEndian.Uint64(b[:]) & ((1 << 53) - 1))
+	if _, err := rand.Read(b[:]); err != nil { panic(err) }
+	return binary.LittleEndian.Uint64(b[:])
 }
+func (s secureSource) Int63() int64 { return int64(s.Uint64() >> 1) }
+
 func (s *Run) rng() *mathrand.Rand {
 	s.RandomCounter++
+	if s.Mode == modeRanked {
+		return mathrand.New(secureSource{})
+	}
 	return mathrand.New(mathrand.NewSource(s.Seed + s.RandomCounter*7919))
 }
 func (s *Run) msg(v string) {
@@ -254,7 +270,10 @@ func (s *Run) msg(v string) {
 }
 func (s *Run) add(id string) { s.NextID++; s.Deck = append(s.Deck, Card{ID: s.NextID, Ability: id}) }
 func (c *Catalog) newRun(seed int64) *Run {
-	s := &Run{Version: 2, Inventory: []string{}, Equipped: map[string]string{}, Seed: seed, Chapter: 1, ChapterLength: encountersPerChapter, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
+	return c.newRunWithMode(modePractice, seed)
+}
+func (c *Catalog) newRunWithMode(mode string, seed int64) *Run {
+	s := &Run{Version: 2, Mode: mode, Inventory: []string{}, Equipped: map[string]string{}, Seed: seed, Chapter: 1, ChapterLength: encountersPerChapter, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
 	for _, id := range c.AbilityOrder {
 		for n := 0; n < c.Abilities[id].Starter; n++ {
 			s.add(id)

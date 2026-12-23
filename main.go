@@ -25,6 +25,7 @@ type Server struct {
 	dir     string
 	secure  bool
 	mu      sync.Mutex
+	audit   *log.Logger
 }
 
 const cookieName = "wandering_fist"
@@ -61,6 +62,7 @@ func (s *Server) read(id string) (*Run, error) {
 		return nil, e
 	}
 	if run.Version == 1 { s.catalog.migrateRun(&run) }
+	if run.Mode == "" { run.Mode = modeLegacy }
 	if run.Version != 2 {
 		return nil, errors.New("unsupported save version")
 	}
@@ -109,7 +111,17 @@ func method(w http.ResponseWriter, r *http.Request, want string) bool {
 	return true
 }
 func (s *Server) internal(w http.ResponseWriter, e error) {
-	log.Printf("server error: %v", e)
+	// Filesystem paths may contain bearer session identifiers.
+	var pathErr *os.PathError
+	var linkErr *os.LinkError
+	switch {
+	case errors.As(e, &pathErr):
+		log.Printf("server filesystem error: %s: %v", pathErr.Op, pathErr.Err)
+	case errors.As(e, &linkErr):
+		log.Printf("server filesystem error: %s: %v", linkErr.Op, linkErr.Err)
+	default:
+		log.Printf("server error: %v", e)
+	}
 	fail(w, 500, "Could not access the saved game. Check the server log.")
 }
 func sameOrigin(r *http.Request) bool {
@@ -125,15 +137,28 @@ func sameOrigin(r *http.Request) bool {
 	return true
 }
 func (s *Server) action(w http.ResponseWriter, r *http.Request) {
-	if !method(w, r, "POST") {
+	started := time.Now()
+	id := sessionID(r)
+	event := auditEvent{Event: "action", Status: 500, Reason: "internal_error", Session: auditSession(id)}
+	defer func() {
+		event.DurationMS = time.Since(started).Milliseconds()
+		s.writeAudit(event)
+	}()
+	reject := func(status int, reason, message string) {
+		event.Status, event.Reason = status, reason
+		fail(w,status,message)
+	}
+	if r.Method != "POST" {
+		w.Header().Set("Allow", "POST")
+		reject(405,"wrong_method","Method not allowed.")
 		return
 	}
 	if !sameOrigin(r) {
-		fail(w, 403, "Cross-origin action rejected.")
+		reject(403,"cross_origin","Cross-origin action rejected.")
 		return
 	}
 	if strings.Split(r.Header.Get("Content-Type"), ";")[0] != "application/json" {
-		fail(w, 415, "Expected application/json.")
+		reject(415,"content_type","Expected application/json.")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
@@ -142,74 +167,105 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	d.DisallowUnknownFields()
 	var a Action
 	if e := d.Decode(&a); e != nil {
-		fail(w, 400, "Invalid action.")
+		reject(400,"invalid_json","Invalid action.")
 		return
 	}
 	if e := d.Decode(new(interface{})); e != io.EOF {
-		fail(w, 400, "Invalid action body.")
+		reject(400,"invalid_json","Invalid action body.")
 		return
 	}
+	event.Action, event.RequestedRevision = auditActionType(a.Type), &a.Revision
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	id := sessionID(r)
 	run, e := s.read(id)
 	if e != nil {
+		event.Reason = "read_failed"
 		s.internal(w, e)
 		return
 	}
+	if run != nil {
+		event.Journey = auditJourney(id,run)
+		event.Before = auditPosition(run)
+	}
 	if a.Type == "new" {
 		if run != nil && a.Revision != run.Revision {
-			fail(w, 409, "Game changed in another tab. Refresh and try again.")
+			reject(409,"stale_revision","Game changed in another tab. Refresh and try again.")
 			return
 		}
-		seed := randomSeed()
-		if a.Seed != nil {
-			if *a.Seed < 0 || *a.Seed > (1<<53)-1 {
-				fail(w, 400, "Seed out of range.")
-				return
-			}
-			seed = *a.Seed
+		if a.Seed != nil && (*a.Seed < 0 || *a.Seed > (1<<53)-1) {
+			reject(400,"invalid_seed","Seed out of range.")
+			return
 		}
-		next := s.catalog.newRun(seed)
+		journeyID, err := newSessionID()
+		if err != nil {
+			event.Reason = "random_failed"
+			s.internal(w,err)
+			return
+		}
+		var next *Run
+		if a.Seed != nil {
+			next = s.catalog.newRun(*a.Seed)
+		} else {
+			next = s.catalog.newRunWithMode(modeRanked,0)
+		}
+		next.AuditID = journeyID
 		if run != nil {
 			next.Revision = run.Revision + 1
+			event.PreviousJourney = event.Journey
 		} else {
 			next.Revision = 1
 			id, e = newSessionID()
 			if e != nil {
+				event.Reason = "random_failed"
 				s.internal(w, e)
 				return
 			}
 		}
 		run = next
+		event.Session = auditSession(id)
+		event.Journey = auditJourney(id,run)
 	} else {
 		if run == nil {
-			fail(w, 409, "Start a journey first.")
+			reject(409,"no_journey","Start a journey first.")
 			return
 		}
 		if a.Revision != run.Revision {
-			fail(w, 409, "Game changed in another tab. Refresh and try again.")
+			reject(409,"stale_revision","Game changed in another tab. Refresh and try again.")
 			return
 		}
 		if a.Type == "submit_score" {
-			if run.Phase != "finished" || run.ScoreSubmitted || !validInitials(a.Initials) {
-				fail(w, 400, "Submit exactly three letters A–Z once per completed journey.")
+			if run.Mode != modeRanked {
+				reject(400,"unranked_journey","Only new randomly generated ranked journeys qualify for high scores.")
 				return
 			}
-			if e = s.submitScore(id,run,a.Initials); e != nil { s.internal(w,e);return }
+			if run.Phase != "finished" || run.ScoreSubmitted || !validInitials(a.Initials) {
+				reject(400,"invalid_score_submission","Submit exactly three letters A–Z once per completed journey.")
+				return
+			}
+			if e = s.submitScore(id,run,a.Initials); e != nil {
+				event.Reason = "score_store_failed"
+				s.internal(w,e)
+				return
+			}
+			event.ScoreID = scoreID(id,run.Revision)
 		} else if e = s.catalog.act(run, a); e != nil {
-			fail(w, 400, e.Error())
+			reject(400,"rule_rejected",e.Error())
 			return
 		}
 		run.Revision++
 	}
 	s.refreshDerived(run)
 	if e = s.save(id, run); e != nil {
+		event.Reason = "save_failed"
 		s.internal(w, e)
 		return
 	}
+	event.Status, event.Reason = 200,"accepted"
+	event.Selection = auditSelection(a,event.Before)
+	event.After = auditPosition(run)
+	event.Visible = auditVisible(run,a.Type)
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 90})
-	reply(w, 200, run)
+	reply(w, 200, publicRun(run))
 }
 func (s *Server) handler() http.Handler {
 	// The catalogue is immutable for the lifetime of this handler. Hash it once
@@ -232,7 +288,7 @@ func (s *Server) handler() http.Handler {
 			s.internal(w, e)
 			return
 		}
-		reply(w, 200, run)
+		reply(w, 200, publicRun(run))
 	})
 	mux.HandleFunc("/api/action", s.action)
 	mux.HandleFunc("/api/scores", s.highScores)

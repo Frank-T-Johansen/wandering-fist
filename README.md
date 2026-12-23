@@ -152,7 +152,7 @@ This smoke test uses actual HTTP requests and the frontend rendering functions i
 
 ## 5. Security and production boundary
 
-The service uses HTTP request/body limits and timeouts, same-origin action checks with a custom request header, no CORS, strict session cookies, a Content Security Policy, output escaping, an unprivileged service account, root-owned code, private save storage and systemd restrictions. It never executes card text as code. These are baseline security measures, not an independent security audit. Keep the OS/compiler patched and redeploy after toolchain security updates. The runtime is single-instance; running multiple replicas against one save directory is not supported. The default installer now uses an HTTPS reverse proxy and loopback-only Go listener. For restricted playtests, add proxy authentication or put the site behind a VPN. The default public site remains anonymous. The browser has access to the public card catalog and solo run state, including planned draw/travel piles; it is not an adversarial or multiplayer anti-cheat design.
+The service uses HTTP request/body limits and timeouts, same-origin action checks with a custom request header, no CORS, strict session cookies, a Content Security Policy, output escaping, an unprivileged service account, root-owned code, private save storage and systemd restrictions. It never executes card text as code. These are baseline security measures, not an independent security audit. Keep the OS/compiler patched and redeploy after toolchain security updates. The runtime is single-instance; running multiple replicas against one save directory is not supported. The default installer now uses an HTTPS reverse proxy and loopback-only Go listener. For restricted playtests, add proxy authentication or put the site behind a VPN. The default public site remains anonymous. The browser has access to the public card catalog and current visible solo-run state, but not the order of future draws or roads. This is not a comprehensive competitive or multiplayer anti-cheat design.
 
 No actual balance playtest has been performed. The automated journeys check mechanics and state transitions, not whether the game is fun or fair. Treat this as a playable testbed for iterating on your card combinations, not a finished game.
 
@@ -216,7 +216,7 @@ individual shop services are not separate scoring opportunities. Completed journ
 may be submitted once with three ASCII letters; the server computes the total and
 stores the top 100 entries with their public encounter logs in highscores.json in the
 private saves directory. Back up this file along with save files. No IP address,
-session identifier, or seed is published. Seeded journeys are eligible. Equal scores are ordered by submission time.
+session identifier, or seed is published. As of v0.3.23, custom-seed journeys are practice only and new ranked journeys are required for score submission. Equal scores are ordered by submission time.
 This protects against client-submitted scores and malformed initials, but it
 is not a competitive anti-cheat system: browser clients can inspect solo-run
 state and scripts can play the game through legitimate actions.
@@ -225,3 +225,53 @@ Run `ansible-playbook ansible/install.yml` from WSL; the installer copies the
 sources and runs `go test -count=1 ./...` on the target before replacing the
 live application. Go is not needed on the controller. Artwork is transferred
 in one tar archive rather than hundreds of individual file-copy operations.
+
+
+### v0.3.23 — ranked journeys and audit logging
+
+- Leave the seed field blank for a ranked journey. The server uses system-backed
+  cryptographic randomness for its shuffles, offers and other random choices.
+  A supplied seed (even zero) creates a reproducible, unranked practice journey.
+- Existing saves are still playable as legacy journeys; their seed and game
+  progress are preserved, but they cannot submit new scores. Existing high scores
+  remain visible in a separate legacy table. The ranked table has its own top 100.
+- Both state and action responses are built from an explicit allowlist.
+  Future ability/road order, private random state, and pending internal effects
+  remain on the server. Current hands, enemy intent, available choices, deck
+  composition and pile counts are still visible as before.
+- The server remains authoritative for actions and score calculations. No new
+  account, CAPTCHA, bot detection or gameplay restriction has been introduced.
+
+The systemd service writes one JSON audit record prefixed with `WF_AUDIT ` per
+action attempt, including rejected attempts. The records contain a timestamp,
+hashed session correlation ID, private per-journey correlation ID, revision,
+action type, status, rejection category, and for legal moves the selected
+options and visible result (including played cards, enemy intent, damage,
+equipment, deck changes and scores as relevant). Score submissions include
+the public leaderboard entry ID. They do not record the raw session cookie,
+IP address, seed, raw request body or future draws.
+
+On the server:
+
+```bash
+# Follow the application's log.
+sudo journalctl -u wandering-fist -f -o cat
+
+# Only game action audit records, as newline-delimited JSON.
+sudo journalctl -u wandering-fist --since today -o cat | sed -n 's/^WF_AUDIT //p'
+
+# If jq is installed, inspect rejected actions or submitted scores.
+sudo journalctl -u wandering-fist --since today -o cat |
+  sed -n 's/^WF_AUDIT //p' | jq -c 'select(.status >= 400 or .action == "submit_score")'
+
+# Check journal size and retained boots.
+sudo journalctl --disk-usage
+sudo journalctl --list-boots
+```
+
+This is a best-effort investigation trail, not an immutable audit store or
+proof of human play. Journal retention, persistence across reboots and rate
+limits follow the server's existing journald configuration. Review those
+settings and disk space as traffic grows. Nginx access logs remain separate
+and can be used for connection/IP investigations. Keep the journal and private
+save backups restricted to administrators.

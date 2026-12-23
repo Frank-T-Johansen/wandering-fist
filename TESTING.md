@@ -254,3 +254,13 @@ defeat and score submission. Verify each displayed laurel equals the actual
 score increase, and that trading/refinement are reflected in combat armor.
 Review lethal encounter frequency, point values and opponent difficulty
 after several human runs.
+
+## v0.4.1 — installation regressions
+
+The exhaustive encounter test must accept legitimate lethal deaths (finished
+phase, zero vitality, zero points, no pending combat/rewards, a death summary
+and exactly one journey entry) as well as ordinary aftermath. It also
+handles guard mercy decisions. The existing strict artwork-coverage test is
+unchanged and covers all six additional campaign encounters. The independent
+Python catalogue check now also validates every required WebP file and its
+header before deployment, even on workstations without a Go compiler.

@@ -358,26 +358,42 @@ func TestAllEncounters(t *testing.T) {
 			if err := c.encounter(s, id, choice); err != nil {
 				t.Fatalf("%s %s: %v", id, choice, err)
 			}
-			for k := 0; k < 30 && s.Phase != "aftermath"; k++ {
+			// Lethal combat may end the journey rather than returning to the road.
+			for k := 0; k < 30 && s.Phase != "aftermath" && s.Phase != "finished"; k++ {
+				var err error
 				switch s.Phase {
 				case "combat":
-					if err := c.endRound(s); err != nil {
-						t.Fatal(err)
-					}
+					err = c.endRound(s)
 				case "reward":
-					if err := c.reward(s, Action{Choice: "skip"}); err != nil {
-						t.Fatal(err)
-					}
+					err = c.reward(s, Action{Choice: "skip"})
 				case "shop":
-					if err := c.shop(s, Action{Choice: "leave"}); err != nil {
-						t.Fatal(err)
-					}
+					err = c.shop(s, Action{Choice: "leave"})
+				case "mercy":
+					err = c.mercy(s, "spare")
 				default:
-					t.Fatalf("unexpected phase %s", s.Phase)
+					t.Fatalf("%s %s: unexpected phase %s", id, choice, s.Phase)
+				}
+				if err != nil {
+					t.Fatalf("%s %s: %v", id, choice, err)
 				}
 			}
+			if s.Phase == "finished" {
+				// A finished phase is only legitimate here after a lethal death.
+				// Verify the terminal state rather than hiding failures by treating
+				// every finished phase as a successful encounter resolution.
+				if e.Kind != "combat" || e.FightType != "lethal" ||
+					s.Outcome != "Death" || s.FinalResult != "Death" ||
+					s.Vitality != 0 || s.Stats.CauseOfDeath != e.Name ||
+					s.Combat != nil || s.Reward != nil || s.Shop != nil || len(s.Pending) != 0 ||
+					len(s.Log) != 1 || s.Log[0].Outcome != "Death" ||
+					len(s.EntryPoints) != 1 || s.EntryPoints[0] != 0 ||
+					s.LastFight == nil || s.LastFight.Summary == nil || s.LastFight.Summary.Outcome != "Death" {
+					t.Fatalf("%s %s: invalid terminal combat state: %+v", id, choice, s)
+				}
+				continue
+			}
 			if s.Phase != "aftermath" {
-				t.Fatalf("stuck encounter %s", id)
+				t.Fatalf("%s %s: stuck encounter in phase %s", id, choice, s.Phase)
 			}
 		}
 	}

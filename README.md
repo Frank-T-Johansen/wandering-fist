@@ -1,6 +1,6 @@
-# The Wandering Fist — browser prototype v0.2.5
+# The Wandering Fist — browser prototype v0.4.1
 
-A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. All art is deliberately represented by clean card diagrams; the focus is the mechanics, not final artwork.
+A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
 ## Architecture
 
@@ -327,6 +327,13 @@ in the legacy table, old saves can continue but are unranked (statistics
 are partial), and an already-started old fight keeps its nonlethal rules.
 Start a new random journey for a comparable ranked score.
 
-The six new encounter cards still need individual illustrations. Existing
-artwork, light/dark modes and all previously released techniques/items are
-preserved.
+Existing artwork, light/dark modes and all previously released
+techniques/items are preserved. The six new encounter illustrations were
+completed in v0.4.1.
+
+### v0.4.1 — deployment test and artwork hotfix
+
+- The all-encounter test now accepts a finished journey only when a lethal
+  fight has correctly ended in death, with a complete zero-point result.
+- The six encounters added in v0.4.0 have their own illustrations.
+- No combat, progression or scoring balance changes.

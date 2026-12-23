@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent structural validation of equipment, gifts and enemy sequences."""
+"""Independent structural validation of equipment, gifts, enemy sequences and artwork."""
 import csv
 from pathlib import Path
 from catalog_balance import evaluate_pattern, synergy_counts
@@ -103,3 +103,16 @@ print(f"Validated {len(abilities)} abilities, {len(items)} items, "
 
 assert types == {"practice":10,"duel":40,"lethal":5} and mercy==4
 print("Fight categories:",types,"mercy encounters:",mercy)
+
+# Also check artwork on development machines without a Go toolchain. Keep the
+# Go integration checks as the authoritative check of embedded artwork.
+art_root = ROOT.parent / "web" / "art"
+for group, ids in (("abilities", abilities), ("items", items),
+                   ("encounters", encounters), ("ui", ("face", "gold", "heart", "laurel"))):
+    for id in ids:
+        path = art_root / group / (id + ".webp")
+        assert path.is_file(), f"Missing {group} artwork for {id}"
+        with path.open("rb") as f:
+            header = f.read(12)
+        assert header[:4] == b"RIFF" and header[8:12] == b"WEBP", f"Invalid WebP artwork: {path}"
+print(f"Validated {len(abilities) + len(items) + len(encounters) + 4} artwork files.")

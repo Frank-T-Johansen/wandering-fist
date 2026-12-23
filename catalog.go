@@ -226,6 +226,7 @@ type Encounter struct {
 	ForcedMinGold *int `json:"forcedMinGold,omitempty"`
 	EnemyEnergy int `json:"enemyEnergy"`
 	KnockoutOnly bool `json:"knockoutOnly"`
+	OpponentYields bool `json:"opponentYields,omitempty"`
 	FightType string `json:"fightType,omitempty"`
 	Style string `json:"style,omitempty"`
 	APoints int `json:"aPoints"`
@@ -400,6 +401,13 @@ func loadCatalog() (c *Catalog, err error) {
 		if m["knockout_only"] != "" {
 			e.KnockoutOnly, faceErr = strconv.ParseBool(m["knockout_only"])
 			if faceErr != nil { return faceErr }
+		}
+		if raw := strings.TrimSpace(m["opponent_yields"]); raw != "" {
+			e.OpponentYields, faceErr = strconv.ParseBool(raw)
+			if faceErr != nil { return fmt.Errorf("invalid opponent_yields: %w", faceErr) }
+		}
+		if e.OpponentYields && (e.Kind != "combat" || e.FightType != "lethal" || e.KnockoutOnly) {
+			return fmt.Errorf("opponent_yields requires lethal combat without an explicit knockout-only rule")
 		}
 		if e.EnemyEnergy < 1 || e.EnemyEnergy > 10 { return fmt.Errorf("invalid enemy energy") }
 		if !contains([]string{"1","2","3","common","final"}, e.Chapter) { return fmt.Errorf("invalid encounter deck %q", e.Chapter) }

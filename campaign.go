@@ -122,6 +122,11 @@ func (c *Catalog) resolveFight(s *Run,e Encounter,f *Combat,outcome string) erro
 		if points<3 { points++ } else { s.adjustFace(1);note+=" (+1 Face)" }
 		s.msg(note+".")
 	}
+	if win && r != nil && r.Summary != nil && r.Summary.TimeoutRule == "yield" {
+		if note != "" { note += " · " }
+		note += "Opponent surrendered"
+		s.msg(e.Opponent+" surrenders.")
+	}
 	// Check actual damage before any practice recovery or encounter healing.
 	// This is a global bonus, independent of the optional objective or
 	// the usual three-point cap (including the final challenge).

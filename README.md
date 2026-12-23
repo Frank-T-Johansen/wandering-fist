@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.7
+# The Wandering Fist — browser prototype v0.4.8
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -283,9 +283,9 @@ The 55 combat encounters are now divided into 10 practice bouts, 40 duels
 (including the three final challenges), and 5 lethal encounters. Practice
 restores entry vitality after resolution and never grants healing above it.
 Duel knockout recovery is min(6, entry vitality); normal damage persists.
-Lethal encounters are knockout-only: at zero vitality the journey ends, even
+Lethal encounters are normally knockout-only: at zero vitality the journey ends, even
 on a simultaneous knockout. Surviving the round limit without a knockout is
-a defeat, not death. A player with at least 2 Face may surrender any fight
+a defeat, not death, except for opponents marked as capable of surrender (see v0.4.8). A player with at least 2 Face may surrender any fight
 before committing another round; surrender costs 2 Face, forfeits rewards
 and earns zero points. There is no additional loss penalty. Death and
 surrender are recorded explicitly in the journey.
@@ -412,3 +412,19 @@ completed in v0.4.1.
 Town and capital shops show the exact armor zone and its before/after value
 next to the refinement button. Refined armor displays its existing upgrade
 and is marked as already refined. The refinement rule and price are unchanged.
+
+
+### v0.4.8 — Roadside Cutpurse can surrender
+
+- After three rounds, if both combatants survive and the player inflicted
+  a strictly greater proportion of the opponent's maximum vitality as
+  damage, the cutpurse surrenders. This is a normal victory: +7 gold,
+  +1 vitality, 3 points (4 if flawless), and no defeat penalty.
+- Tied or smaller proportional damage still causes defeat. There is no
+  surrender before the round limit, and zero player vitality is still
+  fatal, including a simultaneous knockout.
+- The new optional travel CSV column `opponent_yields` enables the rule
+  for a lethal opponent. Only the cutpurse is marked for now; other lethal
+  fights, previous results, and the ranking version are unchanged.
+- Encounter and result screens, journey entries and scoring notes explain
+  whether the opponent surrendered.

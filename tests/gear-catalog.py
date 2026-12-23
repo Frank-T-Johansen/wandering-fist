@@ -88,9 +88,13 @@ for row in encounters.values():
                 row["option_b_effects"], row["option_b_points"]) == ("3", "", "3", "face:-1;heal:1", "2")
         assert not row["option_b_min_face"]
         assert row["option_b_description"] == "The guards look the other way while you pass by."
+    if row["opponent_yields"]:
+        assert row["opponent_yields"] == "true" and row["kind"] == "combat" and row["fight_type"] == "lethal" and row["knockout_only"] in ("", "false")
     if row["chapter"] == "final":
         assert not row["option_b_label"]
         assert (row["fight_type"], row["round_limit"], row["knockout_only"]) == ("duel", "8", "false")
+
+assert {r["id"] for r in encounters.values() if r["opponent_yields"] == "true"} == {"roadside_cutpurse"}
 
 # A global flawless bonus can exceed the regular three-point cap. Verify
 # that the boss is still worth more than any 48 non-final encounters,

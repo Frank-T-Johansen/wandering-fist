@@ -335,3 +335,14 @@ non-final score.
 The frontend regression covers single- and multi-zone armor, before/after
 values, current card values, one refinement per visit, already refined or
 unaffordable items, Face discounts, armorless items and roadside merchants.
+
+
+## v0.4.8 — cutpurse surrender
+
+Server regressions check the strict proportional lead (even with a raw
+damage deficit), full rewards and flawless bonus, tie and loss penalties,
+no early/duplicate surrender, and lethal player/double knockout outcomes.
+Other lethal encounters retain knockout-only timeouts. The catalogue check
+ensures only the Roadside Cutpurse opts into this rule. Frontend regression
+checks the encounter, combat and aftermath text and previously recorded
+defeats. Opponent surrender is scored as victory, not the player's surrender.

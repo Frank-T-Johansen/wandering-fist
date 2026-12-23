@@ -60,13 +60,67 @@ func TestMercyAndObjectiveScoring(t *testing.T) {
 	oldGold:=s.Gold
 	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
 	if s.EntryPoints[0]!=min(3,e.APoints+1)+1 || !strings.Contains(s.EntryNotes[0],"Combat objective completed") || !strings.Contains(s.EntryNotes[0],"Flawless victory") || s.Gold!=oldGold { t.Fatal("wrong objective reward",s) }
-	// A timeout cannot count as lethal victory, even with more damage dealt.
-	s=c.newRun(4);e=c.Encounters["roadside_cutpurse"]
+	// A timeout cannot count as victory against a non-yielding lethal opponent.
+	s=c.newRun(4);e=c.Encounters["rain_on_the_stone_road"]
 	s.Encounter=e.ID
 	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
 	s.Combat.Round=e.RoundLimit;s.Combat.Enemy=Turn{};s.Combat.Player=Turn{Attack:Grid{1}}
 	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
 	if s.Log[0].Outcome!="Defeat" || s.Vitality!=20 { t.Fatal("lethal timeout was not a loss") }
+}
+
+func TestCutpurseSurrenderAtRoundLimit(t *testing.T) {
+	c := testCatalog(t)
+	e := c.Encounters["roadside_cutpurse"]
+	if !e.OpponentYields || e.FightType != "lethal" || e.RoundLimit != 3 {
+		t.Fatal("cutpurse encounter must be lethal and surrender-capable")
+	}
+	for _, tc := range []struct {
+		name string
+		dealt, received, gold, hp, face, points int
+		outcome, rule string
+	}{
+		{"clear lead", 6, 4, 19, 17, 3, 3, "Victory", "yield"},
+		{"proportional lead despite raw deficit", 5, 7, 19, 14, 3, 3, "Victory", "yield"},
+		{"flawless surrender", 1, 0, 19, 20, 3, 4, "Victory", "yield"},
+		{"opponent leads", 2, 5, 6, 15, 2, 0, "Defeat", "yield"},
+		{"tie no surrender", 0, 0, 6, 20, 2, 0, "Defeat", "yield"},
+		{"knockout", 11, 3, 19, 18, 3, 3, "Victory", ""},
+		{"player dies", 5, 20, 12, 0, 3, 0, "Death", ""},
+		{"double knockout fatal", 11, 20, 12, 0, 3, 0, "Death", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := c.newRun(1)
+			s.Encounter = e.ID
+			if err := c.startCombat(s, e); err != nil { t.Fatal(err) }
+			s.Combat.Round = e.RoundLimit
+			s.Combat.Player = Turn{Attack: Grid{tc.dealt}}
+			s.Combat.Enemy = Turn{Attack: Grid{tc.received}}
+			if err := c.endRound(s); err != nil { t.Fatal(err) }
+			score,entries := journeyScore(s)
+			r := s.LastFight.Summary
+			if r.Outcome != tc.outcome || r.TimeoutRule != tc.rule || score != tc.points ||
+				s.Gold != tc.gold || s.Vitality != tc.hp || s.Face != tc.face || len(entries)!=1 || entries[0].Outcome!=tc.outcome {
+				t.Fatalf("incorrect result: score %d, summary %+v, gold %d, HP %d, Face %d",score,r,s.Gold,s.Vitality,s.Face)
+			}
+			surrendered:=tc.rule=="yield" && tc.outcome=="Victory"
+			if strings.Contains(entries[0].Note,"Opponent surrendered") != surrendered { t.Fatal("incorrect surrender note",entries[0]) }
+			if tc.points==4 && !strings.Contains(entries[0].Note,"Flawless victory") { t.Fatal("missing flawless bonus") }
+			if tc.outcome=="Death" {
+				if s.Phase!="finished" || s.Outcome!="Death" { t.Fatal("lethal danger lost") }
+			} else if s.Phase!="aftermath" { t.Fatal("failed to resolve encounter") }
+			if tc.outcome=="Victory" && (s.Stats.Wins!=1 || s.Stats.Surrenders!=0) { t.Fatal("opponent surrender must count as victory") }
+			if c.endRound(s)==nil { t.Fatal("duplicate encounter reward") }
+		})
+	}
+	// Do not surrender before the declared round limit.
+	s:=c.newRun(1);s.Encounter=e.ID
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	s.Combat.Player=Turn{Attack:Grid{10}};s.Combat.Enemy=Turn{}
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if s.Phase!="combat" || s.Combat.Round!=2 || s.Combat.EnemyVitality!=1 || len(s.Log)!=0 || s.Gold!=12 {
+		t.Fatal("early surrender")
+	}
 }
 
 func TestGearServicesAndSpecialTraining(t *testing.T) {

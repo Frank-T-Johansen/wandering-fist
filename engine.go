@@ -140,7 +140,7 @@ func (c *Catalog) ability(card Card) Ability {
 // Damage is actual vitality lost; excess damage beyond zero is kept separately.
 type FightSummary struct {
 	Outcome             string `json:"outcome"`
-	TimeoutRule         string `json:"timeoutRule,omitempty"` // "points" or "knockout"; empty if ended early or older save
+	TimeoutRule         string `json:"timeoutRule,omitempty"` // "points", "yield", or "knockout"; empty on knockout or older save
 	PlayerStartVitality int    `json:"playerStartVitality"`
 	EnemyStartVitality  int    `json:"enemyStartVitality"`
 	PlayerVitalityLost  int    `json:"playerVitalityLost"`
@@ -618,16 +618,19 @@ func (c *Catalog) endRound(s *Run) error {
 		if f.EnemyVitality == 0 && s.Vitality == 0 {
 			outcome = "Draw"
 		} else if s.Vitality > 0 && f.EnemyVitality > 0 {
-			// Both survived the round limit. Every nonlethal duel, including
-			// the final challenge, uses the same proportional damage rule.
-			if e.KnockoutOnly || f.FightType == "lethal" {
+			// Both survived the round limit. Duels compare proportional
+			// damage; a yielding lethal opponent concedes only on a strict
+			// damage lead. Other lethal opponents still require a knockout.
+			yields := f.FightType == "lethal" && e.OpponentYields
+			if e.KnockoutOnly || (f.FightType == "lethal" && !yields) {
 				timeoutRule = "knockout"
 			} else {
 				timeoutRule = "points"
+				if yields { timeoutRule = "yield" }
 				a := (e.Vitality - f.EnemyVitality) * c.gear(s).MaxVitality
 				b := f.damageReceived(s.Vitality) * e.Vitality
 				win = a > b
-				if a == b {
+				if a == b && !yields {
 					outcome = "Draw"
 				}
 			}

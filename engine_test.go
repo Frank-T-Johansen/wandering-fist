@@ -995,7 +995,7 @@ func TestFixedEnemyOpeningAndFinalDuel(t *testing.T) {
 
 func TestLethalTimeoutStillRequiresKnockout(t *testing.T) {
 	c := testCatalog(t)
-	e := c.Encounters["roadside_cutpurse"]
+	e := c.Encounters["rain_on_the_stone_road"]
 	s := c.newRun(1)
 	s.Encounter = e.ID
 	if err := c.startCombat(s, e); err != nil { t.Fatal(err) }

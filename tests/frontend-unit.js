@@ -762,8 +762,41 @@ function testFinalTimeoutUI(){
     t.set(c,s);
     console.log('Eight-round final duel, points, legacy result and lethal timeout UI checks passed.');
 }
+function testCutpurseSurrenderUI(){
+    const cutpurse={...road,id:'cutpurse',name:'Roadside Cutpurse',chapter:'1',fightType:'lethal',opponentYields:true,vitality:11,roundLimit:3,aEffects:'gold:7;heal:1',aPoints:3};
+    const catalogue={...c,encounters:{...c.encounters,cutpurse}};
+    const base={...s,chapter:1,encounter:cutpurse.id,phase:'travel',vitality:17,deck:[card],score:3,mode:'ranked',log:[],entryPoints:[],messages:[]};
+    t.set(catalogue,base);
+    const html=t.roadCard(cutpurse,true);
+    assert.match(html,/opponent surrenders if you lead on proportional damage after 3 rounds/);
+    assert.match(html,/Full victory rewards/);
+    assert.match(html,/Knockout ends your journey/);
+    assert.doesNotMatch(html,/Leading on damage is not enough/);
+    const standard=t.roadCard({...cutpurse,opponentYields:false},true);
+    assert.match(standard,/Leading on damage is not enough/);
+    assert.doesNotMatch(standard,/opponent surrenders/);
+    const f={encounter:cutpurse.id,round:3,enemyVitality:5,player:{energy:3,attack:zero(),defense:zero(),played:[]},enemy:{attack:zero(),defense:zero(),played:[]},hand:[],drawCount:0,discardCount:0,fightType:'lethal'};
+    t.set(catalogue,{...base,phase:'combat',combat:f});
+    assert.match(t.combat(),/Win by knockout or enemy surrender/);
+    assert.doesNotMatch(t.combat(),/Knockout required · no win on points/);
+    const r={round:3,playerVitality:16,enemyVitality:5,enemyDamage:6,playerDamage:4,summary:{outcome:'Victory',timeoutRule:'yield',playerStartVitality:20,enemyStartVitality:11,playerVitalityLost:4,enemyVitalityLost:6}};
+    const resolved={...base,phase:'aftermath',combat:null,log:[{name:cutpurse.name,outcome:'Victory'}],entryPoints:[3],entryNotes:{0:'Opponent surrendered'},lastFight:r};
+    t.set(catalogue,resolved); t.render();
+    assert.match(appElement.innerHTML,/Victory by opponent surrender after 3 rounds/);
+    assert.match(appElement.innerHTML,/Points earned: 3/);
+    t.set(catalogue,{...resolved,lastFight:{...r,summary:{...r.summary,outcome:'Defeat'}},log:[{name:cutpurse.name,outcome:'Defeat'}],entryPoints:[0]});t.render();
+    assert.match(appElement.innerHTML,/opponent did not surrender/);
+    assert.match(appElement.innerHTML,/No points earned/);
+    // A saved defeat before this rule change remains a defeat.
+    t.set(catalogue,{...resolved,lastFight:{...r,summary:{...r.summary,outcome:'Defeat',timeoutRule:'knockout'}},log:[{name:cutpurse.name,outcome:'Defeat'}],entryPoints:[0]});t.render();
+    assert.match(appElement.innerHTML,/Defeat by timeout/);
+    assert.doesNotMatch(appElement.innerHTML,/Victory by opponent surrender/);
+    t.set(c,s);
+    console.log('Cutpurse surrender, lethal risk and historical result UI checks passed.');
+}
 testCampaignUI();
 testFinalTimeoutUI();
+testCutpurseSurrenderUI();
 testThemes();
 testArtwork();
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

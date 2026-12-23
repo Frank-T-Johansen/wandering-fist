@@ -15,7 +15,7 @@ func publicRun(run *Run) interface{} {
 		"scoreSubmitted": run.ScoreSubmitted,
 		"deck": run.Deck, "inventory": run.Inventory, "equipped": run.Equipped,
 		"roads": run.Roads, "encounter": run.Encounter, "reward": run.Reward,
-		"shop": run.Shop, "log": run.Log, "messages": run.Messages,
+		"shop": run.Shop, "log": run.Log, "messages": run.Messages, "encounterMessages": run.EncounterMessages,
 		"outcome": run.Outcome, "finalResult": run.FinalResult, "lastFight": run.LastFight,
 	}
 	if run.Mode == modePractice { view["seed"] = run.Seed }

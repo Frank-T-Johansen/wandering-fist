@@ -261,7 +261,7 @@ async function testEncounterCompletion(){
     const roadState={...s,phase:'travel',revision:1,face:3,step:0,deck:[card],inventory:[],equipped:{},roads:[gift.id],log:[],messages:[]};
     const resolved={...roadState,revision:2,phase:'aftermath',face:1,roads:[],encounter:gift.id,
         inventory:['breathing_vest'],equipped:{chest:'breathing_vest'},
-        log:[{name:gift.name,outcome:gift.aLabel}],messages:['Face -2','Received Breathing Vest']};
+        log:[{name:gift.name,outcome:gift.aLabel}],messages:['Gold +5','Learned Slip Left','Face -2','Received Breathing Vest'],encounterMessages:['Face -2','Received Breathing Vest']};
     const nextRoad={...resolved,revision:3,phase:'travel',step:1,roads:['shop']};
     let calls=0;
     ctx.fetch=async (url,opts)=>{
@@ -277,7 +277,9 @@ async function testEncounterCompletion(){
     await t.send('encounter',{encounter:gift.id,choice:'a'});
     assert.equal(errorElement.hidden,true,errorElement.textContent);
     assert.match(appElement.innerHTML,/Encounter resolved/);
-    assert.match(appElement.innerHTML,/Received Breathing Vest/);
+    assert.match(appElement.innerHTML,/<p class="encounter-messages">Face -2 · Received Breathing Vest<\/p>/);
+    assert.doesNotMatch(appElement.innerHTML.split('<details class="log">')[0],/Gold \+5|Learned Slip Left/);
+    assert.match(appElement.innerHTML.split('<details class="log">')[1],/Learned Slip Left/);
     assert.match(appElement.innerHTML,/data-action="continue"/);
     assert.doesNotMatch(appElement.innerHTML,/class="last-round"/);
     const nav=view=>listeners.click({target:{closest(){return {dataset:{view}};}}});
@@ -794,9 +796,38 @@ function testCutpurseSurrenderUI(){
     t.set(c,s);
     console.log('Cutpurse surrender, lethal risk and historical result UI checks passed.');
 }
+function testEncounterMessageScopeUI(){
+    const fisherman={...road,id:'fisherman',name:'The Patient Fisherman',kind:'event',aLabel:'Learn about timing'};
+    const catalogue={...c,encounters:{...c.encounters,fisherman}};
+    const current=fisherman.name+': '+fisherman.aLabel;
+    const previous=['Gold +5','Learned Slip Left'];
+    const base={...s,phase:'reward',encounter:'fisherman',reward:{kind:'learn',offers:['wide']},
+        deck:[card],combat:null,lastFight:null,log:[],messages:[...previous,current],encounterMessages:[current]};
+    t.set(catalogue,base);t.render();
+    const main=()=>appElement.innerHTML.split('<details class="log">')[0];
+    const history=()=>appElement.innerHTML.split('<details class="log">')[1];
+    assert.match(main(),/<p class="encounter-messages muted">The Patient Fisherman: Learn about timing<\/p>/);
+    assert.doesNotMatch(main(),/Gold \+5|Learned Slip Left/);
+    assert.match(history(),/Gold \+5/);
+    assert.match(history(),/Learned Slip Left/);
+    const resolved={...base,phase:'aftermath',reward:null,log:[{name:fisherman.name,outcome:fisherman.aLabel}],
+        messages:[...base.messages,'Learned Feint Low'],encounterMessages:[current,'Learned Feint Low']};
+    t.set(catalogue,resolved);t.render();
+    assert.match(main(),/class="encounter-messages">The Patient Fisherman: Learn about timing · Learned Feint Low/);
+    assert.doesNotMatch(main(),/Gold \+5|Learned Slip Left/);
+    assert.match(history(),/Learned Slip Left/);
+    // If a legacy server/save does not supply scoped messages, never
+    // fall back to unrelated history.
+    t.set(catalogue,{...base,encounterMessages:undefined});t.render();
+    assert.doesNotMatch(main(),/encounter-messages|Gold \+5|Learned Slip Left/);
+    assert.match(history(),/Gold \+5/);
+    t.set(c,s);
+    console.log('Current-encounter message isolation and legacy fallback checks passed.');
+}
 testCampaignUI();
 testFinalTimeoutUI();
 testCutpurseSurrenderUI();
+testEncounterMessageScopeUI();
 testThemes();
 testArtwork();
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

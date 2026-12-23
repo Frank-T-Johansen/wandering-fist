@@ -7,6 +7,78 @@ import (
 	"testing"
 )
 
+func TestEncounterMessagesStayScoped(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(1)
+	// Reproduce the reported sequence: the previous encounter gives gold
+	// and Slip Left, then the fisherman offers a different technique.
+	previous := c.Encounters["bridge_toll_bully"]
+	previous.AEffects = "gold:5;learn_named:slip_left"
+	c.Encounters[previous.ID] = previous
+	s.Roads = []string{previous.ID}
+	if err:=c.encounter(s,previous.ID,"a");err!=nil { t.Fatal(err) }
+	s.Combat.Player=Turn{Attack:Grid{previous.Vitality}};s.Combat.Enemy=Turn{}
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if err:=c.reward(s,Action{Ability:"slip_left"});err!=nil { t.Fatal(err) }
+	if !contains(s.EncounterMessages,"Gold +5") || !contains(s.EncounterMessages,"Learned Slip Left") {
+		t.Fatal("previous rewards not scoped",s.EncounterMessages)
+	}
+	if err:=c.next(s);err!=nil { t.Fatal(err) }
+	if len(s.EncounterMessages)!=0 { t.Fatal("scope did not clear after leaving") }
+	s.msg("Travel message")
+	if len(s.EncounterMessages)!=0 { t.Fatal("travel message leaked into encounter scope") }
+	fisherman:=c.Encounters["the_patient_fisherman"]
+	s.Roads=[]string{fisherman.ID}
+	if err:=c.encounter(s,fisherman.ID,"a");err!=nil { t.Fatal(err) }
+	want:=fisherman.Name+": "+fisherman.ALabel
+	if s.Phase!="reward" || len(s.EncounterMessages)!=1 || s.EncounterMessages[0]!=want {
+		t.Fatal("fisherman reward has stale messages",s.EncounterMessages)
+	}
+	if !contains(s.Messages,"Gold +5") || !contains(s.Messages,"Learned Slip Left") || !contains(s.Messages,"Travel message") {
+		t.Fatal("rolling history lost")
+	}
+	view:=publicRun(s).(map[string]interface{})
+	if msgs,ok:=view["encounterMessages"].([]string);!ok || len(msgs)!=1 || msgs[0]!=want {
+		t.Fatal("private scope not reflected correctly in public view",view)
+	}
+	// Scope survives saving and reloading. Old saves can be reconstructed
+	// safely when the exact current encounter opening still exists.
+	server:=&Server{catalog:c,dir:t.TempDir()}
+	id,err:=newSessionID();if err!=nil { t.Fatal(err) }
+	for _,old:=range []bool{false,true} {
+		saved:=*s
+		if old { saved.EncounterMessages=nil }
+		if err:=server.save(id,&saved);err!=nil { t.Fatal(err) }
+		got,err:=server.read(id)
+		if err!=nil || len(got.EncounterMessages)!=1 || got.EncounterMessages[0]!=want {
+			t.Fatal("scope lost during save/reload or legacy migration",got,err)
+		}
+	}
+	clipped:=*s
+	clipped.EncounterMessages=nil
+	clipped.Messages=[]string{"Gold +5","Learned Slip Left"}
+	if err:=server.save(id,&clipped);err!=nil { t.Fatal(err) }
+	got,err:=server.read(id)
+	if err!=nil || len(got.EncounterMessages)!=0 { t.Fatal("legacy migration guessed an unknown boundary",err) }
+	if err:=c.reward(got,Action{Ability:"feint_low"});err!=nil { t.Fatal(err) }
+	if !contains(got.EncounterMessages,"Learned Feint Low") || contains(got.EncounterMessages,"Learned Slip Left") {
+		t.Fatal("legacy reward mixed scopes",got.EncounterMessages)
+	}
+	// Resolve the active encounter, then skip an unavailable road.
+	if err:=c.reward(s,Action{Ability:"feint_low"});err!=nil { t.Fatal(err) }
+	if !contains(s.EncounterMessages,"Learned Feint Low") || contains(s.EncounterMessages,"Learned Slip Left") { t.Fatal("reward scope wrong") }
+	if err:=c.next(s);err!=nil { t.Fatal(err) }
+	s.Roads=nil
+	if err:=c.act(s,Action{Type:"skip_road"});err!=nil { t.Fatal(err) }
+	if len(s.EncounterMessages)!=1 || s.EncounterMessages[0]!="You continue without an encounter." { t.Fatal("skipped road scope wrong",s.EncounterMessages) }
+	for i:=0;i<25;i++ { s.msg("Current scoped event") }
+	if len(s.Messages)!=18 || len(s.EncounterMessages)!=18 || contains(s.EncounterMessages,want) {
+		t.Fatal("unbounded or incorrect message history")
+	}
+	if err:=c.next(s);err!=nil { t.Fatal(err) }
+	if len(s.EncounterMessages)!=0 { t.Fatal("skip road scope survived travel") }
+}
+
 func TestCampaignFightTypesAndSurrender(t *testing.T) {
 	c:=testCatalog(t)
 	for _,tc:=range []struct{id,kind,outcome string; hp,points int}{

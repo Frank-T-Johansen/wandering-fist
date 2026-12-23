@@ -254,6 +254,7 @@ type Run struct {
 	Shop          *Shop        `json:"shop,omitempty"`
 	Log           []Entry      `json:"log"`
 	Messages      []string     `json:"messages"`
+	EncounterMessages []string `json:"encounterMessages,omitempty"` // Separate current encounter from rolling history.
 	Outcome       string       `json:"outcome,omitempty"`
 	FinalResult   string       `json:"finalResult,omitempty"`
 	LastFight     *RoundResult `json:"lastFight,omitempty"`
@@ -278,10 +279,33 @@ func (s *Run) rng() *mathrand.Rand {
 	}
 	return mathrand.New(mathrand.NewSource(s.Seed + s.RandomCounter*7919))
 }
+func appendMessage(history []string, v string) []string {
+	history = append(history, v)
+	if len(history) > 18 {
+		history = history[len(history)-18:]
+	}
+	return history
+}
 func (s *Run) msg(v string) {
-	s.Messages = append(s.Messages, v)
-	if len(s.Messages) > 18 {
-		s.Messages = s.Messages[len(s.Messages)-18:]
+	s.Messages = appendMessage(s.Messages, v)
+	// A skipped road also opens a scope (even without an encounter ID).
+	// Legacy saves in an active encounter start recording new messages here.
+	if s.Encounter != "" || s.EncounterMessages != nil {
+		s.EncounterMessages = appendMessage(s.EncounterMessages, v)
+	}
+}
+// Recover the scope of an older saved encounter only when its exact opening
+// message is still in the bounded history. If it was clipped, don't guess.
+func (c *Catalog) restoreEncounterMessages(s *Run) {
+	if s.EncounterMessages != nil || s.Encounter == "" { return }
+	e, ok := c.Encounters[s.Encounter]
+	if !ok { return }
+	for i := len(s.Messages)-1; i >= 0; i-- {
+		m := s.Messages[i]
+		if m == e.Name+": "+e.ALabel || (e.BLabel != "" && m == e.Name+": "+e.BLabel) {
+			s.EncounterMessages = append([]string{}, s.Messages[i:]...)
+			return
+		}
 	}
 }
 func (s *Run) add(id string) { s.NextID++; s.Deck = append(s.Deck, Card{ID: s.NextID, Ability: id}) }
@@ -454,6 +478,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	if choice == "b" && e.BMaxGold != nil && s.Gold > *e.BMaxGold {
 		return fmt.Errorf("This option requires %d gold or less.", *e.BMaxGold)
 	}
+	s.EncounterMessages = nil
 	s.adjustGold(-cost)
 	s.Encounter = id
 	c.discardRoads(s, id)
@@ -941,6 +966,7 @@ func (c *Catalog) next(s *Run) error {
 		return errors.New("Resolve the current encounter first.")
 	}
 	s.Encounter = ""
+	s.EncounterMessages = nil
 	s.Step++
 	if s.Chapter == 4 {
 		s.Phase = "finished"
@@ -1011,6 +1037,7 @@ func (c *Catalog) act(s *Run, a Action) error {
 		c.discardRoads(s, "")
 		s.LastFight = nil
 		s.Encounter = ""
+		s.EncounterMessages = []string{}
 		s.record("Uneventful road","Passed",1,"")
 		s.msg("You continue without an encounter.")
 		s.Phase = "aftermath"

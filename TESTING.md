@@ -346,3 +346,14 @@ Other lethal encounters retain knockout-only timeouts. The catalogue check
 ensures only the Roadside Cutpurse opts into this rule. Frontend regression
 checks the encounter, combat and aftermath text and previously recorded
 defeats. Opponent surrender is scored as victory, not the player's surrender.
+
+
+## v0.4.9 — scoped encounter messages
+
+Regression checks the reported sequence: previous gold and Slip Left rewards,
+then the Patient Fisherman offering Feint Low. The server tracks and exposes
+only the active encounter's messages while retaining rolling history, including
+save/load, legacy recovery when an exact boundary exists, no guessing without
+a boundary, scoped reward completion, skipped roads and bounded history.
+Frontend checks isolate the main reward/aftermath panels from the expandable
+journey log and cover missing scoped messages on old saves.

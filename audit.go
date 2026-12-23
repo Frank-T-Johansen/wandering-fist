@@ -43,7 +43,7 @@ func auditJourney(id string, run *Run) string {
 }
 func auditActionType(kind string) string {
 	switch kind {
-	case "new","encounter","equip","play","undo","end_round","reward","shop","continue","skip_road","submit_score":
+	case "new","encounter","equip","play","undo","end_round","surrender","mercy","reward","shop","continue","skip_road","submit_score":
 		return kind
 	default: return "unknown"
 	}
@@ -82,11 +82,12 @@ func auditSelection(a Action, before map[string]interface{}) map[string]interfac
 			case "upgrade", "remove": m["card"]=a.Card
 			}
 		}
+	case "mercy": m["choice"]=a.Choice
 	case "shop":
 		m["choice"]=a.Choice
 		switch a.Choice {
 		case "learn": m["ability"]=a.Ability
-		case "item": m["item"]=a.Item
+		case "item","sell","trade_item","trade_training","refine_item": m["item"]=a.Item
 		case "upgrade", "remove": m["card"]=a.Card
 		}
 	case "equip":
@@ -104,17 +105,22 @@ func auditVisible(run *Run, action string) map[string]interface{} {
 	if run.Phase=="travel" { m["roads"]=run.Roads }
 	if run.Reward!=nil { m["reward"]=run.Reward }
 	if run.Shop!=nil { m["shop"]=run.Shop }
-	if action=="new" || action=="reward" || action=="shop" || action=="encounter" || action=="equip" || action=="end_round" {
+	if action=="new" || action=="reward" || action=="shop" || action=="encounter" || action=="equip" || action=="end_round" || action=="surrender" || action=="mercy" {
 		m["deck"],m["inventory"],m["equipped"]=run.Deck,run.Inventory,run.Equipped
+		m["refinedItems"]=run.RefinedItems
 	}
 	if f:=run.Combat;f!=nil {
 		m["hand"],m["played"],m["enemyIntent"]=f.Hand,f.Player.Played,f.Enemy.Played
 		m["attack"],m["defense"]=f.Player.effectiveAttack(),f.Player.effectiveDefense()
 		m["drawCount"],m["discardCount"]=len(f.Draw),len(f.Discard)
 	}
-	if action=="end_round" && run.LastFight!=nil { m["exchange"]=run.LastFight }
-	if n:=len(run.Log);n>0 { m["lastEncounter"]=run.Log[n-1] }
-	if run.Phase=="finished" { m["outcome"]=run.Outcome }
+	if (action=="end_round" || action=="surrender" || action=="mercy") && run.LastFight!=nil { m["exchange"]=run.LastFight }
+	if n:=len(run.Log);n>0 {
+		m["lastEncounter"]=run.Log[n-1]
+		if n<=len(run.EntryPoints) { m["lastEncounterPoints"]=run.EntryPoints[n-1] }
+		if note:=run.EntryNotes[n-1];note!="" { m["lastEncounterNote"]=note }
+	}
+	if run.Phase=="finished" { m["outcome"]=run.Outcome;m["stats"]=run.Stats }
 	return m
 }
 func (s *Server) writeAudit(event auditEvent) {

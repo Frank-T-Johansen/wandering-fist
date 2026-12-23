@@ -1,0 +1,142 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+)
+
+func TestCampaignFightTypesAndSurrender(t *testing.T) {
+	c:=testCatalog(t)
+	for _,tc:=range []struct{id,kind,outcome string; hp,points int}{
+		{"village_sparring_ring","practice","Draw",4,1},
+		{"bridge_toll_bully","duel","Draw",4,1},
+		{"roadside_cutpurse","lethal","Death",0,0},
+	} {
+		s:=c.newRun(9)
+		e:=c.Encounters[tc.id]
+		if e.FightType!=tc.kind { t.Fatal(e.FightType,tc.kind) }
+		s.Vitality=4;s.Encounter=e.ID
+		if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+		f:=s.Combat
+		f.EnemyVitality=1;f.Player=Turn{Attack:Grid{100}};f.Enemy=Turn{Attack:Grid{100}}
+		if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+		if len(s.Log)!=1 || s.Log[0].Outcome!=tc.outcome || s.Vitality!=tc.hp || s.EntryPoints[0]!=tc.points || s.Combat!=nil { t.Fatal(tc,s) }
+		if tc.kind=="lethal" && (s.Phase!="finished" || s.Outcome!="Death" || s.Stats.CauseOfDeath!=e.Name || s.Stats.Losses!=1) { t.Fatal("lethal fight continued") }
+		if tc.kind!="lethal" && s.Phase=="finished" { t.Fatal("safe fight ended campaign") }
+	}
+	s:=c.newRun(9);e:=c.Encounters["roadside_cutpurse"]
+	s.Encounter=e.ID;s.Face=1
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	before:=undoSnapshot(t,s)
+	if c.surrender(s)==nil || undoSnapshot(t,s)!=before { t.Fatal("insufficient Face surrender") }
+	s.Face=2;s.Combat.Enemy.Attack=Grid{100}
+	if err:=c.surrender(s);err!=nil { t.Fatal(err) }
+	if s.Face!=0 || s.Phase!="aftermath" || s.Vitality!=20 || s.EntryPoints[0]!=0 || s.Stats.Surrenders!=1 || s.Stats.DamageReceived!=0 { t.Fatal("surrender did not avoid exchange",s) }
+	if c.surrender(s)==nil { t.Fatal("second surrender accepted") }
+}
+
+func TestMercyAndObjectiveScoring(t *testing.T) {
+	c:=testCatalog(t)
+	for _,choice:=range []string{"spare","loot"} {
+		s:=c.newRun(14);e:=c.Encounters["patrol_village"]
+		s.Encounter=e.ID;s.Face=1
+		if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+		s.Combat.Player=Turn{Attack:Grid{100}};s.Combat.Enemy=Turn{}
+		if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+		if s.Phase!="mercy" || len(s.Log)!=0 || s.Gold!=12 { t.Fatal("premature guard reward") }
+		b:=undoSnapshot(t,s)
+		if c.mercy(s,"bad")==nil || b!=undoSnapshot(t,s) { t.Fatal("illegal mercy choice changed state") }
+		if err:=c.mercy(s,choice);err!=nil { t.Fatal(err) }
+		want:=2
+		if choice=="spare" { want=3;if s.Face!=2 || s.Gold!=12 || s.Reward!=nil { t.Fatal("wrong mercy reward",s) } } else if s.Gold!=15 || s.Reward==nil { t.Fatal("wrong loot reward",s) }
+		if s.EntryPoints[0]!=want || s.Log[0].Outcome!="Victory" || s.EntryNotes[0]=="" || c.mercy(s,choice)==nil { t.Fatal("mercy selected twice or wrong points") }
+	}
+	s:=c.newRun(4);e:=c.Encounters["village_sparring_ring"]
+	s.Encounter=e.ID
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	s.Combat.Player=Turn{Attack:Grid{100}};s.Combat.Enemy=Turn{}
+	oldGold:=s.Gold
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if s.EntryPoints[0]!=min(3,e.APoints+1) || s.EntryNotes[0]=="" || s.Gold!=oldGold { t.Fatal("wrong objective reward",s) }
+	// A timeout cannot count as lethal victory, even with more damage dealt.
+	s=c.newRun(4);e=c.Encounters["roadside_cutpurse"]
+	s.Encounter=e.ID
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	s.Combat.Round=e.RoundLimit;s.Combat.Enemy=Turn{};s.Combat.Player=Turn{Attack:Grid{1}}
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if s.Log[0].Outcome!="Defeat" || s.Vitality!=20 { t.Fatal("lethal timeout was not a loss") }
+}
+
+func TestGearServicesAndSpecialTraining(t *testing.T) {
+	c:=testCatalog(t);s:=c.newRun(1)
+	s.Gold=100
+	c.acquire(s,"springstep_boots");c.acquire(s,"pilgrim_boots")
+	s.Phase="shop";s.Shop=&Shop{Profile:"town",Item:"focus_wraps"}
+	original:=c.gear(s).Armor
+	if err:=c.shop(s,Action{Choice:"refine_item",Item:"springstep_boots"});err!=nil { t.Fatal(err) }
+	if c.gear(s).Armor[7]!=original[7]+1 || s.Gold!=94 { t.Fatal("armor refinement",s) }
+	before:=undoSnapshot(t,s)
+	if c.shop(s,Action{Choice:"refine_item",Item:"springstep_boots"})==nil || undoSnapshot(t,s)!=before { t.Fatal("repeat refinement") }
+	if err:=c.shop(s,Action{Choice:"trade_item",Item:"pilgrim_boots"});err!=nil { t.Fatal(err) }
+	if contains(s.Inventory,"pilgrim_boots") || !contains(s.Inventory,"focus_wraps") { t.Fatal("item exchange",s) }
+	old:=s.Gold
+	if err:=c.shop(s,Action{Choice:"sell",Item:"springstep_boots"});err!=nil { t.Fatal(err) }
+	if contains(s.Inventory,"springstep_boots") || contains(s.RefinedItems,"springstep_boots") || s.Equipped["boots"]!="" || s.Gold!=old+max(1,c.Items["springstep_boots"].Price/2) { t.Fatal("sale did not remove ownership/refinement",s) }
+	before=undoSnapshot(t,s)
+	if c.shop(s,Action{Choice:"sell",Item:"springstep_boots"})==nil || undoSnapshot(t,s)!=before { t.Fatal("double sale") }
+	c.acquire(s,"springstep_boots");c.acquire(s,"pilgrim_boots")
+	if err:=c.shop(s,Action{Choice:"trade_training",Item:"pilgrim_boots"});err!=nil { t.Fatal(err) }
+	if s.Phase!="reward" || s.Reward.Kind!="upgrade" || contains(s.Inventory,"pilgrim_boots") { t.Fatal("exchange for training") }
+	if err:=c.reward(s,Action{Card:s.Deck[0].ID});err!=nil || s.Phase!="shop" || !s.Deck[0].Upgraded { t.Fatal("training did not return to shop",err) }
+	if err:=c.shop(s,Action{Choice:"leave"});err!=nil { t.Fatal(err) }
+	if err:=c.effects(s,"replace:common:3");err!=nil { t.Fatal(err) }
+	n:=len(s.Deck)
+	id:=""
+	for _,candidate:=range s.Reward.Offers { if c.Abilities[candidate].LearnFace.allows(s.Face) { id=candidate;break } }
+	if id=="" { t.Fatal("no replacement offer") }
+	if err:=c.reward(s,Action{Ability:id});err!=nil || s.Reward==nil || s.Reward.Kind!="remove" { t.Fatal("no replacement removal",err) }
+	if err:=c.reward(s,Action{Card:s.Deck[0].ID});err!=nil || len(s.Deck)!=n { t.Fatal("replacement size",err) }
+	if err:=c.effects(s,"learn_special:guard:3");err!=nil { t.Fatal(err) }
+	if len(s.Reward.Offers)!=3 { t.Fatal("special offers",s.Reward) }
+	for _,id:=range s.Reward.Offers { if c.Abilities[id].Category!="guard" || c.Abilities[id].Rarity=="starter" { t.Fatal("wrong specialist offer",id) } }
+}
+
+func TestCampaignStatisticsAndLegacy(t *testing.T) {
+	c:=testCatalog(t);s:=c.newRun(3);e:=c.Encounters["bridge_toll_bully"]
+	s.Encounter=e.ID
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	f:=s.Combat
+	f.Player=Turn{Attack:Grid{3},Armor:Grid{2},Played:[]Played{{Card:Card{Ability:"straight_punch"},Cost:1}}}
+	f.Enemy=Turn{Attack:Grid{4}}
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if s.Stats.DamageDealt!=3 || s.Stats.DamageReceived!=2 || s.Stats.ArmorPrevented!=2 || s.Stats.EnergySaved!=1 || s.Stats.Techniques["straight_punch"]!=1 { t.Fatal("statistics",s.Stats) }
+	s.adjustGold(5);s.adjustGold(-2);s.adjustFace(2)
+	if s.Stats.GoldEarned!=5 || s.Stats.GoldSpent!=2 || s.Stats.HighestFace!=5 { t.Fatal("resource statistics",s.Stats) }
+	// Scores and sessions from different campaign rules cannot compete.
+	server:=&Server{catalog:c,dir:t.TempDir()}
+	id,err:=newSessionID();if err!=nil { t.Fatal(err) }
+	s.Mode=modeRanked;s.RulesVersion=0
+	if err=server.save(id,s);err!=nil { t.Fatal(err) }
+	got,err:=server.read(id)
+	if err!=nil || got.Mode!=modeLegacy || !got.Stats.Partial { t.Fatal("old ranked journey not migrated",err) }
+	if err=server.saveScores([]HighScore{{ID:"old",Ranked:true,RulesVersion:0,Score:294}});err!=nil { t.Fatal(err) }
+	scores,err:=server.readScores()
+	if err!=nil || len(scores)!=1 || scores[0].Ranked { t.Fatal("old score still ranked",scores,err) }
+}
+
+func TestDeathCanSubmitRankedScore(t *testing.T) {
+	c:=testCatalog(t);server:=&Server{catalog:c,dir:t.TempDir()};id,err:=newSessionID();if err!=nil {t.Fatal(err)}
+	s:=c.newRunWithMode(modeRanked,0);e:=c.Encounters["roadside_cutpurse"]
+	s.Encounter=e.ID;s.Revision=5
+	if err=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	s.Combat.Enemy=Turn{Attack:Grid{100}};s.Combat.Player=Turn{}
+	if err=c.endRound(s);err!=nil { t.Fatal(err) }
+	if err=server.save(id,s);err!=nil { t.Fatal(err) }
+	w:=securityRequest(server.handler(),"POST","/api/action",`{"type":"submit_score","revision":5,"initials":"ABC"}`,&http.Cookie{Name:cookieName,Value:id})
+	if w.Code!=200 { t.Fatal(w.Code,w.Body.String()) }
+	var view map[string]interface{}
+	if json.Unmarshal(w.Body.Bytes(),&view)!=nil || view["outcome"]!="Death" { t.Fatal("death response") }
+	scores,err:=server.readScores()
+	if err!=nil || len(scores)!=1 || scores[0].Outcome!="Death" || scores[0].Score!=0 || !scores[0].Ranked { t.Fatal(scores,err) }
+}

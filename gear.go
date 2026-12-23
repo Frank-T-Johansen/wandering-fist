@@ -86,7 +86,7 @@ func (c *Catalog) gear(s *Run) gearStats {
 		g.TravelHeal += i.TravelHeal
 		g.VictoryHeal += i.VictoryHeal
 		g.OpeningSynergy |= i.OpeningSynergy
-		g.Armor = g.Armor.add(i.Armor)
+		g.Armor = g.Armor.add(refinedArmor(i,contains(s.RefinedItems,id)))
 		if i.Renewing {
 			for n, a := range i.Armor { if a > 0 { g.RenewingArmor |= 1 << n } }
 		}

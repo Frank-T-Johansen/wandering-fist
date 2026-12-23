@@ -20,10 +20,13 @@ type ScoredEntry struct {
 	Name string `json:"name"`
 	Outcome string `json:"outcome"`
 	Points int `json:"points"`
+	Note string `json:"note,omitempty"`
 }
 
 type HighScore struct {
 	Ranked bool `json:"ranked"`
+	RulesVersion int `json:"rulesVersion,omitempty"`
+	Stats *JourneyStats `json:"stats,omitempty"`
 	ID string `json:"id"`
 	Initials string `json:"initials"`
 	Score int `json:"score"`
@@ -40,7 +43,7 @@ func journeyScore(run *Run) (int, []ScoredEntry) {
 	for i, entry := range run.Log {
 		p := 1
 		switch entry.Outcome {
-		case "Defeat": p = 0
+		case "Defeat","Death","Surrender": p = 0
 		case "Victory":
 			p = 3
 			if i == len(run.Log)-1 && run.Chapter == 4 && run.FinalResult == "Victory" {
@@ -48,8 +51,9 @@ func journeyScore(run *Run) (int, []ScoredEntry) {
 				p = 150
 			}
 		}
+		if i<len(run.EntryPoints) { p=run.EntryPoints[i] }
 		points += p
-		entries = append(entries, ScoredEntry{entry.Name,entry.Outcome,p})
+		entries = append(entries, ScoredEntry{Name:entry.Name,Outcome:entry.Outcome,Points:p,Note:run.EntryNotes[i]})
 	}
 	return points, entries
 }
@@ -78,6 +82,7 @@ func (s *Server) readScores() ([]HighScore,error) {
 	var scores []HighScore
 	e=json.NewDecoder(io.LimitReader(f,4*1024*1024)).Decode(&scores)
 	if scores==nil { scores=[]HighScore{} }
+	for i:=range scores { if scores[i].RulesVersion!=campaignRulesVersion { scores[i].Ranked=false } }
 	return scores,e
 }
 
@@ -98,7 +103,7 @@ func scoreID(id string,revision int) string {
 	return fmt.Sprintf("%x",sha256.Sum256([]byte(fmt.Sprintf("score:%s:%d",id,revision))))
 }
 func (s *Server) submitScore(id string, run *Run, initials string) error {
-	if run.Mode!=modeRanked { return errors.New("Unranked journey.") }
+	if run.Mode!=modeRanked || run.RulesVersion!=campaignRulesVersion { return errors.New("Unranked journey.") }
 	if run.Phase!="finished" || run.ScoreSubmitted { return errors.New("Only one score may be submitted per completed journey.") }
 	if !validInitials(initials) { return errors.New("Enter exactly three letters A–Z.") }
 	score,journey:=journeyScore(run)
@@ -108,14 +113,14 @@ func (s *Server) submitScore(id string, run *Run, initials string) error {
 	for _,entry:=range scores {
 		if entry.ID==key { run.ScoreSubmitted=true;return nil }
 	}
-	scores=append(scores,HighScore{Ranked:true,ID:key,Initials:strings.ToUpper(initials),Score:score,Outcome:run.Outcome,Date:time.Now().UTC().Format(time.RFC3339),Journey:journey})
+	scores=append(scores,HighScore{Ranked:true,RulesVersion:campaignRulesVersion,Stats:&run.Stats,ID:key,Initials:strings.ToUpper(initials),Score:score,Outcome:run.Outcome,Date:time.Now().UTC().Format(time.RFC3339),Journey:journey})
 	sort.SliceStable(scores,func(i,j int)bool{return scores[i].Score>scores[j].Score})
-	// Preserve separately ranked and legacy top lists. Old scores never
+	// Keep every existing legacy entry. Old scores never
 	// displace newly ranked journeys. Old files have Ranked=false.
 	kept:=scores[:0]
 	counts:=map[bool]int{}
 	for _,entry:=range scores {
-		if counts[entry.Ranked]<scoreLimit { kept=append(kept,entry);counts[entry.Ranked]++ }
+		if !entry.Ranked || counts[entry.Ranked]<scoreLimit { kept=append(kept,entry);counts[entry.Ranked]++ }
 	}
 	scores=kept
 	if e=s.saveScores(scores);e!=nil { return e }

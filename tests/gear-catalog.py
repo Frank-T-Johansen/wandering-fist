@@ -61,7 +61,21 @@ assert sum(int(i["hand_size"]) for i in items.values()) == 5
 assert sum(int(i["max_vitality"]) > 0 for i in items.values()) == 5
 
 gifts = fights = patterns = 0
+types = {"practice":0,"duel":0,"lethal":0}
+mercy = 0
 for row in encounters.values():
+    assert 1 <= int(row["option_a_points"]) <= 3
+    if row["option_b_label"]:
+        assert 1 <= int(row["option_b_points"]) <= 3
+    if row["kind"] == "combat":
+        assert row["fight_type"] in types and row["style"]
+        types[row["fight_type"]] += 1
+        if row["mercy"]:
+            assert row["fight_type"] == "duel" and row["forced_max_face"] == "3"
+            mercy += 1
+        assert row["objective"] in ("","flawless","swift","no_rare","three_rows","chain")
+    else:
+        assert not (row["fight_type"] or row["mercy"] or row["objective"])
     for col in ("win_or_a_effects","loss_effects","option_b_effects"):
         effects = row[col].split(";")
         for fx in effects:
@@ -86,3 +100,6 @@ for row in encounters.values():
 print(f"Validated {len(abilities)} abilities, {len(items)} items, "
       f"{len(encounters)} encounters, {gifts} costly fixed gifts, "
       f"{fights} fights and {patterns} legal enemy patterns.")
+
+assert types == {"practice":10,"duel":40,"lethal":5} and mercy==4
+print("Fight categories:",types,"mercy encounters:",mercy)

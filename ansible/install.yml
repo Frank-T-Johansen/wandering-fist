@@ -31,6 +31,8 @@
       - main.go
       - catalog.go
       - engine.go
+      - campaign.go
+      - campaign_test.go
       - gear.go
       - scores.go
       - public_state.go

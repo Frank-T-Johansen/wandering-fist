@@ -17,7 +17,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 157 || len(c.Encounters) != 110 || len(c.Items) != 27 {
+	if len(c.Abilities) != 157 || len(c.Encounters) != 116 || len(c.Items) != 27 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -243,7 +243,7 @@ func TestCombatSummary(t *testing.T) {
 	}{
 		{"proud apprentice screenshot", 20, 11, 11, 0, []int{2, 3, 2, 6}, []int{3, 2, 3, 1}, "Victory", false, true, 0, 0},
 		{"overkill and victory healing", 12, 8, 9, 0, []int{20}, []int{4}, "Victory", true, false, 0, 7},
-		{"double knockout and recovery", 4, 0, 6, 0, []int{18}, []int{7}, "Draw", false, false, 3, 5},
+		{"double knockout and recovery", 4, 0, 4, 0, []int{18}, []int{7}, "Draw", false, false, 3, 5},
 		{"timeout win while injured", 12, 5, 5, 5, []int{2, 2, 2, 2}, []int{1, 2, 2, 2}, "Victory", false, false, 0, 0},
 		{"timeout loss", 20, 11, 11, 12, []int{1, 0, 0, 0}, []int{3, 2, 3, 1}, "Defeat", false, false, 0, 0},
 	} {
@@ -251,6 +251,8 @@ func TestCombatSummary(t *testing.T) {
 			c := testCatalog(t)
 			s := c.newRun(1)
 			e := c.Encounters["the_proud_apprentice"]
+			// This fixture tests lasting duel damage, not practice restoration.
+			e.FightType="duel"
 			s.Vitality, s.Encounter = tc.start, e.ID
 			if tc.gear {
 				c.acquire(s, "crane_gloves")
@@ -383,7 +385,12 @@ func TestAllEncounters(t *testing.T) {
 func TestJourneys(t *testing.T) {
 	c := testCatalog(t)
 	r := rand.New(rand.NewSource(10))
+	lethals:=map[string]Encounter{}
+	for id,e:=range c.Encounters {
+		if e.FightType=="lethal" { lethals[id]=e;e.FightType="duel";c.Encounters[id]=e }
+	}
 	for seed := int64(0); seed < 100; seed++ {
+		if seed==50 { for id,e:=range lethals { c.Encounters[id]=e } }
 		s := c.newRun(seed)
 		seen := map[string]bool{}
 		for k := 0; k < 3000 && s.Phase != "finished"; k++ {
@@ -460,6 +467,8 @@ func TestJourneys(t *testing.T) {
 						a.Card = s.Deck[0].ID
 					}
 				}
+			case "mercy":
+				a = Action{Type:"mercy",Choice:"spare"}
 			case "shop":
 				a = Action{Type: "shop", Choice: "leave"}
 				if id:=s.Shop.Item; id!="" && !contains(s.Inventory,id) && s.Gold>=s.price(c.Items[id].Price) {
@@ -485,7 +494,9 @@ func TestJourneys(t *testing.T) {
 				t.Fatalf("invalid resources %+v", s)
 			}
 		}
-		if s.Phase != "finished" || len(s.Log) != 49 || s.Outcome == "" {
+		score,_:=journeyScore(s)
+		if s.Phase != "finished" || s.Outcome=="" || len(s.Log)>49 || (s.Outcome!="Death" && len(s.Log)!=49) ||
+			(s.Outcome=="Death" && (s.Vitality!=0 || s.Stats.CauseOfDeath=="")) || len(s.EntryPoints)!=len(s.Log) || score>294 {
 			t.Fatalf("incomplete journey %d %s %d", seed, s.Phase, len(s.Log))
 		}
 	}

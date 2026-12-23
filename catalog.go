@@ -223,6 +223,12 @@ type Encounter struct {
 	ForcedFace FaceRequirement `json:"forcedFace"`
 	EnemyEnergy int `json:"enemyEnergy"`
 	KnockoutOnly bool `json:"knockoutOnly"`
+	FightType string `json:"fightType,omitempty"`
+	Style string `json:"style,omitempty"`
+	APoints int `json:"aPoints"`
+	BPoints int `json:"bPoints"`
+	Mercy bool `json:"mercy,omitempty"`
+	Objective string `json:"objective,omitempty"`
 }
 type Catalog struct {
 	Artwork map[string]map[string]string `json:"artwork,omitempty"`
@@ -363,6 +369,17 @@ func loadCatalog() (c *Catalog, err error) {
 		}
 		e.ForcedFace, faceErr = parseFaceRequirement(m, "forced_")
 		if faceErr != nil { return faceErr }
+		e.FightType, e.Style, e.Objective = m["fight_type"], m["style"], m["objective"]
+		e.APoints, e.BPoints = num(m,"option_a_points"), num(m,"option_b_points")
+		e.Mercy = m["mercy"] == "true"
+		if e.APoints < 1 || e.APoints > 3 || (e.BLabel != "" && (e.BPoints < 1 || e.BPoints > 3)) {
+			return fmt.Errorf("encounter points must be 1–3")
+		}
+		if e.Kind == "combat" {
+			if !contains([]string{"practice","duel","lethal"},e.FightType) || e.Style=="" { return fmt.Errorf("missing fight type/style") }
+			if e.Objective!="" && !contains([]string{"flawless","swift","no_rare","three_rows","chain"},e.Objective) { return fmt.Errorf("unknown objective") }
+			if e.Mercy && (e.FightType!="duel" || e.Chapter=="final") { return fmt.Errorf("mercy requires a regular duel") }
+		} else if e.FightType!="" || e.Mercy || e.Objective!="" { return fmt.Errorf("combat options on event") }
 		e.EnemyEnergy = num(m, "enemy_energy")
 		if e.EnemyEnergy == 0 { e.EnemyEnergy = energy }
 		if m["knockout_only"] != "" {

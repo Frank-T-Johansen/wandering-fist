@@ -561,3 +561,17 @@ future draw order nor private random state is included in browser responses.
 The server validates actions and maintains a structured journal of attempts
 and visible outcomes for later score investigations. Legitimate automated
 play is not prohibited or detected.
+
+
+### Campaign consequences (v0.4.0)
+
+Encounter choices now show 1–3 victory points in laurel symbols. Practice
+bouts restore entry vitality; duels retain damage with bounded knockout
+recovery; lethal fights end the journey at zero vitality. Surrender requires
+and consumes 2 Face and earns zero points. Four guard fights offer a
+post-victory mercy choice: spare for Face and higher points or take loot.
+Optional combat objectives award one point up to the cap, otherwise Face.
+A final victory still awards 150. Low-Face recovery roads, specialist
+training from Chapters 2–3, gear selling/trades/refinement and public
+end-of-journey statistics expand the campaign. Existing ranked results
+are archived as legacy under the new rules version.

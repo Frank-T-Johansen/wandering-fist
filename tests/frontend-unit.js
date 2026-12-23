@@ -10,7 +10,7 @@ const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}
 const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,stats,openScores,leaderboard};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 const ability = {id:'tiger',name:'Tiger Prowl Stance',rarity:'common',category:'stance',cost:2,affinity:40,attack:zero(),defense:zero(),next:0,persistent:0,targetRule:'fixed',stanceSynergy:32,stanceAttack:40,stanceDefense:0,upgradeKind:'stance_attack',upgradeMask:16,flavor:'Maintain pressure.'};
 const strike = {...ability,id:'wide',name:'Wide Attack',category:'strike',stanceSynergy:0,stanceAttack:0,attack:[0,0,0,2,0,2,0,0,0]};
@@ -584,6 +584,34 @@ async function testScoreAndVitalityUI(){
     t.set(c,s);
     console.log('Victory points, initials UI, leaderboard, public journey escaping and vitality checks passed.');
 }
+function testCampaignUI(){
+    const e={...road,fightType:'lethal',style:'Bandit',aPoints:3,objective:'flawless'};
+    const evt={...road,id:'event',kind:'event',aLabel:'Take the reward',bLabel:'Decline',bCost:0,bEffects:'',aPoints:1,bPoints:3,forcedFace:{}};
+    t.set(c,{...s,roads:[],face:1,phase:'travel'});
+    assert.match(t.roadCard(e,true),/Lethal/);
+    assert.match(t.roadCard(e,true),/Zero vitality ends the journey/);
+    assert.match(t.roadCard(e,true),/Victory points on victory: 3/);
+    assert.match(t.roadCard(evt,true),/Victory points: 1/);
+    assert.match(t.roadCard(evt,true),/Victory points: 3/);
+    const fight={encounter:'watch',round:1,enemyVitality:13,player:{energy:3,attack:zero(),defense:zero(),played:[]},enemy:{attack:zero(),defense:zero(),played:[]},hand:[],drawCount:6,discardCount:0};
+    t.set(c,{...s,face:1,combat:{...fight,fightType:'lethal'},phase:'combat'});
+    assert.match(t.combat(),/data-action="surrender_prompt"[^>]*disabled/);
+    t.set(c,{...s,face:2,combat:{...fight,fightType:'duel'},phase:'combat'});
+    assert.doesNotMatch(t.combat(),/data-action="surrender_prompt"[^>]*disabled/);
+    const guard={...road,aPoints:2,mercy:true};
+    t.set({...c,encounters:{...c.encounters,watch:guard}},{...s,encounter:'watch',phase:'mercy'});
+    assert.match(t.mercy(),/Spare the guards/);
+    assert.match(t.mercy(),/Finish the guards and take the loot/);
+    assert.match(t.mercy(),/Victory points: 3/);
+    assert.match(t.journeyStatistics({wins:2,losses:1,techniques:{wide:7},causeOfDeath:'Bandit &amp; road'}),/Wide Attack · 7 plays/);
+    t.set(c,{...s,chapter:1,phase:'finished',mode:'ranked',outcome:'Death',vitality:0,deck:[card],log:[{name:'Bandit',outcome:'Death'}],entryPoints:[0],stats:{causeOfDeath:'Bandit',losses:1}});
+    assert.match(t.finished(),/You fell in a lethal encounter/);
+    assert.match(t.finished(),/Submit score/);
+    assert.match(t.finished(),/Cause of death: Bandit/);
+    t.set(c,s);
+    console.log('Campaign fight categories, laurels, surrender, mercy and death statistics UI checks passed.');
+}
+testCampaignUI();
 testThemes();
 testArtwork();
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

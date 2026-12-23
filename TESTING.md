@@ -228,3 +228,29 @@ a blank-seed journey is ranked and a numeric-seed journey is practice,
 inspect the browser's API response for draw counts but no future pile order,
 and check the `WF_AUDIT` entries with journalctl. Existing saves must
 remain available and old scores must be labelled legacy.
+
+
+## v0.4.0 — campaign consequences
+
+Added Go regressions for the three fight types, lethal timeout and double
+knockout, surrender Face threshold and one-time resolution, guard mercy
+selection, per-encounter points and objective bonuses, gear sales/exchanges/
+refinement, return to shop after trading for training, replacement and
+specialist learning, committed-round statistics, old rules-version handling,
+and ranked score submission after death. The automated 100-journey test
+retains 50 full-length journeys with lethal fights disabled in the fixture
+and exercises actual lethal rules in the remaining 50.
+
+The independent Python data checks validate all 157 techniques, 27 items,
+116 encounters and 168 fixed combat patterns with the previous energy and
+upgrade constraints. Offline Node tests cover new fight labels, laurel point
+indicators, surrender eligibility, mercy and death-statistics rendering
+alongside the previous tests. Go and live HTTP tests require the deployment
+host's compiler/runtime; the installer gates binary replacement on them.
+
+Suggested playtest: start a fresh unseeded journey, test a practice knockout,
+a nonlethal defeat, surrender at Face 2, sparing a guard at low Face, a lethal
+defeat and score submission. Verify each displayed laurel equals the actual
+score increase, and that trading/refinement are reflected in combat armor.
+Review lethal encounter frequency, point values and opponent difficulty
+after several human runs.

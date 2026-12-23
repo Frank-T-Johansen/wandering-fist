@@ -1,6 +1,6 @@
 # The Wandering Fist — browser prototype v0.2.5
 
-A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 110 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. All art is deliberately represented by clean card diagrams; the focus is the mechanics, not final artwork.
+A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. All art is deliberately represented by clean card diagrams; the focus is the mechanics, not final artwork.
 
 ## Architecture
 
@@ -98,12 +98,12 @@ To update the application, edit the archive's source or `data/*.csv`, then re-ru
 
 ## 3. Playing the prototype
 
-- Start a journey with an optional numeric seed. Travel presents three choices. Sixteen encounters are resolved per chapter, then one final challenge (49 total). Three chapter-specific decks contain 29, 29 and 31 encounters; a shared 18-card deck supplies one road on approximately 35% of draws. Unchosen roads are recycled only when their source pile empties; completed encounters never repeat. Three final challenges are offered separately. Existing pre-v0.2.3 saves retain the original four encounters per chapter.
+- Start a journey with an optional numeric seed. Travel presents three choices. Sixteen encounters are resolved per chapter, then one final challenge (49 total). Three chapter-specific decks contain 30, 31 and 33 encounters; a shared 19-card deck supplies one road on approximately 35% of draws. Unchosen roads are recycled only when their source pile empties; completed encounters never repeat. Three final challenges are offered separately. Existing pre-v0.2.3 saves retain the original four encounters per chapter.
 - In combat, the enemy's scripted sequence, total attack and defense are visible. Select cards from your normally six-card hand (plus equipped hand-size bonuses). All stance copies appear in the opening hand, occupying ordinary hand slots; if there are more stances than the normal hand size, take all of them. Later rounds draw normally. The green cost circle indicates a discounted card, and an outlined affinity cell identifies each matching zone. A zero-cost card can still be played with no energy left.
 - The compact combat screen places the fighter panels beside the synergy/armor grids on wider displays. The hand stays on one row and scrolls horizontally when necessary. Each card’s Info button opens the full card (including flavor, learning conditions and upgrades), even if it cannot currently be played. Shops and collections retain full-size cards.
 - Separate tracking grids show immediate, round-long and combat-long synergy and history-only target eligibility. Draw and discard counts appear below the hand. Flexible attack cards open a target chooser. The cumulative combat grids and live damage preview update after every action.
 - Undo the last played card any number of times before ending the round. Undo restores its hand position, energy, attack, defense, and all synergy masks. It also survives a reload. Beginning with v0.3.0, a legacy unresolved combat round is restored to its starting hand and energy under the new rules. Older played cards without a stored hand position return at the end of the hand.
-- Play stances for a single combat-long synergy zone and a +1 defense or conditional attack bonus in marked zones. Played stances leave the draw cycle until combat ends; only the latest stance is active; replaced stances remain exhausted until the next fight. Undo restores stance effects before commitment. End the round when ready; damage is simultaneous. If both fighters survive, the next round begins. Defeats incur encounter consequences rather than ending the journey prematurely. Opponents consistently begin with the first of their fixed cyclic patterns. Final challenges require a knockout and have 40–44 vitality, eight enemy energy and eight rounds.
+- Play stances for a single combat-long synergy zone and a +1 defense or conditional attack bonus in marked zones. Played stances leave the draw cycle until combat ends; only the latest stance is active; replaced stances remain exhausted until the next fight. Undo restores stance effects before commitment. End the round when ready; damage is simultaneous. If both fighters survive, the next round begins. Practice and duels allow survival after defeats; a lethal knockout ends the journey. The fight type, objective and point reward are shown before accepting. Opponents consistently begin with the first of their fixed cyclic patterns. Final challenges require a knockout and have 40–44 vitality, eight enemy energy and eight rounds.
 - Face limits are inclusive. Authorities can force a fight at Face 0–3 and bandits at Face 7–10; when multiple forced fights appear, only those fights are selectable. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
 - Energy starts at the equipped regeneration amount (3 unarmored), capped at maximum (4 unarmored); each subsequent round adds regenerated energy to unspent energy, capped at maximum. Energy equipment can increase either value. Chapter 2 opponents now use seven energy and Chapter 3 opponents eight, with stronger fixed sequences containing respectively one and two upgraded attacking techniques per round. Chapter 1, shared encounters and final boss scripts are unchanged.
 - Equip up to one item per slot: boots, pants, gloves, chest and helmet. Equipment acquired with no item in that slot auto-equips; other gear remains in inventory until equipped between combats. Armor adds defense by zone. If damage gets through that zone, its ordinary armor wears out for the remainder of combat; renewing rare armor does not. All armor refreshes at the next combat.
@@ -275,3 +275,58 @@ limits follow the server's existing journald configuration. Review those
 settings and disk space as traffic grows. Nginx access logs remain separate
 and can be used for connection/IP investigations. Keep the journal and private
 save backups restricted to administrators.
+
+
+### v0.4.0 — choices and consequences
+
+The 55 combat encounters are now divided into 10 practice bouts, 40 duels
+(including the three final challenges), and 5 lethal encounters. Practice
+restores entry vitality after resolution and never grants healing above it.
+Duel knockout recovery is min(6, entry vitality); normal damage persists.
+Lethal encounters are knockout-only: at zero vitality the journey ends, even
+on a simultaneous knockout. Surviving the round limit without a knockout is
+a defeat, not death. A player with at least 2 Face may surrender any fight
+before committing another round; surrender costs 2 Face, forfeits rewards
+and earns zero points. There is no additional loss penalty. Death and
+surrender are recorded explicitly in the journey.
+
+Encounter CSV columns fight_type, style, option_a_points, option_b_points,
+mercy and objective specify risk, fighting style and the point rewards. A
+regular resolved encounter yields at most three points. Options that give up
+resources or more lucrative rewards tend to score higher. Combat victory
+awards the displayed points; a successful optional objective grants +1
+point up to the cap, otherwise +1 Face. Objectives never grant bonus gold.
+Surviving draws give one, defeats/surrenders/death zero, and final victory
+150 points (>48 × 3). The four reputation-triggered watch encounters offer
+a post-victory fork: spare the guards for +1 Face and 3 points, or finish
+them for the listed loot and fewer points. These remain nonlethal to
+the player, avoiding a forced-death spiral at low Face.
+
+Six additional travel cards introduce redemption, service, low-Face
+training and specialized schools. Later lessons may allow forgetting one
+card after learning. Five named opponents have more differentiated fixed
+patterns, including a defensive turtle opening. Enemy energy and upgrade
+constraints remain unchanged; the pattern validator checks all 168 scripts.
+
+Shops buy equipment for half its listed base price, rounded down (minimum
+1); selling equipped gear removes it from its slot and clamps vitality to
+the new maximum. Spare equipment can be exchanged toward the item in stock
+using this same credit. Town and capital merchants can exchange spare gear
+for one technique refinement, or refine owned armor once per item for 6
+gold (5 at high Face). Refinement strengthens the first existing armor zone
+by one, retaining its wear-out/renewing behavior. Selling/trading the item
+removes the refinement. Consumables are intentionally not included.
+
+Journey results and ranked score details include per-encounter points and
+notes, wins/draws/losses/surrenders, vitality damage dealt/received, committed
+technique play counts, energy saved through synergies, damage prevented by
+armor, highest Face, gold earned/spent, and cause of death. Undo does not
+count uncommitted actions. Damage totals include practice damage. The new
+ranked scoring rules use a new rules-version marker: previous scores remain
+in the legacy table, old saves can continue but are unranked (statistics
+are partial), and an already-started old fight keeps its nonlethal rules.
+Start a new random journey for a comparable ranked score.
+
+The six new encounter cards still need individual illustrations. Existing
+artwork, light/dark modes and all previously released techniques/items are
+preserved.

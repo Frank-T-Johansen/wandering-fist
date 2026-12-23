@@ -159,6 +159,10 @@ type RoundResult struct {
 	Summary        *FightSummary `json:"summary,omitempty"`
 }
 type Combat struct {
+	FightType string `json:"fightType,omitempty"`
+	UsedRare bool `json:"usedRare,omitempty"`
+	BlockedRows int `json:"blockedRows,omitempty"`
+	LongestChain int `json:"longestChain,omitempty"`
 	Encounter     string       `json:"encounter"`
 	Round         int          `json:"round"`
 	Pattern       int          `json:"pattern"`
@@ -184,6 +188,7 @@ type Combat struct {
 	Last          *RoundResult `json:"last,omitempty"`
 }
 type Reward struct {
+	ForgetAfter bool `json:"forgetAfter,omitempty"`
 	Kind   string   `json:"kind"`
 	Offers []string `json:"offers"`
 	Count  int      `json:"count"`
@@ -205,6 +210,12 @@ const (
 )
 
 type Run struct {
+	RulesVersion int `json:"rulesVersion,omitempty"`
+	EntryPoints []int `json:"entryPoints,omitempty"`
+	EntryNotes map[int]string `json:"entryNotes,omitempty"`
+	Stats JourneyStats `json:"stats"`
+	RefinedItems []string `json:"refinedItems,omitempty"`
+	MercyBonus int `json:"mercyBonus,omitempty"`
 	Mode string `json:"mode,omitempty"`
 	AuditID string `json:"auditId,omitempty"`
 	Version       int          `json:"version"`
@@ -273,7 +284,7 @@ func (c *Catalog) newRun(seed int64) *Run {
 	return c.newRunWithMode(modePractice, seed)
 }
 func (c *Catalog) newRunWithMode(mode string, seed int64) *Run {
-	s := &Run{Version: 2, Mode: mode, Inventory: []string{}, Equipped: map[string]string{}, Seed: seed, Chapter: 1, ChapterLength: encountersPerChapter, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
+	s := &Run{Version: 2, RulesVersion: campaignRulesVersion, Mode: mode, Stats: JourneyStats{HighestFace:3, Techniques:map[string]int{}}, Inventory: []string{}, Equipped: map[string]string{}, Seed: seed, Chapter: 1, ChapterLength: encountersPerChapter, Gold: 12, Face: 3, Vitality: maxVitality, Deck: []Card{}, Log: []Entry{}, Messages: []string{}}
 	for _, id := range c.AbilityOrder {
 		for n := 0; n < c.Abilities[id].Starter; n++ {
 			s.add(id)
@@ -431,7 +442,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	if s.Gold < cost {
 		return errors.New("Not enough gold.")
 	}
-	s.Gold -= cost
+	s.adjustGold(-cost)
 	s.Encounter = id
 	c.discardRoads(s, id)
 	s.LastFight = nil
@@ -439,11 +450,13 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	if e.Kind == "combat" {
 		return c.startCombat(s, e)
 	}
-	s.Log = append(s.Log, Entry{e.Name, label})
+	points:=e.APoints
+	if choice=="b" { points=e.BPoints }
+	s.record(e.Name,label,max(1,points),"")
 	return c.effects(s, fx)
 }
 func (c *Catalog) startCombat(s *Run, e Encounter) error {
-	f := &Combat{Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, StartEnemyVitality: e.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
+	f := &Combat{FightType: e.FightType, Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, StartEnemyVitality: e.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
 	g := c.gear(s)
 	f.MaxEnergy, f.RegenEnergy, f.HandSize = g.MaxEnergy, g.RegenEnergy, g.HandSize
 	f.Armor, f.RenewingArmor, f.OpeningSynergy = g.Armor, g.RenewingArmor, g.OpeningSynergy
@@ -565,6 +578,7 @@ func (c *Catalog) endRound(s *Run) error {
 	f.EnemyVitality = max(0, enemyBefore-de)
 	result := &RoundResult{Round: f.Round, ToPlayer: gp, ToEnemy: ge, PlayerDamage: dp, EnemyDamage: de, PlayerVitality: s.Vitality, EnemyVitality: f.EnemyVitality}
 	f.Last = result
+	c.recordRound(s,f,playerBefore,enemyBefore,result)
 	f.wearArmor(gp)
 	s.LastFight = result
 	s.msg(fmt.Sprintf("Round %d: dealt %d, received %d damage.", f.Round, de, dp))
@@ -574,7 +588,7 @@ func (c *Catalog) endRound(s *Run) error {
 		outcome := "Defeat"
 		if f.EnemyVitality == 0 && s.Vitality == 0 {
 			outcome = "Draw"
-		} else if !e.KnockoutOnly && s.Vitality > 0 && f.EnemyVitality > 0 {
+		} else if !e.KnockoutOnly && f.FightType!="lethal" && s.Vitality > 0 && f.EnemyVitality > 0 {
 			a := (e.Vitality - f.EnemyVitality) * c.gear(s).MaxVitality
 			b := (f.StartVitality - s.Vitality) * e.Vitality
 			win = a > b
@@ -603,25 +617,8 @@ func (c *Catalog) endRound(s *Run) error {
 			PlayerOverkill: max(0, dp-playerBefore),
 			EnemyOverkill: max(0, de-enemyBefore),
 		}
-		fx := e.Loss
-		if win {
-			fx = e.AEffects
-			if heal := c.gear(s).VictoryHeal; heal > 0 && s.Vitality < c.gear(s).MaxVitality {
-				old := s.Vitality
-				s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+heal)
-				s.msg(fmt.Sprintf("Equipment restores %d vitality after victory.", s.Vitality-old))
-			}
-		} else if s.Vitality == 0 {
-			s.Vitality = 6
-			s.msg("You recover to 6 vitality after being defeated.")
-		}
-		s.Log = append(s.Log, Entry{e.Name, outcome})
-		s.msg(e.Name + " — " + outcome)
-		s.Combat = nil
-		if s.Chapter == 4 {
-			s.FinalResult = outcome
-		}
-		return c.effects(s, fx)
+		return c.resolveFight(s,e,f,outcome)
+
 	}
 	for _, p := range f.Player.Played {
 		if c.ability(p.Card).Category == "stance" {
@@ -658,7 +655,7 @@ func (c *Catalog) validateEffect(t string) error {
 		if e != nil || ((p[0] == "heal" || p[0] == "upgrade" || p[0] == "remove") && n < 1) {
 			return bad
 		}
-	case "learn":
+	case "learn","replace":
 		if len(p) != 3 || !contains([]string{"common", "uncommon", "rare"}, p[1]) {
 			return bad
 		}
@@ -666,6 +663,9 @@ func (c *Catalog) validateEffect(t string) error {
 		if e != nil || n < 1 {
 			return bad
 		}
+	case "learn_special":
+		if len(p)!=3 || !contains([]string{"strike","guard","movement","hybrid","form","setup","stance"},p[1]) { return bad }
+		n,e:=strconv.Atoi(p[2]); if e!=nil || n<1 || n>8 { return bad }
 	case "learn_named":
 		if len(p) != 2 || c.Abilities[p[1]].ID == "" {
 			return bad
@@ -720,19 +720,21 @@ func (c *Catalog) advanceEffects(s *Run) error {
 		switch p[0] {
 		case "gold":
 			old := s.Gold
-			s.Gold = max(0, s.Gold+n)
+			s.adjustGold(n)
 			s.msg(fmt.Sprintf("Gold %+d", s.Gold-old))
 		case "face":
 			old := s.Face
-			s.Face = max(0, min(10, s.Face+n))
+			s.adjustFace(n)
 			s.msg(fmt.Sprintf("Face %+d", s.Face-old))
 		case "heal":
 			old := s.Vitality
 			s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+n)
 			s.msg(fmt.Sprintf("Vitality +%d", s.Vitality-old))
-		case "learn":
+		case "learn","replace","learn_special":
 			k, _ := strconv.Atoi(p[2])
-			s.Reward = &Reward{Kind: "learn", Offers: c.rewardOffers(s, p[1], k), Count: 1}
+			var offers []string
+			if p[0]=="learn_special" { offers=c.specialOffers(s,p[1],k) } else { offers=c.rewardOffers(s,p[1],k) }
+			s.Reward = &Reward{Kind:"learn", Offers:offers, Count:1, ForgetAfter:p[0]=="replace"}
 			s.Phase = "reward"
 			return nil
 		case "learn_named":
@@ -809,6 +811,7 @@ func (c *Catalog) reward(s *Run, a Action) error {
 			}
 			s.add(a.Ability)
 			s.msg("Learned " + c.Abilities[a.Ability].Name)
+			if r.ForgetAfter { s.Reward=&Reward{Kind:"remove",Count:1};return nil }
 		case "upgrade", "remove":
 			if err := c.changeCard(s, r.Kind, a.Card); err != nil {
 				return err
@@ -820,6 +823,7 @@ func (c *Catalog) reward(s *Run, a Action) error {
 		}
 	}
 	s.Reward = nil
+	if s.Shop!=nil { s.Phase="shop";return nil }
 	return c.advanceEffects(s)
 }
 func (s *Run) price(base int) int {
@@ -833,6 +837,7 @@ func (c *Catalog) shop(s *Run, a Action) error {
 		return errors.New("No shop available.")
 	}
 	sh := s.Shop
+	if contains([]string{"sell","trade_item","trade_training","refine_item"},a.Choice) { return c.gearService(s,a) }
 	if a.Choice == "leave" {
 		s.Shop = nil
 		return c.advanceEffects(s)
@@ -886,7 +891,7 @@ func (c *Catalog) shop(s *Run, a Action) error {
 		s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+6)
 		s.msg("Recovered vitality.")
 	}
-	s.Gold -= price
+	s.adjustGold(-price)
 	sh.Used = append(sh.Used, key)
 	return nil
 }
@@ -948,6 +953,10 @@ func (c *Catalog) act(s *Run, a Action) error {
 		return c.undo(s)
 	case "end_round":
 		return c.endRound(s)
+	case "surrender":
+		return c.surrender(s)
+	case "mercy":
+		return c.mercy(s,a.Choice)
 	case "reward":
 		return c.reward(s, a)
 	case "shop":
@@ -961,7 +970,7 @@ func (c *Catalog) act(s *Run, a Action) error {
 		c.discardRoads(s, "")
 		s.LastFight = nil
 		s.Encounter = ""
-		s.Log = append(s.Log, Entry{"Uneventful road", "Passed"})
+		s.record("Uneventful road","Passed",1,"")
 		s.msg("You continue without an encounter.")
 		s.Phase = "aftermath"
 		return nil

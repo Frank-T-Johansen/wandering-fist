@@ -284,3 +284,21 @@
 .score-table th,.journey-table th{font-size:.8rem;text-align:left;padding:.45rem;color:var(--muted)}
 .score-table td,.journey-table td{border-bottom:1px solid var(--line);padding:.45rem}
 .score-table button{font-weight:750;font-size:1.05rem}
+
+/* Encounter risk and victory-point choices. Keep the score art independent
+   of the button text, so 150 points never obscure the labels. */
+.option-choice{display:flex;align-items:center;gap:.45rem}
+.option-choice>button,.option-choice>.reference-option{flex:1;min-width:0}
+.point-mark{display:inline-grid;place-items:center;position:relative;flex:0 0 2.8rem;width:2.8rem;height:2rem;color:var(--ink)}
+.point-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(1.4);filter:var(--art-filter);pointer-events:none}
+.point-mark strong{position:relative;font-size:.86rem;font-variant-numeric:tabular-nums}
+.fight-kind{white-space:nowrap;font-weight:750}
+.fight-kind span{font-size:1em;filter:grayscale(1)}
+.fight-kind.safe{color:var(--green)}
+.fight-kind.serious{color:var(--gold)}
+.fight-kind.dangerous{color:var(--red)}
+.opponent-style,.combat-objective{font-size:.75rem}
+.combat-objective{color:var(--gold)}
+.gear-services{display:grid;gap:.35rem;margin-top:.4rem}
+.journey-statistics{margin:1rem 0}
+.journey-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.45rem;margin:.55rem 0}

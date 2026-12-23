@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.1
+# The Wandering Fist — browser prototype v0.4.2
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -104,7 +104,7 @@ To update the application, edit the archive's source or `data/*.csv`, then re-ru
 - Separate tracking grids show immediate, round-long and combat-long synergy and history-only target eligibility. Draw and discard counts appear below the hand. Flexible attack cards open a target chooser. The cumulative combat grids and live damage preview update after every action.
 - Undo the last played card any number of times before ending the round. Undo restores its hand position, energy, attack, defense, and all synergy masks. It also survives a reload. Beginning with v0.3.0, a legacy unresolved combat round is restored to its starting hand and energy under the new rules. Older played cards without a stored hand position return at the end of the hand.
 - Play stances for a single combat-long synergy zone and a +1 defense or conditional attack bonus in marked zones. Played stances leave the draw cycle until combat ends; only the latest stance is active; replaced stances remain exhausted until the next fight. Undo restores stance effects before commitment. End the round when ready; damage is simultaneous. If both fighters survive, the next round begins. Practice and duels allow survival after defeats; a lethal knockout ends the journey. The fight type, objective and point reward are shown before accepting. Opponents consistently begin with the first of their fixed cyclic patterns. Final challenges require a knockout and have 40–44 vitality, eight enemy energy and eight rounds.
-- Face limits are inclusive. Authorities can force a fight at Face 0–3 and bandits at Face 7–10; when multiple forced fights appear, only those fights are selectable. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
+- Face limits are inclusive. Authorities can force a fight at Face 0–3 and bandits at Face 7–10; when multiple forced encounters appear, only those cards are selectable. The four authority encounters allow a bribe (3 gold, -1 Face, minimum 0; 2 victory points) at Face 0–3. The four reputation-triggered bandit encounters offer a free shared meal (+2 vitality, capped at maximum; 1 victory point) at Face 0–6 and 0–2 gold. These alternatives resolve without combat. Other forced encounters still take priority. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
 - Energy starts at the equipped regeneration amount (3 unarmored), capped at maximum (4 unarmored); each subsequent round adds regenerated energy to unspent energy, capped at maximum. Energy equipment can increase either value. Chapter 2 opponents now use seven energy and Chapter 3 opponents eight, with stronger fixed sequences containing respectively one and two upgraded attacking techniques per round. Chapter 1, shared encounters and final boss scripts are unchanged.
 - Equip up to one item per slot: boots, pants, gloves, chest and helmet. Equipment acquired with no item in that slot auto-equips; other gear remains in inventory until equipped between combats. Armor adds defense by zone. If damage gets through that zone, its ordinary armor wears out for the remainder of combat; renewing rare armor does not. All armor refreshes at the next combat.
 - Five items, including common Cloth Hand Wraps and Woven Headband, each add one card to every draw, instead of an energy bonus. Some items restore vitality while travelling (no bare-character regeneration) or after victory, or grant a round-long synergy square in the opening round. The existing four-point chapter recovery remains.
@@ -337,3 +337,15 @@ completed in v0.4.1.
   fight has correctly ended in death, with a complete zero-point result.
 - The six encounters added in v0.4.0 have their own illustrations.
 - No combat, progression or scoring balance changes.
+
+
+### v0.4.2 — reputation encounter alternatives
+
+- Low-reputation, poor travellers may share a meal with the bandits.
+- A bribe can resolve an authority challenge without fighting. Forced-road
+  selection still applies and the final challenges remain combat-only.
+- Choice requirements, costs and effects are checked on the server and shown
+  on the encounter cards and in the reference catalogue.
+- Both alternatives are recorded in the journey log with their own points,
+  without increasing combat statistics. Existing ranked scores and saved
+  journeys remain compatible.

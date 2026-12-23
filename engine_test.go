@@ -347,6 +347,7 @@ func TestAllEncounters(t *testing.T) {
 			req := e.AFace
 			if choice == "b" {
 				req = e.BFace
+				if e.BMaxGold != nil { s.Gold = min(s.Gold, *e.BMaxGold) }
 			}
 			for face := 0; face <= 10; face++ {
 				if req.allows(face) {

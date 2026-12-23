@@ -264,3 +264,18 @@ handles guard mercy decisions. The existing strict artwork-coverage test is
 unchanged and covers all six additional campaign encounters. The independent
 Python catalogue check now also validates every required WebP file and its
 header before deployment, even on workstations without a Go compiler.
+
+
+## v0.4.2 — reputation encounter alternatives
+
+`TestReputationEncounterAlternatives` checks Face 0–10 and gold 0–4
+for all eight affected encounters, including the healing cap, Face floor,
+one-time points, gold spent statistics and server rejection without state
+mutation. Forced-road bypass and multiple forced authority choices are
+also covered. The exhaustive encounter test now respects option B's gold
+ceiling when setting up a legal choice.
+
+`node tests/frontend-unit.js` verifies the same eligibility boundaries,
+forced-road precedence, disabled buttons and noncombat reward rendering.
+`python3 tests/gear-catalog.py` verifies the eight data rows and their
+point values, and rejects noncombat alternatives on final challenges.

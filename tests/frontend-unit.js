@@ -27,6 +27,41 @@ assert.doesNotMatch(t.travel(),/skip_road/);
 s.face=5;
 assert(t.roadAvailable(c.encounters.shop,'a'));
 assert.doesNotMatch(t.travel(),/Unavailable during a forced challenge/);
+// Noncombat alternatives on combat cards: use the same inclusive boundaries
+// as the backend, and do not display win/loss effects for the alternative.
+{
+    const bribe={...road,bLabel:'Bribe the officials',bCost:3,bFace:{max:3},bEffects:'face:-1',bPoints:2,mercy:true,fightType:'duel'};
+    const robbers={...road,id:'robbers',name:'Wayside Robbers',forcedFace:{min:7},bLabel:'Share a meal with the bandits',bCost:0,bFace:{max:6},bMaxGold:2,bEffects:'heal:2',bPoints:1,fightType:'lethal'};
+    const altCatalog={...c,encounters:{...c.encounters,watch:bribe,robbers}};
+    const altState={...s,roads:['watch','robbers','shop']};
+    t.set(altCatalog,altState);
+    for(let face=0;face<=10;face++)for(let gold=0;gold<=4;gold++){
+        altState.face=face;altState.gold=gold;
+        assert.equal(t.roadAvailable(bribe,'b'),face<=3&&gold>=3);
+        assert.equal(t.roadAvailable(robbers,'b'),face>=4&&face<7&&gold<3);
+    }
+    altState.face=3;altState.gold=3;
+    assert.match(t.travel(),/Bribe the officials · 3 gold/);
+    const bribeHtml=t.roadCard(bribe).split('Bribe the officials')[1];
+    assert.match(bribeHtml,/-1 Face/);
+    assert.doesNotMatch(bribeHtml,/Non-win:|Win:|Or spare the guards/);
+    altState.face=6;altState.gold=2;
+    const mealHtml=t.roadCard(robbers).split('Share a meal with the bandits')[1];
+    assert.match(mealHtml,/Requires 2 gold or less/);
+    assert.match(mealHtml,/Recover 2 vitality/);
+    assert.doesNotMatch(mealHtml,/Non-win:|Win:|Knockout ends your journey/);
+    altState.gold=3;
+    assert.match(t.roadCard(robbers),/Locked · Requires 2 gold or less/);
+    assert.match(t.roadCard(robbers),/data-choice="b"\s+disabled/);
+    assert.match(t.roadCard(robbers,true),/Requires 2 gold or less/);
+    assert.doesNotMatch(t.roadCard(robbers,true),/data-action=|Locked ·/);
+    altState.face=0;altState.gold=2;
+    assert.match(t.roadCard(bribe),/Not enough gold/);
+    altState.roads=['robbers','shop'];
+    assert(t.roadAvailable(robbers,'b')); // No forced watch present.
+    assert(!t.roadAvailable({...robbers,chapter:'final'},'b'));
+    t.set(c,s);
+}
 const card={id:1,ability:'tiger',upgraded:true};
 assert.equal(t.actual(card).stanceAttack,56);
 const player={energy:4,attack:[0,0,0,2,0,0,0,0,0],defense:zero(),immediate:0,persistent:32,history:32,stanceSynergy:32,stanceAttack:40,stanceDefense:448,played:[]};
@@ -221,7 +256,7 @@ async function testEncounterCompletion(){
     nav('encounter-catalog');
     assert.match(appElement.innerHTML,/All encounters · 4 designs/);
     assert.match(appElement.innerHTML,/class="encounter-art"/);
-    assert.match(appElement.innerHTML,/Forced fight at Face 3 or below/);
+    assert.match(appElement.innerHTML,/Forced challenge at Face 3 or below/);
     assert.match(appElement.innerHTML,/Requires Face 2\+/);
     assert.match(appElement.innerHTML,/Accept the public humiliation · Free/);
     assert.match(appElement.innerHTML,/Breathing Vest/);

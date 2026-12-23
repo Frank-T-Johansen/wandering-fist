@@ -384,7 +384,8 @@ func (e Encounter) canChoose(s *Run, choice string) bool {
 	case "a":
 		return e.ACost <= s.Gold && e.AFace.allows(s.Face)
 	case "b":
-		return e.Kind != "combat" && e.BLabel != "" && e.BCost <= s.Gold && e.BFace.allows(s.Face)
+		return e.Chapter != "final" && e.BLabel != "" && e.BCost <= s.Gold && e.BFace.allows(s.Face) &&
+			(e.BMaxGold == nil || s.Gold <= *e.BMaxGold)
 	default:
 		return false
 	}
@@ -429,9 +430,9 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 		return errors.New("This road is not available.")
 	}
 	e := c.Encounters[id]
-	if c.hasForcedRoad(s) && !e.forced(s.Face) { return errors.New("You must choose one of the forced fights.") }
+	if c.hasForcedRoad(s) && !e.forced(s.Face) { return errors.New("You must choose one of the forced encounters.") }
 	cost, fx, label, requirement := e.ACost, e.AEffects, e.ALabel, e.AFace
-	if choice == "b" && e.BLabel != "" && e.Kind != "combat" {
+	if choice == "b" && e.BLabel != "" && e.Chapter != "final" {
 		cost, fx, label, requirement = e.BCost, e.BEffects, e.BLabel, e.BFace
 	} else if choice != "a" {
 		return errors.New("Invalid encounter option.")
@@ -442,12 +443,15 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	if s.Gold < cost {
 		return errors.New("Not enough gold.")
 	}
+	if choice == "b" && e.BMaxGold != nil && s.Gold > *e.BMaxGold {
+		return fmt.Errorf("This option requires %d gold or less.", *e.BMaxGold)
+	}
 	s.adjustGold(-cost)
 	s.Encounter = id
 	c.discardRoads(s, id)
 	s.LastFight = nil
 	s.msg(e.Name + ": " + label)
-	if e.Kind == "combat" {
+	if e.Kind == "combat" && choice == "a" {
 		return c.startCombat(s, e)
 	}
 	points:=e.APoints

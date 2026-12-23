@@ -140,3 +140,89 @@ func TestDeathCanSubmitRankedScore(t *testing.T) {
 	scores,err:=server.readScores()
 	if err!=nil || len(scores)!=1 || scores[0].Outcome!="Death" || scores[0].Score!=0 || !scores[0].Ranked { t.Fatal(scores,err) }
 }
+
+func TestReputationEncounterAlternatives(t *testing.T) {
+	c := testCatalog(t)
+	bandits := []string{"bandits_village", "bandits_county", "bandits_provincial", "wayside_robbers"}
+	officials := []string{"patrol_village", "patrol_county", "patrol_provincial", "roadside_sparrer"}
+	for _, group := range []struct {
+		ids []string
+		meal bool
+	}{
+		{bandits, true},
+		{officials, false},
+	} {
+		for _, id := range group.ids {
+			t.Run(id, func(t *testing.T) {
+				e := c.Encounters[id]
+				for face := 0; face <= 10; face++ {
+					for gold := 0; gold <= 4; gold++ {
+						s := c.newRun(1)
+						s.Roads = []string{id, "bridge_toll_bully"}
+						s.Face, s.Gold, s.Vitality = face, gold, 19
+						want := face <= 3 && gold >= 3
+						if group.meal {
+							want = face < 7 && gold < 3
+						}
+						if !c.roadChoiceAllowed(s, id, "a") || c.roadChoiceAllowed(s, id, "b") != want {
+							t.Fatalf("face=%d gold=%d: wrong road eligibility", face, gold)
+						}
+						before := undoSnapshot(t, s)
+						err := c.act(s, Action{Type: "encounter", Encounter: id, Choice: "b"})
+						if !want {
+							if err == nil || undoSnapshot(t, s) != before {
+								t.Fatalf("face=%d gold=%d: rejected alternative changed state", face, gold)
+							}
+							continue
+						}
+						if err != nil {
+							t.Fatal(err)
+						}
+						if s.Phase != "aftermath" || s.Combat != nil || s.Reward != nil || s.LastFight != nil || len(s.Roads) != 0 ||
+							len(s.Log) != 1 || s.Log[0].Name != e.Name || s.Log[0].Outcome != e.BLabel || len(s.EntryPoints) != 1 || s.EntryPoints[0] != e.BPoints ||
+							s.Stats.Wins != 0 || s.Stats.Losses != 0 || s.Stats.Draws != 0 {
+							t.Fatalf("alternative did not resolve as a noncombat encounter: %+v", s)
+						}
+						if group.meal {
+							if s.Gold != gold || s.Face != face || s.Vitality != 20 || s.EntryPoints[0] != 1 {
+								t.Fatal("incorrect meal effects or healing cap", s)
+							}
+						} else if s.Gold != gold-3 || s.Face != max(0, face-1) || s.Vitality != 19 || s.EntryPoints[0] != 2 || s.Stats.GoldSpent != 3 {
+							t.Fatal("incorrect bribe effects", s)
+						}
+						if c.act(s, Action{Type: "encounter", Encounter: id, Choice: "b"}) == nil {
+							t.Fatal("resolved alternative could be repeated")
+						}
+					}
+				}
+			})
+		}
+	}
+	// A meal heals exactly two when there is room, but cannot bypass a
+	// different encounter that is forced by the player's low Face.
+	s := c.newRun(1)
+	s.Roads = []string{"bandits_village", "patrol_village"}
+	s.Face, s.Gold, s.Vitality = 3, 2, 10
+	before := undoSnapshot(t, s)
+	if c.roadChoiceAllowed(s, "bandits_village", "b") ||
+		c.act(s, Action{Type: "encounter", Encounter: "bandits_village", Choice: "b"}) == nil ||
+		c.act(s, Action{Type: "skip_road"}) == nil || undoSnapshot(t, s) != before {
+		t.Fatal("meal bypassed a forced encounter")
+	}
+	s.Face = 4
+	if err := c.act(s, Action{Type: "encounter", Encounter: "bandits_village", Choice: "b"}); err != nil || s.Vitality != 12 {
+		t.Fatal("meal failed to heal exactly two", err)
+	}
+	// Of several forced authority encounters, bribing either is legal.
+	s = c.newRun(1)
+	s.Roads = []string{"patrol_village", "roadside_sparrer", "bridge_toll_bully"}
+	s.Face, s.Gold = 0, 3
+	if !c.hasForcedRoad(s) || !c.roadChoiceAllowed(s, "patrol_village", "b") ||
+		!c.roadChoiceAllowed(s, "roadside_sparrer", "b") ||
+		c.roadChoiceAllowed(s, "bridge_toll_bully", "a") {
+		t.Fatal("wrong forced bribe eligibility")
+	}
+	if err := c.act(s, Action{Type: "encounter", Encounter: "roadside_sparrer", Choice: "b"}); err != nil || s.Face != 0 || s.Gold != 0 {
+		t.Fatal("bribe failed at Face zero", err)
+	}
+}

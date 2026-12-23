@@ -266,7 +266,7 @@ The travel deck is completely separate from the player's ability deck. There are
 2. After sixteen encounters, advance to the next chapter. Discard the old chapter deck, keep the shared deck and its discard pile, and shuffle the next chapter deck. Completed shared encounters never return. Recover vitality between encounters only from equipped travel-healing items; recover 4 at chapter transitions, capped at 20.
 3. After Chapter 3, reveal the three final masters and choose one. They are free, unrestricted, and require knockout to win. The journey has 49 resolved steps.
 
-**Forced challenges.** When an offered card has a forced Face requirement that matches the player's current Face, it becomes mandatory. Watch or patrol challenges trigger at Face 0–3; bounty hunters or robber challenges trigger at Face 7–10. If more than one offered card is forced, choose only between those. Other roads and passing are disabled. Outside the forced Face range these fights may be selected normally. All forced encounters are free combat. A balanced reputation reduces the risk without preventing voluntary fights.
+**Forced challenges.** When an offered card has a forced Face requirement that matches the player's current Face, it becomes mandatory. Watch or patrol challenges trigger at Face 0–3; bounty hunters or robber challenges trigger at Face 7–10. If more than one offered card is forced, choose only between those. Other roads and passing are disabled. Outside the forced Face range these fights may be selected normally. The primary fight is always free. At Face 0–3, the four authority challenges also offer a 3-gold bribe which costs 1 Face (clamped at 0), earns 2 victory points and skips combat. At Face 0–6 with 0–2 gold, the four reputation-triggered bandit encounters offer a free meal which heals 2 vitality up to the current maximum and earns 1 victory point. Both alternatives resolve the encounter immediately and do not grant combat rewards or count as fights. A meal is not available when another offered encounter is forced. A balanced reputation reduces the risk without preventing voluntary fights.
 
 For training, events and rest encounters choose action A or B on the card; for combat choose to enter and pay the fee if listed, then win or lose. Shops use the shop procedure below, or their listed alternative action. Entry fees must be affordable and are paid upfront, not returned on loss. If no revealed destination has an affordable legal action satisfying Face requirements, take a free uneventful travel step, recycle the unchosen offers and count it as one encounter resolved. This is a safety valve against a stalled journey.
 
@@ -392,7 +392,7 @@ Equipment energy and hand-size modifiers remain active even after the item's arm
 Opening synergy does not persist into round two. At Face 6+ the normal shop
 discount applies to items as well. No item changes the enemy's energy budget.
 
-### `travel.csv` (110 rows of encounters)
+### `travel.csv` (116 rows of encounters)
 
 | Column | Meaning |
 |---|---|
@@ -408,6 +408,7 @@ discount applies to items as well. No item changes the enemy's energy budget.
 | `loss_effects` | Combat non-win effects, blank for noncombat |
 | `option_b_label`, `option_b_cost`, `option_b_effects` | Alternative noncombat action (blank label means no B option) |
 | `option_a_min_face`, `option_a_max_face`, `option_b_min_face`, `option_b_max_face` | Optional inclusive Face bounds for each choice; blank = unrestricted |
+| `option_b_max_gold` | Optional inclusive maximum gold before selecting option B (in addition to its upfront cost); blank = unrestricted |
 
 Example pattern: `jump+>high_chop+>somersault_kick+@TM`.
 

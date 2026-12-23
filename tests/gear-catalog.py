@@ -60,6 +60,26 @@ for item in items.values():
 assert sum(int(i["hand_size"]) for i in items.values()) == 5
 assert sum(int(i["max_vitality"]) > 0 for i in items.values()) == 5
 
+# Reputation-triggered encounters include noncombat alternatives. These
+# requirements are independent of the existing inclusive forced bounds.
+bandits = {r["id"] for r in encounters.values() if r["forced_min_face"] == "7"}
+officials = {r["id"] for r in encounters.values() if r["forced_max_face"] == "3"}
+assert bandits == {"bandits_village", "bandits_county", "bandits_provincial", "wayside_robbers"}
+assert officials == {"patrol_village", "patrol_county", "patrol_provincial", "roadside_sparrer"}
+for row in encounters.values():
+    if row["option_b_max_gold"]:
+        assert row["option_b_label"] and int(row["option_b_max_gold"]) >= int(row["option_b_cost"]) >= 0
+    if row["id"] in bandits:
+        assert (row["option_b_max_face"], row["option_b_max_gold"], row["option_b_cost"],
+                row["option_b_effects"], row["option_b_points"]) == ("6", "2", "0", "heal:2", "1")
+        assert not row["option_b_min_face"]
+    elif row["id"] in officials:
+        assert (row["option_b_max_face"], row["option_b_max_gold"], row["option_b_cost"],
+                row["option_b_effects"], row["option_b_points"]) == ("3", "", "3", "face:-1", "2")
+        assert not row["option_b_min_face"]
+    if row["chapter"] == "final":
+        assert not row["option_b_label"]
+
 gifts = fights = patterns = 0
 types = {"practice":0,"duel":0,"lethal":0}
 mercy = 0

@@ -220,6 +220,7 @@ type Encounter struct {
 	BEffects    string          `json:"bEffects"`
 	AFace       FaceRequirement `json:"aFace"`
 	BFace       FaceRequirement `json:"bFace"`
+	BMaxGold    *int            `json:"bMaxGold,omitempty"`
 	ForcedFace FaceRequirement `json:"forcedFace"`
 	EnemyEnergy int `json:"enemyEnergy"`
 	KnockoutOnly bool `json:"knockoutOnly"`
@@ -367,6 +368,13 @@ func loadCatalog() (c *Catalog, err error) {
 		if faceErr != nil {
 			return faceErr
 		}
+		if raw := strings.TrimSpace(m["option_b_max_gold"]); raw != "" {
+			limit, err := strconv.Atoi(raw)
+			if err != nil || limit < 0 || limit < e.BCost || e.BLabel == "" {
+				return fmt.Errorf("%s: invalid option_b_max_gold", e.ID)
+			}
+			e.BMaxGold = &limit
+		}
 		e.ForcedFace, faceErr = parseFaceRequirement(m, "forced_")
 		if faceErr != nil { return faceErr }
 		e.FightType, e.Style, e.Objective = m["fight_type"], m["style"], m["objective"]
@@ -394,8 +402,8 @@ func loadCatalog() (c *Catalog, err error) {
 				if e.ForcedFace.allows(face) && !e.AFace.allows(face) { return fmt.Errorf("forced encounter must be available at triggering Face") }
 			}
 		}
-		if e.Chapter == "final" && (e.ACost != 0 || e.AFace.Min != nil || e.AFace.Max != nil) {
-			return fmt.Errorf("final challenge must remain free and unrestricted")
+		if e.Chapter == "final" && (e.ACost != 0 || e.AFace.Min != nil || e.AFace.Max != nil || e.BLabel != "") {
+			return fmt.Errorf("final challenge must remain free, unrestricted and without an alternative")
 		}
 		if e.ID == "" || c.Encounters[e.ID].ID != "" || e.ACost < 0 || e.BCost < 0 || e.ALabel == "" {
 			return fmt.Errorf("invalid encounter %s", e.ID)

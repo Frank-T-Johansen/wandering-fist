@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.9
+# The Wandering Fist — browser prototype v0.4.10
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -438,3 +438,8 @@ history. The current scope is saved, reset when leaving or selecting a new
 road, and restored on older saves if their exact opening message is still
 in the history. If the boundary cannot be established, no earlier messages
 are shown in the encounter panel. Gameplay, scoring and ranking are unchanged.
+
+### v0.4.10 — Feint High balance
+
+Feint High gains 1 defense in each of the three high zones. Its energy,
+synergies and upgrade are unchanged. Opponents using it gain the same bonus.

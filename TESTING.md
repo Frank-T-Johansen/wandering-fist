@@ -357,3 +357,8 @@ save/load, legacy recovery when an exact boundary exists, no guessing without
 a boundary, scoped reward completion, skipped roads and bounded history.
 Frontend checks isolate the main reward/aftermath panels from the expandable
 journey log and cover missing scoped messages on old saves.
+
+## v0.4.10 — Feint High balance
+
+The independent catalogue checks verify the high-row defense, unchanged cost
+and synergies, and both base and upgraded enemy sequence evaluation.

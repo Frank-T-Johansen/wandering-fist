@@ -43,7 +43,7 @@ horse_stance,Horse Form,form,common,0,2,BL BR,,ML MR,000/000/000,000/111/222,fix
 crane_stance,Crane Form,form,common,0,2,TM,,TM,000/000/000,121/010/000,fixed,,0,round,,,TL,kung fu-inspired,Balance on one leg and prepare high techniques.,,,,,
 open_hand_ready,Open Hand Ready,form,common,0,1,MM,TM,MM,000/000/000,000/010/000,fixed,,0,defense,MM,1,,fundamentals,Relax the fingers and align the centerline.,,,,,
 circle_step,Circle Step,movement,common,0,2,ML MR,BL BR,,000/000/000,101/222/101,fixed,,0,cost,,-1,,bagua-inspired,Walk around the opponent's line of force.,,,,,
-feint_high,Feint High,setup,common,0,1,TM,BL BM BR,,000/000/000,000/000/000,fixed,,0,next,,,ML,fundamentals,Invite the opponent to guard high.,,,,,
+feint_high,Feint High,setup,common,0,1,TM,BL BM BR,,000/000/000,111/000/000,fixed,,0,next,,,ML,fundamentals,Invite the opponent to guard high.,,,,,
 feint_low,Feint Low,setup,common,0,1,BM,TL TM TR,,000/000/000,000/000/000,fixed,,0,next,,,MR,fundamentals,Draw attention toward the legs.,,,,,
 brush_knee,Brush Knee,hybrid,common,0,2,ML BM,MR,,000/020/000,000/100/220,fixed,,0,attack,MM,1,,taiji-inspired,Brush away low pressure and send the palm forward.,,,,,
 rolling_forearms,Rolling Forearms,guard,common,0,2,MM,TM BM,,000/000/000,121/232/010,fixed,,0,defense,MM,1,,kung fu-inspired,Maintain a moving shield of forearms.,,,,,

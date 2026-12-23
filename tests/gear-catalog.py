@@ -29,6 +29,14 @@ def grid(raw):
 items = load("item.csv")
 abilities = load("ability.csv")
 encounters = load("travel.csv")
+# Feint High supplies light protection across the high line at its
+# unchanged energy cost and synergy, including when used by opponents.
+assert grid(abilities["feint_high"]["defense_grid"]) == [1,1,1,0,0,0,0,0,0]
+assert (abilities["feint_high"]["cost"], abilities["feint_high"]["affinity"],
+        abilities["feint_high"]["next_synergy"]) == ("1","TM","BL BM BR")
+for sequence in ("feint_high", "feint_high+"):
+    result = evaluate_pattern(abilities, sequence, 1)
+    assert result["defense"] == 3 and result["attack"] == 0 and result["spent"] == 1
 counts = synergy_counts(abilities)
 expected = (17,44,17,31,43,31,15,45,15)
 assert tuple(counts[z]["used"] for z in ZONES) == expected

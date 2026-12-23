@@ -71,7 +71,7 @@ func (t Turn) effectiveAttack() Grid {
 func (t Turn) effectiveDefense() Grid {
 	g := t.Defense.add(t.Armor)
 	for i := range g {
-		if t.StanceDefense.has(i) { g[i]++ }
+		if t.Defense[i] > 0 && t.StanceDefense.has(i) { g[i]++ }
 	}
 	return g
 }
@@ -143,6 +143,7 @@ type FightSummary struct {
 	PlayerStartVitality int    `json:"playerStartVitality"`
 	EnemyStartVitality  int    `json:"enemyStartVitality"`
 	PlayerVitalityLost  int    `json:"playerVitalityLost"`
+	PlayerHealing       int    `json:"playerHealing,omitempty"`
 	EnemyVitalityLost   int    `json:"enemyVitalityLost"`
 	PlayerOverkill      int    `json:"playerOverkill"`
 	EnemyOverkill       int    `json:"enemyOverkill"`
@@ -168,6 +169,8 @@ type Combat struct {
 	Pattern       int          `json:"pattern"`
 	EnemyVitality int          `json:"enemyVitality"`
 	StartVitality int          `json:"startVitality"`
+	RoundHealing int           `json:"roundHealing,omitempty"`
+	LastRoundHealing int       `json:"lastRoundHealing,omitempty"`
 	StartEnemyVitality int     `json:"startEnemyVitality,omitempty"`
 	Draw          []Card       `json:"draw"`
 	Hand          []Card       `json:"hand"`
@@ -459,7 +462,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 		return c.startCombat(s, e)
 	}
 	points:=e.APoints
-	if choice=="b" { points=e.BPoints }
+	if choice=="b" { points=e.BPoints; if e.BDescription != "" { s.msg(e.BDescription) } }
 	s.record(e.Name,label,max(1,points),"")
 	return c.effects(s, fx)
 }
@@ -487,6 +490,16 @@ func (c *Catalog) roundWithStances(f *Combat) Turn {
 }
 func (c *Catalog) startRound(s *Run) error {
 	f := s.Combat
+	// Only a genuinely new round heals. Loading a save or replaying
+	// uncommitted moves through Undo never calls startRound.
+	gear := c.gear(s)
+	oldVitality := s.Vitality
+	s.Vitality = min(gear.MaxVitality, s.Vitality+gear.RoundHeal)
+	f.LastRoundHealing = max(0, s.Vitality-oldVitality)
+	f.RoundHealing += f.LastRoundHealing
+	if f.LastRoundHealing > 0 {
+		s.msg(fmt.Sprintf("Equipment restores %d vitality at the start of round %d.", f.LastRoundHealing, f.Round))
+	}
 	f.Player = c.roundWithStances(f)
 	f.Hand = []Card{}
 	// Existing saves retain their already dealt hand; set the new limit on
@@ -573,6 +586,12 @@ func (c *Catalog) undo(s *Run) error {
 	return nil
 }
 
+// All in-combat vitality gains come from round-start healing. This
+// preserves actual damage across healed rounds and older saves (zero healing).
+func (f *Combat) damageReceived(vitality int) int {
+	return max(0, f.StartVitality+f.RoundHealing-vitality)
+}
+
 func (c *Catalog) endRound(s *Run) error {
 	if s.Phase != "combat" || s.Combat == nil {
 		return errors.New("No active combat.")
@@ -598,13 +617,13 @@ func (c *Catalog) endRound(s *Run) error {
 			outcome = "Draw"
 		} else if !e.KnockoutOnly && f.FightType!="lethal" && s.Vitality > 0 && f.EnemyVitality > 0 {
 			a := (e.Vitality - f.EnemyVitality) * c.gear(s).MaxVitality
-			b := (f.StartVitality - s.Vitality) * e.Vitality
+			b := f.damageReceived(s.Vitality) * e.Vitality
 			win = a > b
 			if a == b {
 				outcome = "Draw"
 			}
 		}
-		// Record the combat-only result before victory healing, knockout
+		// Record the combat-only result before knockout
 		// recovery or encounter effects change vitality. Earlier rounds cannot
 		// have overkill because reaching zero ends combat immediately.
 		if win {
@@ -620,7 +639,8 @@ func (c *Catalog) endRound(s *Run) error {
 			Outcome: outcome,
 			PlayerStartVitality: f.StartVitality,
 			EnemyStartVitality: startEnemy,
-			PlayerVitalityLost: max(0, f.StartVitality-result.PlayerVitality),
+			PlayerVitalityLost: f.damageReceived(result.PlayerVitality),
+			PlayerHealing: f.RoundHealing,
 			EnemyVitalityLost: max(0, startEnemy-result.EnemyVitality),
 			PlayerOverkill: max(0, dp-playerBefore),
 			EnemyOverkill: max(0, de-enemyBefore),

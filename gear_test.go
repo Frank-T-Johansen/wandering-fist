@@ -125,25 +125,26 @@ func TestLegacyGearMigration(t *testing.T) {
 	if before!=undoSnapshot(t,s) { t.Fatal("migration repeated") }
 }
 
-func TestOpeningSynergyBoundAndVictoryHealing(t *testing.T) {
+func TestOpeningSynergyBoundAndRoundHealing(t *testing.T) {
 	c := testCatalog(t)
 	s := c.newRun(15)
 	for _, id := range []string{"springstep_boots","reed_weave_trousers","crane_gloves","shouldered_jacket","jade_circlet"} {
 		c.acquire(s,id)
 	}
-	if g := c.gear(s); g.OpeningSynergy.count()!=5 || g.VictoryHeal!=1 || g.MaxEnergy!=6 {
+	if g := c.gear(s); g.OpeningSynergy.count()!=5 || g.RoundHeal!=1 || g.MaxEnergy!=6 {
 		t.Fatal("gear slot/synergy bound incorrect",g)
 	}
 	// Opening synergy cannot cover more than five zones even with every slot magical.
 	e:=c.Encounters["bridge_toll_bully"]
-	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
 	s.Vitality=10
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	if s.Vitality!=11 || s.Combat.RoundHealing!=1 { t.Fatal("opening gear healing failed") }
 	s.Combat.EnemyVitality=1
 	s.Combat.Enemy.Attack=Grid{}
 	s.Combat.Player.Attack=Grid{100}
 	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
-	// The bridge reward first pauses at learning; victory healing already applied.
-	if s.Vitality!=11 || s.Combat!=nil || s.Log[len(s.Log)-1].Outcome!="Victory" { t.Fatal("victory gear healing failed") }
+	// The bridge reward first pauses at learning; no extra victory healing.
+	if s.Vitality!=11 || s.Combat!=nil || s.Log[len(s.Log)-1].Outcome!="Victory" { t.Fatal("round gear healing failed") }
 }
 
 func TestOpeningEnergyBaselineAndRegenGear(t *testing.T) {
@@ -262,4 +263,74 @@ func TestMaximumVitalityEquipment(t *testing.T) {
 	if c.gear(s).HandSize!=7 { t.Fatal("common draw bonus") }
 	c.acquire(s,"practice_trousers")
 	if c.gear(s).HandSize!=8 { t.Fatal("draw bonuses must stack") }
+}
+
+func TestRoundHealingAndCombatAccounting(t *testing.T) {
+	c := testCatalog(t)
+	// Heal on round one and again on round two. Heal exactly once even
+	// when undoing moves or saving/reloading the current round.
+	s := c.newRun(5)
+	c.acquire(s,"crane_gloves")
+	s.Vitality = 14
+	e := c.Encounters["the_red_sash_duelist"]
+	s.Encounter = e.ID
+	s.Deck = []Card{{ID:1,Ability:"basic_guard"}}
+	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+	if s.Vitality != 15 || s.Combat.RoundHealing != 1 { t.Fatal("opening healing",s) }
+	if err := c.play(s,1,""); err != nil { t.Fatal(err) }
+	if err := c.undo(s); err != nil || s.Vitality != 15 || s.Combat.RoundHealing != 1 { t.Fatal("undo repeated healing",err) }
+	server := &Server{catalog:c,dir:t.TempDir()}
+	if err := server.save("healing-test",s); err != nil { t.Fatal(err) }
+	resumed, err := server.read("healing-test")
+	if err != nil { t.Fatal(err) }
+	s = resumed
+	if s.Vitality != 15 || s.Combat.RoundHealing != 1 { t.Fatal("reload repeated healing") }
+	s.Combat.Player, s.Combat.Enemy = Turn{}, Turn{Attack:Grid{1}}
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	if s.Vitality != 15 || s.Combat.RoundHealing != 2 || s.Combat.LastRoundHealing != 1 { t.Fatal("round two healing") }
+	s.Combat.Player, s.Combat.Enemy = Turn{Attack:Grid{100}}, Turn{}
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	f := s.LastFight.Summary
+	if s.Vitality != 15 || f.PlayerHealing != 2 || f.PlayerVitalityLost != 1 || s.Stats.DamageReceived != 1 ||
+		s.EntryPoints[0] != min(3,e.APoints+1) { t.Fatal("healed damage earned flawless points or extra healing", s) }
+	// A flawless winner can start below max and heal during combat.
+	s = c.newRun(6)
+	c.acquire(s,"crane_gloves"); c.acquire(s,"phoenix_robe")
+	s.Vitality = 19; s.Encounter = e.ID
+	if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+	if c.gear(s).RoundHeal != 3 || s.Vitality != 20 || s.Combat.RoundHealing != 1 { t.Fatal("stacking or cap failed") }
+	s.Combat.Player,s.Combat.Enemy=Turn{Attack:Grid{100}},Turn{}
+	if err := c.endRound(s); err != nil { t.Fatal(err) }
+	if s.EntryPoints[0]!=min(3,e.APoints+1)+1 || s.LastFight.Summary.PlayerVitalityLost!=0 { t.Fatal("healing invalidated flawless victory") }
+
+	// Even when all received damage has been offset by regeneration,
+	// timeout scoring must not treat the damage as zero.
+	s=c.newRun(7); c.acquire(s,"crane_gloves"); s.Vitality=10
+	e=c.Encounters["bridge_toll_bully"]; s.Encounter=e.ID
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	for i:=0;i<e.RoundLimit;i++ {
+		s.Combat.Player,s.Combat.Enemy=Turn{},Turn{Attack:Grid{1}}
+		if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	}
+	if s.Log[0].Outcome!="Defeat" || s.Vitality!=10 ||
+		s.LastFight.Summary.PlayerVitalityLost!=e.RoundLimit || s.LastFight.Summary.PlayerHealing!=e.RoundLimit {
+		t.Fatal("timeout ignored cumulative damage",s)
+	}
+	// Practice restores injuries without doubling healing; a net
+	// round-healing gain above entry vitality is retained.
+	for _, hit := range []int{0,4} {
+		s=c.newRun(8); c.acquire(s,"crane_gloves"); s.Vitality=10
+		e=c.Encounters["village_sparring_ring"]; s.Encounter=e.ID
+		if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+		s.Combat.Player,s.Combat.Enemy=Turn{Attack:Grid{100}},Turn{Attack:Grid{hit}}
+		if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+		if s.Vitality!=max(10,11-hit) || s.LastFight.Summary.PlayerVitalityLost!=hit { t.Fatal("practice healing/recovery",s) }
+	}
+	// Mercy must not trigger another round of healing.
+	s=c.newRun(9);c.acquire(s,"crane_gloves");s.Vitality=10
+	e=c.Encounters["patrol_village"];s.Encounter=e.ID
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	s.Combat.Player,s.Combat.Enemy=Turn{Attack:Grid{100}},Turn{}
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if err:=c.mercy(s,"spare");err!=nil || s.Vitality!=11 { t.Fatal("mercy gave extra healing",err) }
 }

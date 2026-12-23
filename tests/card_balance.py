@@ -140,7 +140,8 @@ def play_hand(cards, hand, rng, policy="skip", budget=3):
         if attack[i] > 0:
             attack[i] += 1
     for i in TARGETS[stance_defense]:
-        defense[i] += 1
+        if defense[i] > 0:
+            defense[i] += 1
     return attack, defense, played, energy
 
 
@@ -315,7 +316,11 @@ def self_test(cards):
     # The second stance replaces the first; only its defensive/synergy bonus remains.
     a, d, played, e = play_hand(cards, hand("tiger_prowl_stance", "rooted_horse_stance", "wide_attack"), rng, budget=5)
     assert [cost for _, cost in played] == [2, 2, 1]
-    assert a == [0,0,0,2,0,2,0,0,0] and d == [0,0,0,0,0,0,1,1,1]
+    assert a == [0,0,0,2,0,2,0,0,0] and d == [0]*9
+    # The defense bonus needs actual technique defense, and never stacks
+    # when additional guards are played in the same zone.
+    _, d, played, _ = play_hand(cards, hand("rooted_horse_stance", "low_block", "low_block"), rng, budget=5)
+    assert len(played) == 3 and d == [0,0,0,0,0,0,3,5,3]
     # Dynamic-target card is blocked without earlier synergy; skip vs. stop.
     a, d, played, e = play_hand(cards, hand("somersault_kick", "straight_punch"), rng)
     assert len(played) == 1 and sum(a) == 5

@@ -188,7 +188,7 @@ func TestReputationEncounterAlternatives(t *testing.T) {
 							if s.Gold != gold || s.Face != face || s.Vitality != 20 || s.EntryPoints[0] != 1 {
 								t.Fatal("incorrect meal effects or healing cap", s)
 							}
-						} else if s.Gold != gold-3 || s.Face != max(0, face-1) || s.Vitality != 19 || s.EntryPoints[0] != 2 || s.Stats.GoldSpent != 3 {
+						} else if s.Gold != gold-3 || s.Face != max(0, face-1) || s.Vitality != 20 || s.EntryPoints[0] != 2 || s.Stats.GoldSpent != 3 {
 							t.Fatal("incorrect bribe effects", s)
 						}
 						if c.act(s, Action{Type: "encounter", Encounter: id, Choice: "b"}) == nil {
@@ -355,5 +355,26 @@ func TestLostScrollPoints(t *testing.T) {
 		s.Roads=[]string{"the_lost_scroll"}
 		if err:=c.encounter(s,"the_lost_scroll",tc.choice);err!=nil { t.Fatal(err) }
 		if len(s.EntryPoints)!=1 || s.EntryPoints[0]!=tc.points { t.Fatal("Lost Scroll score",tc,s) }
+	}
+}
+
+func TestEncounterRewardTuning(t *testing.T) {
+	c := testCatalog(t)
+	for _, tc := range []struct {
+		id, choice string
+		points, vitality, face int
+	}{
+		{"the_disputed_challenge","a",3,10,8},
+		{"the_disputed_challenge","b",1,13,4},
+		{"gift_jacket","b",1,11,5},
+	} {
+		s := c.newRun(42)
+		s.Roads = []string{tc.id}
+		s.Vitality,s.Face = 10,5
+		if err := c.encounter(s,tc.id,tc.choice); err != nil { t.Fatal(err) }
+		if s.Phase != "aftermath" || s.Vitality != tc.vitality || s.Face != tc.face ||
+			len(s.EntryPoints) != 1 || s.EntryPoints[0] != tc.points || s.Combat != nil {
+			t.Fatal("wrong encounter effects", tc,s)
+		}
 	}
 }

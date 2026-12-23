@@ -218,6 +218,7 @@ type Encounter struct {
 	BLabel      string          `json:"bLabel"`
 	BCost       int             `json:"bCost"`
 	BEffects    string          `json:"bEffects"`
+	BDescription string         `json:"bDescription,omitempty"`
 	AFace       FaceRequirement `json:"aFace"`
 	BFace       FaceRequirement `json:"bFace"`
 	BMaxGold    *int            `json:"bMaxGold,omitempty"`
@@ -359,7 +360,7 @@ func loadCatalog() (c *Catalog, err error) {
 	}
 	if err = c.loadItems(); err != nil { return nil, err }
 	err = readCSV("data/travel.csv", func(m map[string]string) error {
-		e := Encounter{ID: m["id"], Chapter: m["chapter"], Name: m["name"], Kind: m["kind"], Description: m["description"], ALabel: m["option_a_label"], ACost: num(m, "option_a_cost"), Opponent: m["opponent"], Vitality: num(m, "vitality"), RoundLimit: num(m, "round_limit"), AEffects: m["win_or_a_effects"], Loss: m["loss_effects"], BLabel: m["option_b_label"], BCost: num(m, "option_b_cost"), BEffects: m["option_b_effects"]}
+		e := Encounter{ID: m["id"], Chapter: m["chapter"], Name: m["name"], Kind: m["kind"], Description: m["description"], ALabel: m["option_a_label"], ACost: num(m, "option_a_cost"), Opponent: m["opponent"], Vitality: num(m, "vitality"), RoundLimit: num(m, "round_limit"), AEffects: m["win_or_a_effects"], Loss: m["loss_effects"], BLabel: m["option_b_label"], BCost: num(m, "option_b_cost"), BEffects: m["option_b_effects"], BDescription: m["option_b_description"]}
 		var faceErr error
 		e.AFace, faceErr = parseFaceRequirement(m, "option_a_")
 		if faceErr != nil {
@@ -411,7 +412,7 @@ func loadCatalog() (c *Catalog, err error) {
 		if e.Chapter == "final" && (e.ACost != 0 || e.AFace.Min != nil || e.AFace.Max != nil || e.BLabel != "") {
 			return fmt.Errorf("final challenge must remain free, unrestricted and without an alternative")
 		}
-		if e.ID == "" || c.Encounters[e.ID].ID != "" || e.ACost < 0 || e.BCost < 0 || e.ALabel == "" {
+		if e.ID == "" || c.Encounters[e.ID].ID != "" || e.ACost < 0 || e.BCost < 0 || e.ALabel == "" || (e.BDescription != "" && e.BLabel == "") {
 			return fmt.Errorf("invalid encounter %s", e.ID)
 		}
 		if e.Kind == "combat" {

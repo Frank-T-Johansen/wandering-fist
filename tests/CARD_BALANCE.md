@@ -84,8 +84,9 @@ separately, use its recorded seed, budget and match count from summary.json.
 - Select uniformly among legal targets for targeted cards. Neither side can
   react to the opponent's hand or attacks.
 - Use immediate and persistent synergy, synergy history, and stance bonuses.
-  Only the most recently played stance grants bonuses. A stance attack bonus applies
-  only on a square with a positive attack.
+  Only the most recently played stance grants bonuses. Attack and defense bonuses
+  apply only on a marked square with positive technique attack or defense,
+  once per zone per round. Results from earlier versions predate this rule.
 - Resolve both attacks against the other side's defense. Each of the nine
   squares contributes max(0, attack - defense). Higher total damage wins;
   equal damage is a tie. Both hands are included in the statistics.

@@ -30,20 +30,20 @@ type Item struct {
 	MaxEnergy int `json:"maxEnergy"`
 	RegenEnergy int `json:"regenEnergy"`
 	TravelHeal int `json:"travelHeal"`
-	VictoryHeal int `json:"victoryHeal"`
+	RoundHeal int `json:"roundHeal"`
 	OpeningSynergy Mask `json:"openingSynergy"`
 	Description string `json:"description"`
 }
 
 type gearStats struct {
-	MaxEnergy, RegenEnergy, TravelHeal, VictoryHeal, HandSize, MaxVitality int
+	MaxEnergy, RegenEnergy, TravelHeal, RoundHeal, HandSize, MaxVitality int
 	Armor Grid
 	RenewingArmor, OpeningSynergy Mask
 }
 
 func (c *Catalog) loadItems() error {
 	return readCSV("data/item.csv", func(m map[string]string) error {
-		i := Item{ID:m["id"], Name:m["name"], Slot:m["slot"], Rarity:m["rarity"], Price:num(m,"price"), HandSize:num(m,"hand_size"), MaxVitality:num(m,"max_vitality"), MaxEnergy:num(m,"max_energy"), RegenEnergy:num(m,"regen_energy"), TravelHeal:num(m,"travel_heal"), VictoryHeal:num(m,"victory_heal"), Description:m["description"]}
+		i := Item{ID:m["id"], Name:m["name"], Slot:m["slot"], Rarity:m["rarity"], Price:num(m,"price"), HandSize:num(m,"hand_size"), MaxVitality:num(m,"max_vitality"), MaxEnergy:num(m,"max_energy"), RegenEnergy:num(m,"regen_energy"), TravelHeal:num(m,"travel_heal"), RoundHeal:num(m,"round_heal"), Description:m["description"]}
 		var err error
 		i.Armor, err = parseGrid(m["armor_grid"])
 		if err != nil { return err }
@@ -60,7 +60,7 @@ func (c *Catalog) loadItems() error {
 			(i.MaxVitality != 0 && i.MaxVitality != map[string]int{"common":2,"uncommon":4,"rare":6}[i.Rarity]) ||
 			i.HandSize < 0 || i.HandSize > 1 || (i.HandSize > 0 && (i.MaxEnergy > 0 || i.RegenEnergy > 0)) ||
 			i.MaxEnergy < 0 || i.MaxEnergy > 1 || i.RegenEnergy < 0 || i.RegenEnergy > 1 ||
-			i.TravelHeal < 0 || i.TravelHeal > 1 || i.VictoryHeal < 0 || i.VictoryHeal > 2 ||
+			i.TravelHeal < 0 || i.TravelHeal > 1 || i.RoundHeal < 0 || i.RoundHeal > 2 ||
 			i.OpeningSynergy.count() > 1 || (i.Renewing && i.Rarity != "rare") {
 			return fmt.Errorf("invalid item %s", i.ID)
 		}
@@ -84,7 +84,7 @@ func (c *Catalog) gear(s *Run) gearStats {
 		g.MaxEnergy += i.MaxEnergy
 		g.RegenEnergy += i.RegenEnergy
 		g.TravelHeal += i.TravelHeal
-		g.VictoryHeal += i.VictoryHeal
+		g.RoundHeal += i.RoundHeal
 		g.OpeningSynergy |= i.OpeningSynergy
 		g.Armor = g.Armor.add(refinedArmor(i,contains(s.RefinedItems,id)))
 		if i.Renewing {

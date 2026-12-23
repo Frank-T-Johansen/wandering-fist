@@ -141,7 +141,7 @@ Grid values add normally across played cards, including multiple strikes or bloc
 
 ### 5.5 Combat-long stances and damage
 
-Former stance cards are now **forms**: they still offer round-long transitions but are ordinary recyclable cards. Seven new stance designs establish a sustained position. Each grants exactly one combat-long synergy square and a mask of +1 attack OR +1 defense locations. Add +1 defense to every marked defense square, even if no guard was played there. Add +1 attack to a marked attack square only if its base cumulative attack is already positive; the stance itself cannot hit. A bonus is applied once per zone per round, not once per attack card. Only one stance can be active. A new stance immediately replaces all previous stance bonuses and synergy. Earlier synergy remains in history for this round. Replaced cards remain exhausted until the next combat. All effects begin in the round the stance is played. Undo removes that stance's effects until the play is committed at End round. All stance cards are guaranteed in the opening hand. Played stance cards are removed from the combat draw/discard cycle, while unplayed stance cards recycle normally. At the next fight the full deck is shuffled again, and all stance effects reset. A stance upgrade extends its bonus mask.
+Former stance cards are now **forms**: they still offer round-long transitions but are ordinary recyclable cards. Seven new stance designs establish a sustained position. Each grants exactly one combat-long synergy square and a mask of +1 attack OR +1 defense locations. Add +1 defense to each marked defense square only if at least one technique provides positive base defense there. Armor alone never activates this bonus. Add +1 attack to a marked attack square only if its base cumulative attack is already positive; the stance itself cannot hit. A bonus is applied once per zone per round, not once per technique. Only one stance can be active. A new stance immediately replaces all previous stance bonuses and synergy. Earlier synergy remains in history for this round. Replaced cards remain exhausted until the next combat. All effects begin in the round the stance is played. Undo removes that stance's effects until the play is committed at End round. All stance cards are guaranteed in the opening hand. Played stance cards are removed from the combat draw/discard cycle, while unplayed stance cards recycle normally. At the next fight the full deck is shuffled again, and all stance effects reset. A stance upgrade extends its bonus mask.
 
 For each side, compute effective attack and defense totals with these bonuses before calculating damage:
 
@@ -244,11 +244,11 @@ For a target-selecting scripted card, `@TM` (for example) names its chosen attac
 - If only the opponent reaches zero vitality, the player wins.
 - If only the player reaches zero, the player loses.
 - If both reach zero in the same round, this is a draw, resolved using the encounter's non-win/loss effects in v0.1.
-- In regular combat, if neither reaches zero by the listed round limit, compare vitality damage received as a proportion of each character's maximum vitality during that encounter (do not include vitality already missing before the fight). The side that inflicted the larger proportion wins; an exact tie is a non-win for the player. This keeps sparring bounded and discourages endless blocking.
+- In regular combat, if neither reaches zero by the listed round limit, compare vitality damage received as a proportion of each character's maximum vitality during that encounter (do not include vitality already missing before the fight, but do count actual damage later healed by gear). The side that inflicted the larger proportion wins; an exact tie is a non-win for the player. This keeps sparring bounded and discourages endless blocking.
 - Apply `win_or_a_effects` after a win; otherwise apply `loss_effects`. Gold is never negative. Face is clamped to 0–10. If a loss leaves the player at zero vitality, restore them to 6 vitality before applying encounter effects: they were defeated, not killed. If they survived a timed defeat, keep their actual remaining vitality. Do not grant automatic healing for victory.
 - The final challenge ends the run whether won or lost. All three final masters have 40–44 vitality and eight rounds; victory requires a knockout with the player still standing. Timeout is defeat even if ahead on points. A regular defeat does not end the journey. A harsh optional mode may later add permadeath or injuries.
 
-The base player maximum vitality is 20, increased by equipped gear; each opponent uses its own listed vitality as its maximum. Damage comparison at the round limit uses actual vitality lost (clamped to the amount available), not overkill. All combatants begin with no existing attack, defense, synergy or energy carryover.
+The base player maximum vitality is 20, increased by equipped gear; each opponent uses its own listed vitality as its maximum. Damage comparison at the round limit uses actual cumulative vitality lost (clamped to the amount available), not overkill or net vitality after gear healing. All combatants begin with no existing attack, defense, synergy or energy carryover.
 
 ## 9. The road and the encounter deck
 
@@ -266,7 +266,7 @@ The travel deck is completely separate from the player's ability deck. There are
 2. After sixteen encounters, advance to the next chapter. Discard the old chapter deck, keep the shared deck and its discard pile, and shuffle the next chapter deck. Completed shared encounters never return. Recover vitality between encounters only from equipped travel-healing items; recover 4 at chapter transitions, capped at 20.
 3. After Chapter 3, reveal the three final masters and choose one. They are free, unrestricted, and require knockout to win. The journey has 49 resolved steps.
 
-**Forced challenges.** When an offered card has a forced Face or gold requirement that matches the player's current resources, it becomes mandatory. Watch or patrol challenges trigger at Face 0–3; Roadside Bounty Hunters challenge famous fighters at Face 7–10; Red Lantern Ambush, Black Banner Gang and Wayside Robbers trigger at 8 or more gold. If more than one offered card is forced, choose only between those. Other roads and passing are disabled. Outside the forced resource thresholds these fights may be selected normally. The primary fight is always free. At Face 0–3, the four authority challenges also offer a 3-gold bribe which costs 1 Face (clamped at 0), earns 2 victory points and skips combat. At Face 0–6 with 0–2 gold, the four conditional bandit encounters offer a free meal which heals 2 vitality up to the current maximum and earns 1 victory point. Both alternatives resolve the encounter immediately and do not grant combat rewards or count as fights. A meal is not available when another offered encounter is forced. A balanced reputation and spending excess gold reduce the risk without preventing voluntary fights.
+**Forced challenges.** When an offered card has a forced Face or gold requirement that matches the player's current resources, it becomes mandatory. Watch or patrol challenges trigger at Face 0–3; Roadside Bounty Hunters challenge famous fighters at Face 7–10; Red Lantern Ambush, Black Banner Gang and Wayside Robbers trigger at 8 or more gold. If more than one offered card is forced, choose only between those. Other roads and passing are disabled. Outside the forced resource thresholds these fights may be selected normally. The primary fight is always free. At Face 0–3, the four authority challenges also offer a 3-gold bribe which costs 1 Face (clamped at 0), restores 1 vitality, earns 2 victory points and skips combat. At Face 0–6 with 0–2 gold, the four conditional bandit encounters offer a free meal which heals 2 vitality up to the current maximum and earns 1 victory point. Both alternatives resolve the encounter immediately and do not grant combat rewards or count as fights. A meal is not available when another offered encounter is forced. A balanced reputation and spending excess gold reduce the risk without preventing voluntary fights.
 
 For training, events and rest encounters choose action A or B on the card; for combat choose to enter and pay the fee if listed, then win or lose. Shops use the shop procedure below, or their listed alternative action. Entry fees must be affordable and are paid upfront, not returned on loss. If no revealed destination has an affordable legal action satisfying Face requirements, take a free uneventful travel step, recycle the unchosen offers and count it as one encounter resolved. This is a safety valve against a stalled journey.
 
@@ -380,8 +380,8 @@ gold/Face cost; Face-cost choices require enough Face to pay the full cost.
 | `max_energy` | Additional energy reserve (+0 or +1) |
 | `regen_energy` | Additional energy regenerated each round (+0 or +1) |
 | `hand_size` | Additional cards drawn each round (+0 or +1); cannot be combined with energy modifiers on the same item |
-| `travel_heal` | Vitality restored on travel, capped at 20 |
-| `victory_heal` | Vitality recovered after a combat victory |
+| `travel_heal` | Vitality restored on travel, capped at equipped maximum |
+| `round_heal` | Vitality restored at the start of every combat round, including round one, capped at equipped maximum |
 | `opening_synergy` | Up to one zone of persistent first-round synergy; maximum five distinct zones across all slots |
 | `description` | Player-facing description |
 
@@ -408,6 +408,7 @@ discount applies to items as well. No item changes the enemy's energy budget.
 | `win_or_a_effects` | Effects on combat victory, or primary action effects for noncombat |
 | `loss_effects` | Combat non-win effects, blank for noncombat |
 | `option_b_label`, `option_b_cost`, `option_b_effects` | Alternative noncombat action (blank label means no B option) |
+| `option_b_description` | Optional narrative for the second choice, displayed on the card and in the outcome |
 | `option_a_min_face`, `option_a_max_face`, `option_b_min_face`, `option_b_max_face` | Optional inclusive Face bounds for each choice; blank = unrestricted |
 | `option_b_max_gold` | Optional inclusive maximum gold before selecting option B (in addition to its upfront cost); blank = unrestricted |
 
@@ -568,11 +569,11 @@ play is not prohibited or detected.
 ### Campaign consequences (v0.4.0)
 
 Encounter choices now show 1–3 victory points in laurel symbols. Practice
-bouts restore entry vitality; duels retain damage with bounded knockout
+bouts restore at least entry vitality, preserving net round healing above entry; duels retain damage with bounded knockout
 recovery; lethal fights end the journey at zero vitality. Surrender requires
 and consumes 2 Face and earns zero points. Four guard fights offer a
 post-victory mercy choice: spare for Face and higher points or take loot.
-Optional combat objectives award one point up to the three-point cap, otherwise Face. A global flawless victory grants one additional point without that cap, including either mercy decision and the final challenge. Check vitality before practice recovery or equipment healing; a draw, defeat, surrender or noncombat action cannot earn a flawless victory bonus. The final victory awards 150 base points (151 if flawless). Low-Face recovery roads, specialist
+Optional combat objectives award one point up to the three-point cap, otherwise Face. A global flawless victory grants one additional point without that cap, including either mercy decision and the final challenge. Check cumulative damage including damage later healed; a draw, defeat, surrender or noncombat action cannot earn a flawless victory bonus. The final victory awards 150 base points (151 if flawless). Low-Face recovery roads, specialist
 training from Chapters 2–3, gear selling/trades/refinement and public
 end-of-journey statistics expand the campaign. Existing ranked results
 are archived as legacy under the new rules version.
@@ -587,3 +588,21 @@ The three former flawless objectives are removed because the bonus is
 available for every victory. A regular encounter may now earn up to four
 points; the present 48-encounter maximum before the boss is at most 143,
 so the final victory still supplies at least half the maximum score.
+
+
+### v0.4.4 — round healing and conditional stance defense
+
+Round healing replaces victory healing: Crane Gloves grant +1, Phoenix
+Robe +2, and the two stack across slots. Start every new round by healing
+up to the equipped vitality maximum; never reapply for Undo or reload.
+In practice, restore at least entry vitality at the end and keep any
+net healing above entry vitality without doubling recovered injuries.
+Use actual cumulative damage (entry HP + actual round healing − current
+HP before recovery) for the timeout comparison and flawless bonus. The
+combat summary reports actual healing separately. Existing mid-combat
+saves resume the dealt round without retroactive healing.
+
+Stance bonuses both require positive technique attack/defense in a
+marked zone. For example, with a low-center defense stance and two
+defensive moves providing 2 plus 1 defense, effective technique defense
+is 4, plus any armor. With only armor there is no stance bonus.

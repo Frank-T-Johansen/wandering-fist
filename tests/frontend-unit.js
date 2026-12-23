@@ -30,7 +30,7 @@ assert.doesNotMatch(t.travel(),/Unavailable during a forced challenge/);
 // Noncombat alternatives on combat cards: use the same inclusive boundaries
 // as the backend, and do not display win/loss effects for the alternative.
 {
-    const bribe={...road,bLabel:'Bribe the officials',bCost:3,bFace:{max:3},bEffects:'face:-1',bPoints:2,mercy:true,fightType:'duel'};
+    const bribe={...road,bLabel:'Bribe the officials',bCost:3,bFace:{max:3},bEffects:'face:-1;heal:1',bDescription:'The guards look the other way while you pass by.',bPoints:2,mercy:true,fightType:'duel'};
     const robbers={...road,id:'robbers',name:'Wayside Robbers',forcedFace:{},forcedMinGold:8,bLabel:'Share a meal with the bandits',bCost:0,bFace:{max:6},bMaxGold:2,bEffects:'heal:2',bPoints:1,fightType:'lethal'};
     const altCatalog={...c,encounters:{...c.encounters,watch:bribe,robbers}};
     const altState={...s,roads:['watch','robbers','shop']};
@@ -57,7 +57,10 @@ assert.doesNotMatch(t.travel(),/Unavailable during a forced challenge/);
     altState.face=3;altState.gold=3;
     assert.match(t.travel(),/Bribe the officials · 3 gold/);
     const bribeHtml=t.roadCard(bribe).split('Bribe the officials')[1];
-    assert.match(bribeHtml,/-1 Face/);
+    assert.match(bribeHtml,/-1 Face · Recover 1 vitality/);
+    assert.match(bribeHtml,/The guards look the other way while you pass by/);
+    assert.match(t.roadCard(bribe,true),/The guards look the other way while you pass by/);
+    assert.doesNotMatch(t.roadCard(bribe,true).split('Bribe the officials')[1],/Non-win:|Win:|Or spare the guards/);
     assert.doesNotMatch(bribeHtml,/Non-win:|Win:|Or spare the guards/);
     altState.face=6;altState.gold=2;
     const mealHtml=t.roadCard(robbers).split('Share a meal with the bandits')[1];
@@ -81,7 +84,7 @@ assert.equal(t.actual(card).stanceAttack,56);
 const player={energy:4,attack:[0,0,0,2,0,0,0,0,0],defense:zero(),immediate:0,persistent:32,history:32,stanceSynergy:32,stanceAttack:40,stanceDefense:448,played:[]};
 assert.equal(t.cost(strike,player),1); // Same zone in two active masks only discounts once.
 assert.equal(t.effectiveAttack(player).join(','),'0,0,0,3,0,0,0,0,0');
-assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,1,1,1');
+assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,0,0,0');
 s.combat={encounter:'watch',round:2,enemyVitality:13,player,enemy:{attack:zero(),defense:zero(),played:[]},stances:[card],drawCount:1,discardCount:0,hand:[{id:2,ability:'wide'}]};
 const html=t.combat();
 assert.match(html,/Draw pile<\/span><strong>1/);
@@ -112,7 +115,12 @@ assert.match(t.cardHTML(ability),/Combat-long/);
 assert.match(t.cardHTML(ability),/Attack bonus/);
 // Armor is part of the actual damage preview, not only an information grid.
 player.armor=[0,0,0,0,0,0,1,0,1];
-assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,2,1,2');
+assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,1,0,1');
+player.defense=[0,0,0,0,0,0,1,2,0];
+assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,3,3,1');
+player.defense[6]+=2;
+assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,5,3,1'); // Bonus is once, not per technique.
+player.defense=zero();
 s.combat.armor=player.armor;
 s.combat.maxEnergy=5;s.combat.regenEnergy=3;
 const gearHTML=t.combat();
@@ -313,7 +321,7 @@ async function testEncounterCompletion(){
         assert.equal((rulesHTML.match(new RegExp('id="rules-'+section+'"','g'))||[]).length,1);
         assert.match(rulesHTML,new RegExp('href="#rules-'+section+'"'));
     }
-    for(const term of ['Maximum energy','Energy regeneration','Travel healing','Victory healing','Opening synergy','Wear-out armor','Renewing armor','Only one stance can be active','History only','Face 0–3','Face 7–10','Face 6 or higher','knockout-only','min(4, 2 + 3) = 4','Focus Wraps','Breathing Vest','eight cards','Hand size','Practice Trousers','Flowing Form Wraps','one rare, one uncommon and one common']){
+    for(const term of ['Maximum energy','Energy regeneration','Travel healing','Combat round healing','Opening synergy','Wear-out armor','Renewing armor','Only one stance can be active','History only','Face 0–3','Face 7–10','Face 6 or higher','knockout-only','min(4, 2 + 3) = 4','Focus Wraps','Breathing Vest','eight cards','Hand size','Practice Trousers','Flowing Form Wraps','one rare, one uncommon and one common']){
         assert.ok(rulesHTML.toLowerCase().includes(term.toLowerCase()),'Missing rules detail: '+term);
     }
     assert.doesNotMatch(rulesHTML,/undefined/);
@@ -342,6 +350,10 @@ async function testEncounterCompletion(){
     const complete={round:4,enemyDamage:6,playerDamage:1,playerVitality:11,enemyVitality:0,
         summary:{outcome:'Victory',playerStartVitality:20,enemyStartVitality:13,
             playerVitalityLost:9,enemyVitalityLost:13,playerOverkill:0,enemyOverkill:0}};
+    const healed={...complete,playerVitality:13,summary:{...complete.summary,playerHealing:2}};
+    t.set(c,{...battleResult,vitality:13,lastFight:healed});t.render();
+    assert.match(appElement.innerHTML,/Equipment restored 2 vitality during combat/);
+    assert.match(appElement.innerHTML,/Damage received counts all vitality lost/);
     const full={...battleResult,vitality:11,lastFight:complete};
     for(const phase of ['reward','aftermath','finished']){
         t.set(c,{...full,phase,deck:[card],reward:{kind:'learn',offers:['wide']},outcome:'Victory'});
@@ -617,6 +629,9 @@ async function testScoreAndVitalityUI(){
     c.items.boots.maxVitality=2;
     assert.match(t.itemCard(c.items.boots),/\+2 maximum vitality/);
     delete c.items.boots.maxVitality;
+    c.items.boots.roundHeal=1;
+    assert.match(t.itemCard(c.items.boots),/\+1 healing per combat round/);
+    delete c.items.boots.roundHeal;
     const entry={id:'testid',ranked:true,initials:'ABC',score:153,outcome:'Victory',date:'2026-12-23T12:00:00Z',
         journey:[{name:'<script>bad</script>',outcome:'Victory',points:150}]};
     ctx.fetch=async (url,opts)=>{assert.equal(url,'/api/scores');return {ok:true,json:async()=>[entry,{...entry,id:'legacyid',ranked:false,initials:'OLD'}]};};
@@ -641,7 +656,7 @@ function testCampaignUI(){
     assert.match(t.roadCard(e,true),/Zero vitality ends the journey/);
     assert.match(t.roadCard(e,true),/Victory points on victory: 3/);
     assert.doesNotMatch(t.roadCard(e,true),/Objectiv[e]|without taking damage|Flawless victory/);
-    assert.match(t.roadCard({...e,objective:'swift'},true),/Objective: Win within 3 rounds/);
+    assert.match(t.roadCard({...e,objective:'swift'},true),/Bonus: Win within 3 rounds/);
     assert.match(t.roadCard(evt,true),/Victory points: 1/);
     assert.match(t.roadCard(evt,true),/Victory points: 3/);
     const fight={encounter:'watch',round:1,enemyVitality:13,player:{energy:3,attack:zero(),defense:zero(),played:[]},enemy:{attack:zero(),defense:zero(),played:[]},hand:[],drawCount:6,discardCount:0};

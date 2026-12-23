@@ -1,4 +1,4 @@
-id,name,slot,rarity,price,armor_grid,armor_mode,max_energy,regen_energy,travel_heal,victory_heal,opening_synergy,description,hand_size,max_vitality
+id,name,slot,rarity,price,armor_grid,armor_mode,max_energy,regen_energy,travel_heal,round_heal,opening_synergy,description,hand_size,max_vitality
 reed_sandals,Reed Sandals,boots,common,5,000/000/010,wear,0,0,0,0,,Simple footwear for a long road.,0,2
 pilgrim_boots,Pilgrim Boots,boots,common,7,000/000/010,wear,0,0,1,0,,Restful steps restore vitality between encounters.,0,0
 springstep_boots,Springstep Boots,boots,uncommon,11,000/000/010,wear,1,0,0,0,BM,Store momentum and open the low line.,0,0
@@ -11,14 +11,14 @@ iron_thread_trousers,Iron Thread Trousers,pants,rare,16,000/000/101,renew,0,0,0,
 river_dragon_trousers,River Dragon Trousers,pants,rare,19,000/000/101,renew,1,1,0,0,,Store and renew energy with flowing footwork.,0,0
 cloth_wraps,Cloth Hand Wraps,gloves,common,7,000/101/000,wear,0,0,0,0,,Guard your hands and forearms.,1,0
 focus_wraps,Focus Wraps,gloves,common,8,000/101/000,wear,1,0,0,0,,A greater reserve of energy.,0,0
-crane_gloves,Crane Gloves,gloves,uncommon,10,000/101/000,wear,0,0,0,1,MR,Recover after a victorious exchange.,0,0
+crane_gloves,Crane Gloves,gloves,uncommon,10,000/101/000,wear,0,0,0,1,MR,Restore vitality with every new combat round.,0,0
 iron_fist_gauntlets,Iron Fist Gauntlets,gloves,rare,17,000/202/000,renew,0,0,0,0,,Enduring protection on both sides.,0,6
 lightning_gloves,Lightning Gloves,gloves,rare,19,000/101/000,renew,0,1,0,0,ML,A charged opening and faster energy recovery.,0,0
 padded_vest,Padded Vest,chest,common,6,000/010/000,wear,0,0,0,0,,A tough layer over the center line.,0,2
 breathing_vest,Breathing Vest,chest,common,8,000/010/000,wear,0,1,0,0,,Controlled breathing renews your energy.,0,0
 shouldered_jacket,Shouldered Jacket,chest,uncommon,11,101/010/000,wear,0,0,0,0,MM,Protect the torso and both high outer lines.,0,4
 jade_cuirass,Jade Cuirass,chest,rare,18,101/020/000,renew,1,0,0,0,,A reserve of energy and lasting protection.,0,0
-phoenix_robe,Phoenix Robe,chest,rare,20,101/010/000,renew,0,1,0,2,,Renew your strength and recover after victory.,0,0
+phoenix_robe,Phoenix Robe,chest,rare,20,101/010/000,renew,0,1,0,2,,Renew your strength at the start of every round.,0,0
 woven_headband,Woven Headband,helmet,common,7,010/000/000,wear,0,0,0,0,,A padded headband protects the high center.,1,0
 meditation_cap,Meditation Cap,helmet,common,8,010/000/000,wear,0,0,1,0,TM,Quiet concentration restores vitality on the road.,0,0
 jade_circlet,Jade Circlet,helmet,uncommon,12,010/000/000,wear,1,0,0,0,TM,Prepare a high opening and store energy.,0,0

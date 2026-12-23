@@ -52,7 +52,7 @@ for item in items.values():
     assert item["armor_mode"] != "renew" or item["rarity"] == "rare"
     assert len(mask(item["opening_synergy"])) <= 1
     assert all(int(item[k]) in (0,1) for k in ("max_energy","regen_energy","travel_heal","hand_size"))
-    assert 0 <= int(item["victory_heal"]) <= 2
+    assert 0 <= int(item["round_heal"]) <= 2
     assert int(item["max_vitality"]) in (0, {"common":2,"uncommon":4,"rare":6}[item["rarity"]])
     if int(item["hand_size"]):
         assert int(item["max_energy"]) == int(item["regen_energy"]) == 0
@@ -68,6 +68,10 @@ assert fame == {"bandits_village"}
 assert wealth == {"bandits_county", "bandits_provincial", "wayside_robbers"}
 assert not fame & wealth
 bandits = fame | wealth
+assert (encounters["the_disputed_challenge"]["option_a_points"], encounters["the_disputed_challenge"]["option_b_points"]) == ("3", "1")
+assert (encounters["gift_jacket"]["option_b_points"], encounters["gift_jacket"]["option_b_effects"]) == ("1", "heal:1")
+assert items["crane_gloves"]["round_heal"] == "1"
+assert items["phoenix_robe"]["round_heal"] == "2"
 assert (encounters["the_lost_scroll"]["option_a_points"], encounters["the_lost_scroll"]["option_b_points"]) == ("1", "2")
 officials = {r["id"] for r in encounters.values() if r["forced_max_face"] == "3"}
 assert bandits == {"bandits_village", "bandits_county", "bandits_provincial", "wayside_robbers"}
@@ -81,8 +85,9 @@ for row in encounters.values():
         assert not row["option_b_min_face"]
     elif row["id"] in officials:
         assert (row["option_b_max_face"], row["option_b_max_gold"], row["option_b_cost"],
-                row["option_b_effects"], row["option_b_points"]) == ("3", "", "3", "face:-1", "2")
+                row["option_b_effects"], row["option_b_points"]) == ("3", "", "3", "face:-1;heal:1", "2")
         assert not row["option_b_min_face"]
+        assert row["option_b_description"] == "The guards look the other way while you pass by."
     if row["chapter"] == "final":
         assert not row["option_b_label"]
 

@@ -106,7 +106,7 @@ func (c *Catalog) resolveFight(s *Run,e Encounter,f *Combat,outcome string) erro
 		return nil
 	}
 	if f.FightType=="practice" {
-		s.Vitality=min(f.StartVitality,c.gear(s).MaxVitality)
+		s.Vitality=min(max(f.StartVitality,s.Vitality),c.gear(s).MaxVitality)
 		s.msg("Sparring injuries have no lasting effect.")
 	} else if !win && s.Vitality==0 {
 		s.Vitality=min(6,f.StartVitality)
@@ -122,10 +122,10 @@ func (c *Catalog) resolveFight(s *Run,e Encounter,f *Combat,outcome string) erro
 		if points<3 { points++ } else { s.adjustFace(1);note+=" (+1 Face)" }
 		s.msg(note+".")
 	}
-	// Check combat vitality before any practice recovery or victory healing.
+	// Check actual damage before any practice recovery or encounter healing.
 	// This is a global bonus, independent of the optional objective or
 	// the usual three-point cap (including the final challenge).
-	flawless := win && r != nil && r.PlayerVitality == f.StartVitality
+	flawless := win && r != nil && f.damageReceived(r.PlayerVitality) == 0
 	if flawless {
 		points++
 		if note != "" { note += " · " }
@@ -142,11 +142,6 @@ func (c *Catalog) resolveFight(s *Run,e Encounter,f *Combat,outcome string) erro
 	s.record(e.Name,outcome,points,note)
 	s.msg(e.Name+" — "+outcome)
 	if win {
-		// Practice never grants free victory healing above entry HP.
-		if heal:=c.gear(s).VictoryHeal; heal>0 && f.FightType!="practice" {
-			old:=s.Vitality;s.Vitality=min(c.gear(s).MaxVitality,s.Vitality+heal)
-			if s.Vitality>old { s.msg(fmt.Sprintf("Equipment restores %d vitality after victory.",s.Vitality-old)) }
-		}
 		// Sparring loss/win heal effects must not convert sparring into free healing.
 		fx:=e.AEffects
 		if f.FightType=="practice" { fx=withoutHealing(fx) }
@@ -172,7 +167,7 @@ func (c *Catalog) surrender(s *Run) error {
 	s.adjustFace(-surrenderCost)
 	// Uncommitted moves are discarded; no further exchange or reward.
 	s.Stats.Surrenders++;s.Stats.Losses++
-	if f.FightType=="practice" { s.Vitality=min(f.StartVitality,c.gear(s).MaxVitality) }
+	if f.FightType=="practice" { s.Vitality=min(max(f.StartVitality,s.Vitality),c.gear(s).MaxVitality) }
 	// Do not invent a resolved round: retain the last committed exchange,
 	// or no round summary if the player surrenders immediately.
 	s.LastFight=f.Last
@@ -201,7 +196,6 @@ func (c *Catalog) mercy(s *Run,choice string) error {
 	s.MercyFlawless=false
 	s.record(e.Name,"Victory",points,note)
 	s.msg(note+".")
-	if heal:=c.gear(s).VictoryHeal;heal>0 { s.Vitality=min(c.gear(s).MaxVitality,s.Vitality+heal) }
 	return c.effects(s,fx)
 }
 

@@ -294,3 +294,15 @@ global bonus is absent from encounter cards and that forced gold conditions
 and actual mercy rewards are displayed correctly. The Python catalogue test
 also checks a conservative upper bound for points before the final boss
 (143), preserving its share of the possible total.
+
+
+## v0.4.4 — conditional stance defense and round healing
+
+Backend tests exercise stance-only, armor-only, repeated guard plays,
+replacement and continued stance effects, start-of-round healing and
+stacking/caps, no duplicate healing from Undo/reload or mercy, healed damage
+in timeout and flawless scoring, and practice injury recovery. The browser
+tests verify conditional defense totals, updated bonuses and gear labels,
+bribe text without combat effects, and healed-damage summaries. The independent
+random-hand simulator uses the same conditional rule and its self-test includes
+repeated defenses.

@@ -242,7 +242,7 @@ func TestCombatSummary(t *testing.T) {
 		playerOver, enemyOver    int
 	}{
 		{"proud apprentice screenshot", 20, 11, 11, 0, []int{2, 3, 2, 6}, []int{3, 2, 3, 1}, "Victory", false, true, 0, 0},
-		{"overkill and victory healing", 12, 8, 9, 0, []int{20}, []int{4}, "Victory", true, false, 0, 7},
+		{"overkill and round healing", 12, 9, 9, 0, []int{20}, []int{4}, "Victory", true, false, 0, 7},
 		{"double knockout and recovery", 4, 0, 4, 0, []int{18}, []int{7}, "Draw", false, false, 3, 5},
 		{"timeout win while injured", 12, 5, 5, 5, []int{2, 2, 2, 2}, []int{1, 2, 2, 2}, "Victory", false, false, 0, 0},
 		{"timeout loss", 20, 11, 11, 12, []int{1, 0, 0, 0}, []int{3, 2, 3, 1}, "Defeat", false, false, 0, 0},
@@ -294,9 +294,12 @@ func TestCombatSummary(t *testing.T) {
 			if s.Combat != nil || r == nil || r.Summary == nil || r.Round != len(tc.dealt) {
 				t.Fatal("missing completed summary")
 			}
+			healing := 0
+			if tc.gear { healing = 1 }
 			want := FightSummary{
+				PlayerHealing: healing,
 				Outcome: tc.outcome, PlayerStartVitality: tc.start, EnemyStartVitality: e.Vitality,
-				PlayerVitalityLost: tc.start - tc.end, EnemyVitalityLost: e.Vitality - tc.enemyEnd,
+				PlayerVitalityLost: tc.start + healing - tc.end, EnemyVitalityLost: e.Vitality - tc.enemyEnd,
 				PlayerOverkill: tc.playerOver, EnemyOverkill: tc.enemyOver,
 			}
 			if *r.Summary != want || r.PlayerVitality != tc.end || r.EnemyVitality != tc.enemyEnd || s.Vitality != tc.current {
@@ -887,7 +890,7 @@ func TestCombatStances(t *testing.T) {
 	if err := c.play(s, 2, ""); err != nil { t.Fatal(err) }
 	if f.Player.effectiveAttack() != (Grid{0,0,0,3,0,3}) { t.Fatal("attack bonus missing", f.Player.effectiveAttack()) }
 	if err := c.play(s, 3, ""); err != nil { t.Fatal(err) }
-	if f.Player.effectiveDefense() != (Grid{0,0,0,0,0,0,1,1,1}) || f.Player.effectiveAttack() != (Grid{0,0,0,2,0,2}) { t.Fatal("replacement stance bonuses incorrect") }
+	if f.Player.effectiveDefense() != (Grid{}) || f.Player.effectiveAttack() != (Grid{0,0,0,2,0,2}) { t.Fatal("replacement stance bonuses incorrect") }
 	// Resolve with the enemy unable to harm the player, and plenty of vitality to survive.
 	f.Enemy.Attack = Grid{}
 	f.EnemyVitality = 100
@@ -896,7 +899,7 @@ func TestCombatStances(t *testing.T) {
 		t.Fatal("active stances incorrectly returned to draw cycle")
 	}
 	if f.Player.price(c.Abilities["wide_attack"]) != 1 || f.Player.effectiveAttack() != (Grid{}) ||
-		f.Player.effectiveDefense() != (Grid{0,0,0,0,0,0,1,1,1}) { t.Fatal("stance did not survive round transition") }
+		f.Player.effectiveDefense() != (Grid{}) || !f.Player.StanceDefense.has(7) { t.Fatal("stance did not survive round transition") }
 	before = undoSnapshot(t, s)
 	if err := c.play(s, 2, ""); err != nil { t.Fatal(err) }
 	if err := c.undo(s); err != nil || undoSnapshot(t, s) != before { t.Fatal("undo lost committed stances") }
@@ -1056,4 +1059,26 @@ func TestMixedLearnRewards(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestConditionalStanceDefense(t *testing.T) {
+	c := testCatalog(t)
+	stance := c.Abilities["rooted_horse_stance"]
+	p := freshTurn()
+	p.applyStance(stance)
+	p.Armor[6] = 1
+	if p.effectiveDefense() != (Grid{0,0,0,0,0,0,1,0,0}) {
+		t.Fatal("armor or stance alone triggered stance bonus", p.effectiveDefense())
+	}
+	// Two guards in the same zone both provide defense; the stance adds
+	// one point total and also applies to defense played before the stance.
+	guard := c.Abilities["low_block"]
+	if err := p.play(guard,Card{ID:1,Ability:guard.ID},""); err != nil { t.Fatal(err) }
+	if p.effectiveDefense() != (Grid{0,0,0,0,0,0,3,3,2}) { t.Fatal(p.effectiveDefense()) }
+	if err := p.play(guard,Card{ID:2,Ability:guard.ID},""); err != nil { t.Fatal(err) }
+	if p.effectiveDefense() != (Grid{0,0,0,0,0,0,4,5,3}) { t.Fatal(p.effectiveDefense()) }
+	p.applyStance(c.Abilities["tiger_prowl_stance"])
+	if p.effectiveDefense() != (Grid{0,0,0,0,0,0,3,4,2}) { t.Fatal("old defense bonus survived replacement",p.effectiveDefense()) }
+	p.applyStance(stance)
+	if p.effectiveDefense() != (Grid{0,0,0,0,0,0,4,5,3}) { t.Fatal("existing defense did not activate stance",p.effectiveDefense()) }
 }

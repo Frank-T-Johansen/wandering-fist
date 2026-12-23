@@ -26,7 +26,7 @@ func publicRun(run *Run) interface{} {
 			"drawCount": len(f.Draw), "discardCount": len(f.Discard),
 			"hand": f.Hand, "stances": f.Stances, "spentStances": f.SpentStances,
 			"handSize": f.HandSize, "maxEnergy": f.MaxEnergy,
-			"regenEnergy": f.RegenEnergy, "armor": f.Armor, "wornArmor": f.WornArmor,
+			"regenEnergy": f.RegenEnergy, "roundHealing": f.LastRoundHealing, "armor": f.Armor, "wornArmor": f.WornArmor,
 			"renewingArmor": f.RenewingArmor,
 			"player": f.Player, "enemy": f.Enemy, "last": f.Last,
 		}

@@ -45,7 +45,7 @@ function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affini
 // Artwork is optional; only same-origin, versioned card assets are accepted.
 function artwork(group,id,cls){const url=catalog?.artwork?.[group]?.[id];if(typeof url!=='string'||!/^\/art\/(abilities|items|encounters)\/[a-z0-9_-]+\.webp\?v=[a-f0-9]{64}$/.test(url))return '';return `<img class="${cls}" src="${esc(url)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;}
 function tagLabel(tag){return ({'hand-form':'Hand shapes',arm:'Arms & elbows',kick:'Kicks & knees',grapple:'Grappling',body:'Body structure',sweep:'Sweeps'})[tag]||cap(tag);}
-function cardHTML(a,{card=null,turn=null,button='',dim=false,showUpgrade=true,compact=false}={}){const effective=turn?cost(a,turn):a.cost, matches=turn?a.affinity&(turn.immediate|turn.persistent|turn.stanceSynergy):0;let rule=a.category==='stance'?'Combat-long: always in your opening hand. Replaces your current stance. Leaves the draw cycle once played. Attack/defense bonuses require a technique in that zone; once per zone per round.':a.targetRule==='choose_mask'?`Choose one of ${maskText(a.targetMask)}: +${a.targetAmount} attack.`:a.targetRule==='synergy_history'?`Choose any previously offered synergy this round: +${a.targetAmount} attack.`:'';if(compact&&a.category==='stance')rule='Opening hand · Replaces stance · combat-long.';if(compact&&a.targetRule==='synergy_history')rule=`Prior synergy target: +${a.targetAmount} attack.`;const art=artwork('abilities',a.id,'ability-art');return `<article class="ability ${compact?'combat-card ':''}${esc(a.rarity)} ${card?.upgraded?'upgraded':''} ${dim?'unavailable':''}${art?' has-art':''}">${art}<div class="card-top"><div><h3>${esc(a.name)}${card?.upgraded?' +':''}</h3><div class="card-type">${esc(a.rarity)} · ${esc(a.category)}${card&&!compact?' · #'+card.id:''}</div></div><div><div class="cost ${effective<a.cost?'discount':''}" title="${effective} energy (${a.cost} base)">${effective}</div>${effective<a.cost?`<div class="base-cost">of ${a.cost}</div>`:''}</div></div>${!compact&&arr(a.tags).length?`<div class="card-type technique-tags" aria-label="Technique tags">${arr(a.tags).map(x=>esc(tagLabel(x))).join(' · ')}</div>`:''}${compact?'':card?(faceLabel(a.learnFace)?`<p class="face-req owned">Learned · ${esc(faceLabel(a.learnFace))} to acquire</p>`:''):faceMark(a.learnFace,'Learn with ')}<div class="card-grids">${grid(a.category==='stance'?'Attack bonus':'Attack',{values:a.category==='stance'?bonusValues(a.stanceAttack):a.attack,type:'atk'})}${grid(a.category==='stance'?'Defense bonus':'Defense',{values:a.category==='stance'?bonusValues(a.stanceDefense):a.defense,type:'def'})}${grid('Affinity',{mask:a.affinity,matched:matches,affinity:true})}${a.category==='stance'?grid('Combat synergy',{persistent:a.stanceSynergy}):grid('Synergy →',{mask:a.next,persistent:a.persistent})}</div>${rule?`<p class="mechanic">${esc(rule)}</p>`:''}${compact?'':`<p class="flavor">${esc(a.flavor)}</p>`}${showUpgrade&&!compact?`<p class="upgrade-info">${card?.upgraded?'Refined':'Upgrade'} · ${esc(upgradeText(a))}</p>`:''}${button}</article>`;}
+function cardHTML(a,{card=null,turn=null,button='',dim=false,showUpgrade=true,compact=false}={}){const effective=turn?cost(a,turn):a.cost, matches=turn?a.affinity&(turn.immediate|turn.persistent|turn.stanceSynergy):0;let rule=a.category==='stance'?'Combat-long: always in your opening hand. Replaces your current stance. Leaves the draw cycle once played. Attack/defense bonuses require a technique in that zone; once per zone per round.':a.targetRule==='choose_mask'?`Choose one of ${maskText(a.targetMask)}: +${a.targetAmount} attack.`:a.targetRule==='synergy_history'?`Choose any previously offered synergy this round: +${a.targetAmount} attack.`:'';if(compact&&a.category==='stance')rule='Opening hand · Replaces stance · combat-long.';if(compact&&a.targetRule==='synergy_history')rule=`Prior synergy target: +${a.targetAmount} attack.`;const art=artwork('abilities',a.id,'ability-art');return `<article class="ability ${compact?'combat-card ':''}${esc(a.rarity)} ${card?.upgraded?'upgraded':''} ${dim?'unavailable':''}${art?' has-art':''}"${a.category==='stance'?' data-tutorial-stance':''}>${art}<div class="card-top"><div><h3>${esc(a.name)}${card?.upgraded?' +':''}</h3><div class="card-type">${esc(a.rarity)} · ${esc(a.category)}${card&&!compact?' · #'+card.id:''}</div></div><div><div class="cost ${effective<a.cost?'discount':''}" title="${effective} energy (${a.cost} base)">${effective}</div>${effective<a.cost?`<div class="base-cost">of ${a.cost}</div>`:''}</div></div>${!compact&&arr(a.tags).length?`<div class="card-type technique-tags" aria-label="Technique tags">${arr(a.tags).map(x=>esc(tagLabel(x))).join(' · ')}</div>`:''}${compact?'':card?(faceLabel(a.learnFace)?`<p class="face-req owned">Learned · ${esc(faceLabel(a.learnFace))} to acquire</p>`:''):faceMark(a.learnFace,'Learn with ')}<div class="card-grids">${grid(a.category==='stance'?'Attack bonus':'Attack',{values:a.category==='stance'?bonusValues(a.stanceAttack):a.attack,type:'atk'})}${grid(a.category==='stance'?'Defense bonus':'Defense',{values:a.category==='stance'?bonusValues(a.stanceDefense):a.defense,type:'def'})}${grid('Affinity',{mask:a.affinity,matched:matches,affinity:true})}${a.category==='stance'?grid('Combat synergy',{persistent:a.stanceSynergy}):grid('Synergy →',{mask:a.next,persistent:a.persistent})}</div>${rule?`<p class="mechanic">${esc(rule)}</p>`:''}${compact?'':`<p class="flavor">${esc(a.flavor)}</p>`}${showUpgrade&&!compact?`<p class="upgrade-info">${card?.upgraded?'Refined':'Upgrade'} · ${esc(upgradeText(a))}</p>`:''}${button}</article>`;}
 function heading(kicker,title,sub=''){return `<div class="heading"><div><div class="kicker">${esc(kicker)}</div><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}</div></div>`;}
 function timeline(){let n=journeyProgress(),total=journeyTotal();return `<div class="timeline" aria-label="Journey progress ${n} of ${total}">${Array.from({length:total},(_,i)=>`<span class="${i<n?'done':i===n?'current':''}" title="Encounter ${i+1}"></span>`).join('')}</div>`;}
 function maxHP(){return state?.maxVitality||20;}
@@ -88,7 +88,7 @@ function combat(){
  let f=state.combat,e=encounter(f.encounter),p=f.player,enemy=f.enemy,toPlayer=damage(effectiveAttack(enemy),effectiveDefense(p)),toEnemy=damage(effectiveAttack(p),effectiveDefense(enemy)),playedStances=arr(p.played).filter(x=>actual(x.card).category==='stance'),activeStances=[...arr(f.stances),...playedStances.map(x=>x.card)].slice(-1),maxEnergy=f.maxEnergy||4,regen=f.regenEnergy||3;
  const hand=arr(f.hand),replaced=arr(f.spentStances).length+Math.max(0,arr(f.stances).length+playedStances.length-1);
  const header=`<div class="combat-heading"><h2>${esc(e.name)} <span class="round-number">Round ${f.round} / ${e.roundLimit}</span></h2>${fightBadge(f.fightType||'duel')}${e.opponentYields&&f.fightType==='lethal'?'<span class="notice" title="The opponent yields if you have inflicted a greater proportion of their maximum vitality as damage when the round limit is reached.">Win by knockout or enemy surrender</span>':e.knockoutOnly||f.fightType==='lethal'?'<span class="notice" title="You must knock out the opponent before the final round ends. Leading on damage is not enough.">Knockout required · no win on points</span>':e.chapter==='final'?'<span class="notice" title="If both fighters survive the round limit, the fighter who inflicted the greater proportion of maximum vitality as damage wins.">Win by knockout or on points</span>':''}${f.fightType&&objectiveText(e)?`<span class="combat-objective" title="Optional combat bonus">Bonus: ${esc(objectiveText(e))}</span>`:''}${f.last?`<span class="previous-round" title="Vitality after exchange: ${f.last.playerVitality} yours, ${f.last.enemyVitality} opponent’s.">Last round: dealt ${f.last.enemyDamage} · received ${f.last.playerDamage}</span>`:''}</div>`;
- const synergy=`<section class="panel combat-status" aria-label="Synergies and bonuses"><div class="grid-group combat-synergy">${grid('Immediate',{mask:p.immediate})}${grid('All round',{persistent:p.persistent})}${grid('Combat synergy',{persistent:p.stanceSynergy})}${grid('History only',{mask:p.history,type:'history'})}${activeStances.length?grid('Attack bonus',{values:bonusValues(p.stanceAttack),type:'atk'})+grid('Defense bonus',{values:bonusValues(p.stanceDefense),type:'def'}):''}${arr(f.armor).some(Boolean)?grid('Gear armor',{values:p.armor,type:'def'}):''}</div><details class="combat-help"><summary>Synergy &amp; armor guide</summary><p class="legend">○ = affinity · ● = next technique · underlined ● = every following technique this round. Gold outline = active match. Combat synergy lasts for this fight. History only enables targeting. Stance attack and defense bonuses apply once per marked zone when techniques contribute attack or defense there. Gear armor alone does not activate stance defense. Gear armor is included in your defense; a non-renewing zone wears out if damage gets through.</p></details>${activeStances.length?`<div class="stance-status"><strong>Active stance:</strong> ${activeStances.map(card=>esc(actual(card).name)+(card.upgraded?' +':'')).join(' · ')}</div>`:''}${f.wornArmor?`<div class="stance-status">Spent armor: ${esc(maskText(f.wornArmor))}</div>`:''}</section>`;
+ const synergy=`<section class="panel combat-status" aria-label="Synergies and bonuses"><div class="grid-group combat-synergy">${grid('Immediate',{mask:p.immediate})}${grid('All round',{persistent:p.persistent})}${grid('Combat synergy',{persistent:p.stanceSynergy})}${grid('History only',{mask:p.history,type:'history'})}${activeStances.length?grid('Attack bonus',{values:bonusValues(p.stanceAttack),type:'atk'})+grid('Defense bonus',{values:bonusValues(p.stanceDefense),type:'def'}):''}${arr(f.armor).some(Boolean)?grid('Gear armor',{values:p.armor,type:'def'}):''}</div><details class="combat-help"><summary>Synergy &amp; armor guide</summary><p class="legend">○ = affinity · ● = next technique · underlined ● = every following technique this round. Gold outline = active match. Combat synergy lasts for this fight. History only enables targeting. Stance attack and defense bonuses apply once per marked zone when techniques contribute attack or defense there. Gear armor alone does not activate stance defense. Gear armor is included in your defense; a non-renewing zone wears out if damage gets through.</p></details>${activeStances.length?`<div class="stance-status" data-tutorial-stance><strong>Active stance:</strong> ${activeStances.map(card=>esc(actual(card).name)+(card.upgraded?' +':'')).join(' · ')}</div>`:''}${f.wornArmor?`<div class="stance-status">Spent armor: ${esc(maskText(f.wornArmor))}</div>`:''}</section>`;
  const toolbar=`<div class="combat-toolbar"><div class="energy-status"><div class="energy">${Array.from({length:maxEnergy},(_,i)=>`<span class="pip ${i<p.energy?'on':''}"></span>`).join('')} ${p.energy}/${maxEnergy} energy</div><div class="muted">+${regen} energy per round · Next round: ${Math.min(maxEnergy,p.energy+regen)} · Draw ${f.handSize||6}${f.roundHealing?` · +${esc(f.roundHealing)} vitality this round`:''}</div></div><div class="row combat-actions"><div class="status-live">If resolved now: deal ${sum(toEnemy)} · receive ${sum(toPlayer)}</div>${action('Give up · −2 Face','surrender_prompt',{},state.face<2,'secondary')}${action('↶ Undo','undo',{},!arr(p.played).length,'secondary')}${action('End round →','end_round')}</div></div>`;
  const cards=hand.map(card=>{
    let a=actual(card),c=cost(a,p),unavailable=c>p.energy||(a.targetRule!=='fixed'&&!targets(a,p));
@@ -203,7 +203,7 @@ function equipment(){
   const worn=state.equipped||{}, owned=arr(state.inventory).map(item).filter(Boolean), other=owned.filter(i=>worn[i.slot]!==i.id), active=gearSlots.map(slot=>item(worn[slot])).filter(Boolean), total=k=>active.reduce((n,i)=>n+(i[k]||0),0), locked=!['travel','shop','reward','aftermath'].includes(state.phase)||!!state.combat;
   return heading('Equipment',`${active.length}/5 slots equipped`,locked?'Equipment is locked until combat ends.':'Select one owned item per slot. New items fill empty slots automatically.')+`<div class="stats"><div class="stat"><small>Maximum vitality</small><strong>${20+total('maxVitality')}</strong></div><div class="stat"><small>Maximum energy</small><strong>${4+total('maxEnergy')}</strong></div><div class="stat"><small>Energy regenerated</small><strong>${3+total('regenEnergy')}</strong></div><div class="stat"><small>Cards per round</small><strong>${6+total('handSize')}</strong></div><div class="stat"><small>Travel healing</small><strong>+${total('travelHeal')}</strong></div><div class="stat"><small>Combat round healing</small><strong>+${total('roundHeal')}</strong></div></div><div class="gear-slots">${gearSlots.map(slot=>{const i=item(worn[slot]);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?itemCard(i,'',true):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div><h2 class="combat-toolbar">Other equipment</h2><div class="collection">${other.map(i=>itemCard(i,action('Equip','equip',{item:i.id},locked))).join('')||(owned.length?'<p class="empty">No unequipped equipment.</p>':'<p class="empty">No items yet. Visit shops or seek item rewards on the road.</p>')}</div>`;
 }
-function intro(){return `<section class="panel intro"><div class="kicker">Begin your journey</div><h2>Every technique opens a path.</h2><p>You are a wandering martial artist with twelve basic techniques. Choose your road, spar with rivals, refine your repertoire and challenge a master. Defeat is a setback, not the end.</p><p>Draw six cards and start with three of your four energy capacity. Seek equipment to increase your energy reserve, regeneration or hand size. Match the outgoing synergy of a technique to the affinity of the next to reduce its cost. Attack and defend across nine zones.</p><div class="row">${action('Begin journey →','new')}<label class="muted">Practice seed (optional) <input id="seed" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label></div><p class="muted">Progress is automatically saved on this server for this browser. Leave the seed blank for a ranked journey. Entering a seed makes the journey reproducible, but ineligible for high scores.</p></section>`;}
+function intro(){return `<section class="panel intro"><div class="kicker">Begin your journey</div><h2>Every technique opens a path.</h2><p>You are a wandering martial artist with twelve basic techniques. Choose your road, spar with rivals, refine your repertoire and challenge a master. Most defeats are setbacks, but a lethal fight can end your journey.</p><p>Draw six cards and start with three of your four energy capacity. Seek equipment to increase your energy reserve, regeneration or hand size. Match the outgoing synergy of a technique to the affinity of the next to reduce its cost. Attack and defend across nine zones.</p><div class="row">${action('Begin journey →','new')}<label class="muted">Practice seed (optional) <input id="seed" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label></div><p class="muted">Progress is automatically saved on this server for this browser. Leave the seed blank for a ranked journey. Entering a seed makes the journey reproducible, but ineligible for high scores.</p></section>`;}
 // Counts card incidence, not hypothetical play frequency. Count each zone once
 // per card even if several outgoing synergy durations overlap.
 function synergyCounts(abilities){
@@ -252,6 +252,9 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <p>The Wandering Fist is a single-player, roguelike deckbuilding game inspired by Asian martial arts. You play a wandering martial artist, choosing your path through a world of rival schools, masters, merchants and unexpected encounters.</p>
   <p>Develop your repertoire of techniques, combine attacks, defenses and stances through a nine-zone synergy system, and collect equipment as your journey unfolds. Your choices shape your reputation and prepare you for increasingly challenging opponents.</p>
   <p>The game is a playable prototype of a system that could also become a physical card game or a combat system for tabletop role-playing games.</p>
+  <h3>Guided tutorial</h3>
+  <p>Tutorial hints appear once as you discover the game. They are remembered in a cookie in this browser. Resetting the tutorial shows them again without changing your saved journey or high scores.</p>
+  ${action('Reset tutorial','reset_tutorial',{},false,'secondary')}
   <h3>Open source</h3>
   <p>The Wandering Fist is open source under the <strong>GNU General Public License v3.0 (GPL-3.0)</strong>.</p>
   <p>Source code and development: <a href="https://github.com/Frank-T-Johansen/wandering-fist" target="_blank" rel="noopener noreferrer">Frank-T-Johansen/wandering-fist on GitHub</a>.</p>
@@ -404,9 +407,151 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
   </ul>
   <p>Use My deck to inspect owned techniques and Equipment to manage owned gear. Open About to browse all techniques, encounters and equipment. The synergy overview at the bottom of My deck and the Techniques catalogue counts affinity and outgoing synergy by zone across the entire collection. These pages do not advance your journey. Progress is saved automatically for this browser.</p>
 </section>`;}
+// A browser-only tour. Stable topic IDs, independent of game save, seed and
+// rules version. Only acknowledged topics (or an explicit skip) are persisted.
+const tutorialCookie='wf_tutorial';
+const tutorialGame=phase=>view==='game'&&(phase==='intro'?!state:state?.phase===phase);
+const tutorialSteps=[
+  {id:'welcome',when:()=>tutorialGame('intro'),target:'#app [data-action="new"]',
+    title:'Begin your journey',text:'Start with a basic deck and build your martial arts repertoire by travelling. Your progress is saved automatically in this browser. Leave the optional seed blank to compete for high scores.'},
+  {id:'resources',when:()=>view==='game'&&!!state&&state.phase!=='finished',target:'#stats',
+    title:'Your resources',text:'The heart is vitality, the coin is gold and the face is honor. Gold buys lessons and equipment; honor unlocks choices and can attract challenges. The laurels show victory points. Chapter and progress show how far you have travelled.'},
+  {id:'roads',when:()=>tutorialGame('travel'),target:'#app .roads .road h3',
+    title:'Choose your road',text:'Usually three encounters are offered. Read the options, their costs, rewards, non-win consequences and victory points before choosing. Unchosen encounters may return later.'},
+  {id:'fight-types',when:()=>tutorialGame('travel'),target:'#app .roads .fight-kind',
+    title:'Know the risk',text:'Practice bouts restore at least your entry vitality. Duels can leave you injured, but a knockout is survivable. Lethal fights end your journey if you reach zero vitality. In regular duels, the greater proportion of damage wins if both fighters survive the round limit.'},
+  {id:'forced',when:()=>tutorialGame('travel'),target:'#app .roads .forced-mark',
+    title:'Forced challenge',text:'Your honor or wealth can force a challenge. Only marked encounters are available; some offer a noncombat way out if you meet the requirements.'},
+  {id:'enemy',when:()=>tutorialGame('combat'),target:'#app .combat-layout .fighter:nth-child(2)',
+    title:'Read your opponent',text:'The opponent has already planned this round. Red attack numbers threaten the corresponding squares on your own grid. Blue defense protects only its own square. Damage is resolved simultaneously when you end the round.'},
+  {id:'card',when:()=>tutorialGame('combat'),target:'#app .hand .combat-card',
+    title:'Read a technique',text:'The circle at the top is its energy cost. Attack and defense grids add to your planned totals. The lower grids show affinity (hollow circles) and the synergies this card offers (filled dots). Press Info for the full technique and upgrade.'},
+  {id:'synergy',when:()=>tutorialGame('combat'),target:'#app .combat-synergy',
+    title:'Build a sequence',text:'Play a card offering a synergy, then one with an affinity in the same square: each matching square saves one energy. Immediate dots last for the next technique; underlined dots last the round. Combat synergy lasts the fight. History only enables special targeting.'},
+  {id:'energy',when:()=>tutorialGame('combat'),target:'#app .energy-status',
+    title:'Manage energy',text:'Techniques spend energy. Unspent energy carries into the next round, plus your regeneration, up to your maximum. Equipment can increase both values or your hand size. Green costs show a synergy discount; some cards become free.'},
+  {id:'piles',when:()=>tutorialGame('combat'),target:'#app .piles',
+    title:'Draw and discard piles',text:'Each round you draw a new hand. When the draw pile runs out, the discard pile is shuffled only when another card is needed. Played stances stay out of the draw cycle until the next fight.'},
+  {id:'stance',when:()=>tutorialGame('combat'),target:'#app .hand [data-tutorial-stance], #app .stance-status[data-tutorial-stance]',
+    title:'Combat stances',text:'All your stance cards appear in your first hand. Only one stance is active: playing another replaces it. Its synergy lasts the fight; attack and defense bonuses apply once per marked square per round, only if a technique contributes there.'},
+  {id:'armor',when:()=>tutorialGame('combat'),target:'#app [aria-label="Gear armor grid"]',
+    title:'Gear armor',text:'Equipped armor is already included in your defense. Normal armor in a square wears out for the rest of this fight if damage gets through there. Renewing armor returns each round.'},
+  {id:'resolve',when:()=>tutorialGame('combat'),target:'#app .combat-actions',
+    title:'Plan, undo, then resolve',text:'The live preview shows damage dealt and received if you end the round now. Play in any order, undo as often as needed, then press End round to commit. Giving up costs 2 Face and forgoes victory rewards.'},
+  {id:'learn',when:()=>tutorialGame('reward')&&state.reward?.kind==='learn',target:'#app .collection .ability',
+    title:'Learn a technique',text:'Choose a technique to add to your deck, or decline. Some lessons have thematic tags or Face requirements. Once learned, you can use that technique regardless of your future Face.'},
+  {id:'upgrade',when:()=>tutorialGame('reward')&&state.reward?.kind==='upgrade',target:'#app .collection .ability',
+    title:'Refine a technique',text:'The upgrade line describes the improvement. Each copy can be refined once. Choose a card to improve permanently, or decline.'},
+  {id:'forget',when:()=>tutorialGame('reward')&&state.reward?.kind==='remove',target:'#app .collection .ability',
+    title:'Forget a technique',text:'Removing an unwanted card makes your favourite techniques more likely to appear. You may keep the card instead; your deck must retain at least eight.'},
+  {id:'shop',when:()=>tutorialGame('shop'),target:'#app .services',
+    title:'Visit a shop',text:'Spend gold on techniques, equipment, refinement, removal or healing. Each offer is limited per visit. Face 6 or higher grants a gold discount. You can leave at any time.'},
+  {id:'deck',when:()=>view==='deck'&&!!state,target:'#app .filters',
+    title:'Review your deck',text:'Inspect your techniques, refinements and tags here. Search or filter without changing your deck. The synergy grids at the bottom show which zones your deck uses and supplies.'},
+  {id:'equipment',when:()=>view==='gear'&&!!state,target:'#app .gear-slots',
+    title:'Wear your equipment',text:'You can equip one item in each slot between fights. Review armor and magical bonuses, and choose which items to wear. New items automatically fill empty slots.'},
+  {id:'score',when:()=>tutorialGame('finished')&&state.mode==='ranked'&&!state.scoreSubmitted,target:'#app .score-submit',
+    title:'Record your score',text:'Enter three letters to publish your score, journey results and statistics. Seeded practice runs are not ranked. Publishing is optional.'},
+];
+const tutorialIDs=new Set(tutorialSteps.map(step=>step.id));
+let tutorialProgress={skipped:false,seen:new Set()},tutorialActive=null;
+function readTutorialCookie(){
+  try{
+    const raw=(document.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(tutorialCookie+'='));
+    if(!raw)return null;
+    const parts=raw.slice(tutorialCookie.length+1).split('.');
+    if(parts[0]!=='v1')return null;
+    return {skipped:parts.includes('skip'),seen:new Set(parts.slice(1).filter(id=>tutorialIDs.has(id)))};
+  }catch{return null;}
+}
+function refreshTutorialProgress(){
+  const saved=readTutorialCookie();
+  if(saved)tutorialProgress=saved;
+}
+function saveTutorialProgress(){
+  // IDs are fixed strings; no personal data or game state enters this cookie.
+  const value=['v1',...(tutorialProgress.skipped?['skip']:[...tutorialProgress.seen])].join('.');
+  try{
+    document.cookie=tutorialCookie+'='+value+'; Max-Age=31536000; Path=/; SameSite=Lax'+
+      (document.defaultView?.location.protocol==='https:'?'; Secure':'');
+  }catch{/* The in-memory progress still works if cookies are blocked. */}
+}
+function tutorialDialog(){
+  const d=$('#tutorial-dialog');
+  return typeof d?.showModal==='function'?d:null;
+}
+// Position in the viewport, preferring a side with enough room. If a phone
+// has no clear side, clamp the popup rather than hide its dismissal buttons.
+function placeTutorial(){
+  const d=tutorialDialog(),w=document.defaultView;
+  if(!d?.open||!tutorialActive||!w)return;
+  const rect=tutorialActive.target.getBoundingClientRect(),box=d.getBoundingClientRect();
+  const edge=12,gap=14,vw=w.innerWidth,vh=w.innerHeight;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(n,Math.max(min,max)));
+  const x1=clamp(rect.left,0,vw),x2=clamp(rect.right,0,vw),y1=clamp(rect.top,0,vh),y2=clamp(rect.bottom,0,vh);
+  const cx=(x1+x2)/2,cy=(y1+y2)/2,bw=box.width,bh=box.height;
+  const left=clamp(cx-bw/2,edge,vw-bw-edge),top=clamp(cy-bh/2,edge,vh-bh-edge);
+  const choices=[
+    {side:'bottom',x:left,y:y2+gap,room:vh-edge-y2-gap,need:bh},
+    {side:'top',x:left,y:y1-gap-bh,room:y1-gap-edge,need:bh},
+    {side:'right',x:x2+gap,y:top,room:vw-edge-x2-gap,need:bw},
+    {side:'left',x:x1-gap-bw,y:top,room:x1-gap-edge,need:bw},
+  ];
+  const fit=choices.find(p=>p.room>=p.need);
+  const pos=fit||choices.reduce((best,p)=>p.room-p.need>best.room-best.need?p:best);
+  const x=clamp(pos.x,edge,vw-bw-edge),y=clamp(pos.y,edge,vh-bh-edge);
+  d.style.left=x+'px';d.style.top=y+'px';
+  d.dataset.side=fit?pos.side:'none';
+  const horizontal=pos.side==='top'||pos.side==='bottom';
+  d.style.setProperty('--tutorial-arrow',clamp(horizontal?cx-x:cy-y,16,(horizontal?bw:bh)-16)+'px');
+}
+function closeTutorial(){
+  if(tutorialActive){
+    tutorialActive.target.classList.remove('tutorial-focus');
+    tutorialActive=null;
+  }
+  const d=tutorialDialog();
+  if(d?.open)d.close();
+}
+function maybeTutorial(){
+  const d=tutorialDialog();
+  if(!d||tutorialActive||d.open||dlg.open||busy||recovering||!catalog)return;
+  refreshTutorialProgress();
+  if(tutorialProgress.skipped)return;
+  for(const step of tutorialSteps){
+    if(tutorialProgress.seen.has(step.id)||!step.when())continue;
+    const target=$(step.target);
+    if(!target?.getClientRects?.().length)continue;
+    tutorialActive={step,target};
+    target.classList.add('tutorial-focus');
+    target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    $('#tutorial-title').textContent=step.title;
+    $('#tutorial-text').textContent=step.text;
+    d.showModal();
+    placeTutorial();
+    return; // Exactly one popup; OK continues with the next relevant topic.
+  }
+}
+function acknowledgeTutorial(skip=false){
+  if(!tutorialActive)return;
+  refreshTutorialProgress();
+  if(skip)tutorialProgress.skipped=true;
+  else tutorialProgress.seen.add(tutorialActive.step.id);
+  saveTutorialProgress();
+  closeTutorial();
+  if(!skip)maybeTutorial();
+}
+function resetTutorial(){
+  closeTutorial();
+  tutorialProgress={skipped:false,seen:new Set()};
+  saveTutorialProgress();
+  view='game';
+  render();
+}
+
 function log(){if(!state)return '';return `<details class="log"><summary>Journey log · ${arr(state.log).length} completed</summary><ul>${arr(state.log).map(x=>`<li>${esc(x.name)} — ${esc(x.outcome)}</li>`).join('')}</ul><h4>Recent events</h4><ul>${arr(state.messages).map(m=>`<li>${esc(m)}</li>`).join('')}</ul><p class="muted">${state.mode==='ranked'?'Ranked journey':state.mode==='practice'?'Practice journey · Seed: '+esc(state.seed):'Legacy journey · Unranked'}</p></details>`;}
 function updateHandHint(){const hand=app.querySelector('.combat-screen .hand'),hint=app.querySelector('.hand-hint');if(hand&&hint)hint.hidden=hand.scrollWidth<=hand.clientWidth;}
-function render(){const oldHand=app.querySelector('.combat-screen .hand'),handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);stats();document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}}
+function render(){closeTutorial();const oldHand=app.querySelector('.combat-screen .hand'),handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);stats();document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}maybeTutorial();}
 function error(msg){let el=$('#error');el.textContent=msg||'';el.hidden=!msg;}
 // A saved state can reference content added by a deployment since this tab
 // loaded. Check IDs as a fallback for servers without the version header.
@@ -456,9 +601,10 @@ async function syncState(result,force=false){
     return;
   }
 }
-function setBusy(on){busy=on;document.body.classList.toggle('busy',on);}
+function setBusy(on){busy=on;document.body.classList.toggle('busy',on);if(!on)maybeTutorial();}
 function recoveryScreen(message){
   recovering=true;
+  closeTutorial();
   if(dlg.open)dlg.close();
   error(message);
   app.innerHTML='<section class="panel intro"><h2>Could not load the game catalogue</h2><p>Retry loading your saved journey. This will not start a new game or repeat your previous action.</p>'+action('Reload saved journey','reload_saved')+'</section>';
@@ -494,11 +640,14 @@ function targetDialog(card){let a=actual(card),t=state.combat.player,m=targets(a
 function serviceDialog(choice){let eligible=state.deck.filter(c=>choice!=='upgrade'||!c.upgraded);dc.innerHTML=`<h3>${choice==='upgrade'?'Refine':'Forget'} a technique</h3><p class="muted">Price: ${price(5)} gold.</p><label>Choose a card <select id="service-card">${eligible.map(c=>`<option value="${c.id}">${esc(actual(c).name)}${c.upgraded?' +':''} · #${c.id}${choice==='upgrade'?' · '+esc(upgradeText(actual(c))):''}</option>`).join('')}</select></label><p>${action('Confirm','shop_confirm',{choice})}</p>`;dlg.showModal();}
 function newPrompt(){if(!state){view='game';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. Leave the seed blank for ranked play; custom seeds are practice only.</p><p><label>Practice seed (optional) <input id="new-seed" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label></p>'+action('Replace saved journey','new_confirm');dlg.showModal();}
 function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw!==''){let n=Number(raw);if(!Number.isSafeInteger(n)||n<0){error('Seed must be a nonnegative safe integer.');return;}attrs.seed=n;}view='game';send('new',attrs);}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');dlg.showModal();break;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(tutorialActive)return;if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');dlg.showModal();break;
 case 'gear_service_prompt':{const i=item(attrs.item);dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>This permanently removes the selected equipment from your inventory.</p>'+action('Confirm','shop',attrs);dlg.showModal();break;}
 case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'new':newGame('#seed');break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
 function updateCollection(){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
 document.defaultView?.addEventListener('resize',updateHandHint);
+document.defaultView?.addEventListener('resize',placeTutorial);
+document.defaultView?.addEventListener('scroll',placeTutorial,true);
+document.addEventListener('cancel',e=>{if(e.target.id==='tutorial-dialog'){e.preventDefault();acknowledgeTutorial(true);}},true);
 document.addEventListener('input',e=>{if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(['rarity','category','chapter','tag'].includes(e.target.id)){filter[e.target.id]=e.target.value;updateCollection();}});
 // Start the application.
 setTheme(readTheme());

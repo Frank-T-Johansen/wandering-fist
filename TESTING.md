@@ -374,3 +374,16 @@ Added Go regressions for invalid filters, all themed offers across seeds and
 Face levels, actual Stone Steps choices, off-pool rejection, tagged
 replacement lessons and legacy pending offers. The Go compiler is not
 available here; the Ansible pre-install Go tests must pass before deployment.
+
+## v0.4.12 — contextual tutorial
+
+The dependency-free JavaScript tutorial regression checks all 20 topics, one
+active popup, missing/conditional targets, acknowledgement, skip, reset without
+changing the journey, cookie parsing and attributes, blocked cookies, existing
+dialogs, busy/recovery guards, and popup coordinate clamping. The existing
+offline frontend regression suite also passes. An optional Playwright browser
+regression exercises rendered screens, browser reloads/tabs, keyboard dismissal,
+mobile viewports and the site's CSP; the local Chromium executable is missing
+its actual browser binary here, so this test could not run. Real-browser visual
+and keyboard acceptance remains necessary. No game engine or server code
+changed; Go tests will run in the existing Ansible deployment.

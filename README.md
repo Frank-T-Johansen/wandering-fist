@@ -1,6 +1,10 @@
-# The Wandering Fist — browser prototype v0.4.11
+# The Wandering Fist — browser prototype v0.4.12
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
+
+## Guided tutorial
+
+First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tutorial** dismisses the entire tour. The About page has **Reset tutorial**, which restarts the hints without altering the saved journey. Progress is stored in a separate, one-year first-party cookie, not in the game save; when cookies are disabled, hints are remembered for the current page only.
 
 ## Architecture
 
@@ -138,8 +142,11 @@ Optional Node.js 18+ development check against a **disposable** local server (it
 ```bash
 node --check web/app.js
 node tests/frontend-unit.js
+node tests/tutorial-unit.js
 node tests/frontend-smoke.js http://127.0.0.1:8080
 ```
+
+For an optional real-browser tutorial regression, install Playwright and its Chromium browser in a separate test environment and run `node tests/tutorial-browser.js`. Set `CHROMIUM_PATH` to use an existing Chromium executable instead. These optional browser tools are not needed for deployment.
 
 This smoke test uses actual HTTP requests and the frontend rendering functions in a mock DOM context, rather than a real browser. See `TESTING.md` for verification results and limitations. For a manual acceptance test after deploying:
 

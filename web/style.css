@@ -307,3 +307,20 @@
 
 /* Thematic metadata on full-size cards; compact combat cards omit it. */
 .technique-tags{font-size:.68rem;line-height:1.3;text-transform:none;overflow-wrap:anywhere}
+
+/* Contextual tour: native modal focus handling, a highlighted target and an
+   anchored arrow. The popup is positioned in viewport coordinates by app.js. */
+.tutorial-focus{outline:3px solid var(--gold-fill);outline-offset:3px}
+#tutorial-dialog{position:fixed;inset:auto;margin:0;padding:0;width:min(23rem,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:visible;border:1px solid var(--gold-fill);background:var(--panel)}
+#tutorial-dialog::backdrop{background:rgba(10,15,12,.24)}
+.tutorial-content{padding:1rem;max-height:calc(100vh - 26px);max-height:calc(100dvh - 26px);overflow:auto;overscroll-behavior:contain}
+#tutorial-title{font-size:1.2rem;color:var(--ink)}
+#tutorial-text{margin:.6rem 0 .85rem;line-height:1.45;font-size:.9rem;color:var(--ink)}
+.tutorial-actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
+#tutorial-dialog::before{content:"";position:absolute;width:0;height:0;border:9px solid transparent;pointer-events:none}
+#tutorial-dialog[data-side="bottom"]::before{bottom:100%;left:var(--tutorial-arrow);transform:translateX(-50%);border-bottom-color:var(--gold-fill)}
+#tutorial-dialog[data-side="top"]::before{top:100%;left:var(--tutorial-arrow);transform:translateX(-50%);border-top-color:var(--gold-fill)}
+#tutorial-dialog[data-side="right"]::before{right:100%;top:var(--tutorial-arrow);transform:translateY(-50%);border-right-color:var(--gold-fill)}
+#tutorial-dialog[data-side="left"]::before{left:100%;top:var(--tutorial-arrow);transform:translateY(-50%);border-left-color:var(--gold-fill)}
+#tutorial-dialog[data-side="none"]::before{display:none}
+@media(max-width:420px){.tutorial-content{padding:.8rem}.tutorial-actions{justify-content:stretch}.tutorial-actions button{flex:1}}

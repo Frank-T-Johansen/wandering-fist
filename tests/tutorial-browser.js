@@ -1,0 +1,117 @@
+// Optional browser regression, separate from Go and the dependency-free Node
+// tests. Requires Playwright and Chromium: node tests/tutorial-browser.js
+// Use CHROMIUM_PATH to select a system Chromium executable.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict'),http=require('node:http');
+const fs=require('node:fs'),path=require('node:path');
+const zero=()=>Array(9).fill(0);
+const strike={id:'punch',name:'Straight Punch',category:'strike',rarity:'starter',cost:2,attack:[0,0,0,0,5,0,0,0,0],defense:zero(),affinity:16,next:2,persistent:0,targetRule:'fixed',upgradeKind:'attack',upgradeCell:4,upgradeAmount:1,flavor:'Direct punch.',tags:['fist']};
+const stance={...strike,id:'stance',name:'Crane Watch Stance',category:'stance',rarity:'common',attack:zero(),stanceSynergy:2,stanceDefense:2,upgradeKind:'stance_defense',upgradeMask:1};
+const road={id:'watch',name:'Village Watch',kind:'combat',chapter:'1',aLabel:'Fight the watch',aCost:0,aFace:{},aEffects:'gold:3',aPoints:2,loss:'face:-1',description:'Choose wisely.',fightType:'duel',opponent:'Watchman',vitality:14,roundLimit:4,forcedFace:{max:3}};
+const shop={...road,id:'shop',name:'Market',kind:'shop',forcedFace:{},aLabel:'Visit shop',aEffects:'shop:roadside'};
+const gear={id:'boots',name:'Springstep Boots',slot:'boots',rarity:'common',armor:[0,0,0,0,0,0,0,1,0],maxEnergy:1,price:4,description:'Sturdy boots.'};
+const catalog={abilities:{punch:strike,stance},abilityOrder:['punch','stance'],encounters:{watch:road,shop},encounterOrder:['watch','shop'],items:{boots:gear},itemOrder:['boots']};
+const deck=[{id:1,ability:'punch'},{id:2,ability:'stance'}];
+const travel={phase:'travel',mode:'ranked',revision:1,chapter:1,chapterLength:16,step:0,face:3,gold:10,vitality:20,score:0,deck,roads:['watch','shop'],inventory:['boots'],equipped:{boots:'boots'},log:[],messages:[]};
+const turn={energy:3,attack:zero(),defense:zero(),armor:gear.armor,immediate:0,persistent:0,stanceSynergy:0,stanceAttack:0,stanceDefense:0,history:0,played:[]};
+const combat={...travel,phase:'combat',revision:2,encounter:'watch',roads:[],combat:{encounter:'watch',fightType:'duel',round:1,enemyVitality:14,maxEnergy:5,regenEnergy:3,handSize:6,armor:gear.armor,player:turn,enemy:{...turn,attack:strike.attack,armor:zero()},hand:deck,stances:[],drawCount:0,discardCount:0}};
+const reward={...travel,phase:'reward',encounter:'watch',roads:[],revision:3,reward:{kind:'learn',offers:['punch','stance']}};
+const root=path.join(__dirname,'../web');
+let state=null,posts=[];
+const server=http.createServer(async(req,res)=>{
+    // The same CSP as the Go server, to catch blocked styles or scripts.
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    const pathname=new URL(req.url,'http://localhost').pathname;
+    if(pathname.startsWith('/api/')){
+        res.setHeader('Content-Type','application/json');
+        if(pathname==='/api/action'){
+            let raw='';for await(const chunk of req)raw+=chunk;
+            const a=JSON.parse(raw);posts.push(a);
+            if(a.type==='new')state=travel;
+            else if(a.type==='encounter')state=combat;
+            else if(a.type==='end_round')state=reward;
+            else {res.writeHead(400);res.end(JSON.stringify({error:'Unexpected mock POST: '+raw}));return;}
+        }
+        res.end(JSON.stringify(pathname==='/api/catalog'?catalog:pathname==='/api/scores'?[]:state));return;
+    }
+    const name=pathname==='/'?'index.html':pathname.slice(1), file=path.join(root,name);
+    if(!file.startsWith(root+'/')||!fs.existsSync(file)){res.writeHead(404);res.end();return;}
+    res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.html':'text/html'})[path.extname(file)]||'application/octet-stream');
+    res.end(fs.readFileSync(file));
+});
+(async()=>{
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const url='http://127.0.0.1:'+server.address().port;
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+    try {
+        const context=await browser.newContext({viewport:{width:1440,height:850}});
+        const page=await context.newPage(),errors=[];
+        page.on('pageerror',e=>errors.push(e.message));
+        page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy/.test(m.text()))errors.push(m.text());});
+        const modal=page.locator('#tutorial-dialog'),title=page.locator('#tutorial-title'),focus=page.locator('.tutorial-focus');
+        const ok=page.locator('#tutorial-ok'),skip=page.locator('#tutorial-skip');
+        async function topic(expected){
+            await modal.waitFor({state:'visible'});
+            assert.equal(await title.textContent(),expected);
+            assert.equal(await focus.count(),1,'one highlighted target');
+            assert.equal(await page.locator('dialog[open]').count(),1,'one active modal');
+            const b=await modal.boundingBox(),size=page.viewportSize();
+            assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=size.width+1&&b.y+b.height<=size.height+1,JSON.stringify({expected,b,size}));
+            const controls=await modal.locator('button').allTextContents();
+            assert.deepEqual(controls,['OK','Skip tutorial']);
+            assert.ok(await ok.isVisible()&&await skip.isVisible());
+        }
+        async function acknowledge(expected){await topic(expected);await ok.click();}
+        async function none(){await modal.waitFor({state:'hidden'});assert.equal(await focus.count(),0);}
+        await page.goto(url);
+        await acknowledge('Begin your journey');await none();
+        assert.equal(posts.length,0);
+        assert.match((await context.cookies()).find(c=>c.name==='wf_tutorial').value,/^v1\.welcome$/);
+        // First hint is not repeated when the page is reloaded or a new tab opens.
+        await page.reload();await page.locator('[data-action="new"]').waitFor();await none();
+        const tab=await context.newPage();await tab.goto(url);await tab.locator('[data-action="new"]').waitFor();
+        assert.equal(await tab.locator('#tutorial-dialog[open]').count(),0);await tab.close();
+        await page.locator('[data-action="new"]').click();
+        for(const name of ['Your resources','Choose your road','Know the risk','Forced challenge'])await acknowledge(name);
+        await none();assert.equal(posts.length,1);
+        await page.locator('[data-action="encounter"][data-encounter="watch"]').click();
+        for(const name of ['Read your opponent','Read a technique','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
+        await none();assert.equal(posts.length,2);
+        // Tutorial doesn't interfere with the existing technique Info dialog.
+        await page.locator('[data-action="card_details"]').first().click();
+        await page.locator('#dialog[open]').waitFor();await page.keyboard.press('Escape');await none();
+        await page.reload();await page.locator('.combat-screen').waitFor();await none();
+        await page.locator('[data-action="end_round"]').click();
+        await acknowledge('Learn a technique');await none();assert.equal(posts.length,3);
+        await page.locator('[data-view="deck"]').click();
+        await topic('Review your deck');await skip.click();await none();
+        assert.equal((await context.cookies()).find(c=>c.name==='wf_tutorial').value,'v1.skip');
+        await page.reload();await page.locator('.collection').waitFor();await none();
+        await page.locator('[data-view="gear"]').click();await page.locator('.gear-slots').waitFor();await none();
+        await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
+        await acknowledge('Your resources');await topic('Learn a technique');assert.equal(posts.length,3);
+        // Unacknowledged hints resume after reload; once acknowledged they stay done.
+        await page.reload();await acknowledge('Learn a technique');await none();
+        await page.locator('[data-view="gear"]').click();await acknowledge('Wear your equipment');await none();
+        // Responsive position, keyboard dismissal, and reset during combat.
+        state=combat;
+        await page.setViewportSize({width:375,height:667});await page.reload();
+        await topic('Read your opponent');
+        await page.setViewportSize({width:320,height:568});await topic('Read your opponent');
+        if(process.env.TUTORIAL_SCREENSHOT)await page.screenshot({path:process.env.TUTORIAL_SCREENSHOT});
+        await page.keyboard.press('Escape');await none();
+        await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
+        for(const name of ['Your resources','Read your opponent','Read a technique','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
+        await none();assert.equal(posts.length,3);
+        // Cookie-blocked browsers can still dismiss and skip within one page.
+        const blocked=await browser.newContext();
+        await blocked.addInitScript(()=>Object.defineProperty(document,'cookie',{get(){throw Error('blocked');},set(){throw Error('blocked');}}));
+        const blockedPage=await blocked.newPage();await blockedPage.goto(url);
+        await blockedPage.locator('#tutorial-ok').click();await blockedPage.locator('#tutorial-skip').click();
+        await blockedPage.locator('#tutorial-dialog').waitFor({state:'hidden'});
+        await blockedPage.locator('[data-view="gear"]').click();
+        assert.equal(await blockedPage.locator('#tutorial-dialog[open]').count(),0);
+        assert.deepEqual(errors,[]);
+        console.log('Tutorial browser tests passed: one-at-a-time, persisted acknowledgements, skip/reset, no extra game actions, native dialogs, responsive placement, blocked cookies and CSP.');
+    }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

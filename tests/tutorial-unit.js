@@ -1,0 +1,98 @@
+// Dependency-free regression for tutorial state, selectors, cookie and layout.
+// Run: node tests/tutorial-unit.js
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
+assert.match(html,/<dialog id="tutorial-dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">/);
+assert.match(html,/<button id="tutorial-ok" type="button" autofocus>OK<\/button>/);
+assert.match(html,/<button id="tutorial-skip" type="button" class="secondary">Skip tutorial<\/button>/);
+
+let cookie='',lastWrite='',blocked=false,visible=new Set(),targetBySelector=new Map(),events={},renderCount=0;
+const win={innerWidth:1440,innerHeight:850,location:{protocol:'https:'},addEventListener(){}};
+const title={},copy={},normalDialog={open:false};
+const modal={open:false,style:{setProperty(k,v){this[k]=v;}},dataset:{},showModal(){assert(!this.open);this.open=true;},close(){this.open=false;},getBoundingClientRect(){return {width:Math.min(368,win.innerWidth-24),height:210};}};
+const elements={'#tutorial-dialog':modal,'#tutorial-title':title,'#tutorial-text':copy,'#dialog':normalDialog};
+const document={
+  defaultView:win,
+  get cookie(){if(blocked)throw Error('blocked');return cookie;},
+  set cookie(v){if(blocked)throw Error('blocked');lastWrite=v;cookie=v.split(';')[0];},
+  querySelector(s){
+    if(elements[s])return elements[s];
+    if(!visible.has(s))return null;
+    if(!targetBySelector.has(s)){
+      const classes=new Set();
+      targetBySelector.set(s,{classes,classList:{add:x=>classes.add(x),remove:x=>classes.delete(x)},
+        scrollIntoView(){},getClientRects(){return [{}];},getBoundingClientRect(){return {left:40,top:125,right:Math.min(500,win.innerWidth-20),bottom:260};}});
+    }
+    return targetBySelector.get(s);
+  },
+  addEventListener(type,fn){events[type]=fn;}
+};
+const ctx=vm.createContext({document,console});
+vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
+globalThis.test={tutorialSteps,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,placeTutorial,readTutorialCookie,
+   setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
+   setView(v){view=v;},getView(){return view;},getState(){return state;},
+   setBusyFlag(v){busy=v;},setRecovering(v){recovering=v;},
+   reload(){closeTutorial();tutorialProgress={skipped:false,seen:new Set()};},
+   active(){return tutorialActive?.step.id;},
+   mockRender(fn){render=fn;},about};
+`,ctx);
+const t=ctx.test,steps=t.tutorialSteps,byID=id=>steps.find(s=>s.id===id);
+assert.equal(steps.length,20);assert.equal(new Set(steps.map(s=>s.id)).size,20);
+assert.match(t.about(),/data-action="reset_tutorial"/);
+t.mockRender(()=>{renderCount++;t.maybeTutorial();});
+function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
+function highlights(){return [...targetBySelector.values()].filter(x=>x.classes.has('tutorial-focus')).length;}
+function active(id){
+  assert.equal(t.active(),id);assert.equal(modal.open,!!id);assert.equal(highlights(),id?1:0);
+  if(id){assert.equal(title.textContent,byID(id).title);assert.equal(copy.textContent,byID(id).text);}
+}
+function ok(id){active(id);t.acknowledgeTutorial();}
+t.setPhase('intro');see('welcome');t.maybeTutorial();active('welcome');
+t.maybeTutorial();active('welcome');ok('welcome');active(undefined);
+assert.equal(cookie,'wf_tutorial=v1.welcome');assert.match(lastWrite,/Max-Age=31536000; Path=\/; SameSite=Lax; Secure$/);
+t.reload();t.maybeTutorial();active(undefined);
+t.setPhase('travel');see('resources','roads','fight-types','forced');t.maybeTutorial();
+for(const id of ['resources','roads','fight-types','forced'])ok(id);
+active(undefined);
+t.setPhase('combat');see('enemy','card','synergy','energy','piles','resolve');
+t.setBusyFlag(true);t.maybeTutorial();active(undefined);t.setBusyFlag(false);
+normalDialog.open=true;t.maybeTutorial();active(undefined);normalDialog.open=false;
+t.setRecovering(true);t.maybeTutorial();active(undefined);t.setRecovering(false);
+t.maybeTutorial();
+for(const id of ['enemy','card','synergy','energy','piles','resolve'])ok(id);
+active(undefined);
+see('stance','armor');t.maybeTutorial();ok('stance');ok('armor');active(undefined);
+for(const [kind,id] of [['learn','learn'],['upgrade','upgrade'],['remove','forget']]){
+  t.setPhase('reward',kind);see(id);t.maybeTutorial();ok(id);active(undefined);
+}
+t.setPhase('shop');see('shop');t.maybeTutorial();ok('shop');active(undefined);
+t.setView('deck');see('deck');t.maybeTutorial();ok('deck');active(undefined);
+t.setView('gear');see('equipment');t.maybeTutorial();ok('equipment');active(undefined);
+t.setPhase('finished',null,'practice');see('score');t.maybeTutorial();active(undefined);
+t.setPhase('finished');t.maybeTutorial();ok('score');active(undefined);
+assert.equal(t.readTutorialCookie().seen.size,20);
+// Reset clears only tutorial progress; it doesn't send actions or change the journey.
+t.setPhase('travel');const before=t.getState();t.setView('about');see('resources','roads');
+t.resetTutorial();assert.equal(renderCount,1);assert.equal(t.getView(),'game');assert.equal(t.getState(),before);
+active('resources');ok('resources');active('roads');
+t.reload();t.maybeTutorial();active('roads'); // Acknowledgement required, not merely display.
+win.innerWidth=320;win.innerHeight=568;t.placeTutorial();
+assert(Number.parseFloat(modal.style.left)>=12);
+assert(Number.parseFloat(modal.style.left)+modal.getBoundingClientRect().width<=308);
+assert(Number.parseFloat(modal.style.top)+modal.getBoundingClientRect().height<=556);
+t.acknowledgeTutorial(true);active(undefined);assert.equal(cookie,'wf_tutorial=v1.skip');
+t.reload();t.setPhase('combat');see('enemy');t.maybeTutorial();active(undefined);
+t.resetTutorial();active('enemy');let prevented=false;
+events.cancel({target:{id:'tutorial-dialog'},preventDefault(){prevented=true;}});
+assert(prevented);active(undefined);assert.equal(cookie,'wf_tutorial=v1.skip');
+// Malformed or future cookies are ignored. Unknown IDs cannot enter progress.
+cookie='other=x; wf_tutorial=v2.skip';assert.equal(t.readTutorialCookie(),null);
+cookie='wf_tutorial=v1.welcome.unknown';assert.deepEqual([...t.readTutorialCookie().seen],['welcome']);
+// Cookie blocking leaves the hint chain usable in memory.
+blocked=true;t.reload();t.setPhase('intro');see('welcome');t.maybeTutorial();ok('welcome');active(undefined);
+t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
+t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
+blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
+console.log('Tutorial unit checks passed: 20 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');

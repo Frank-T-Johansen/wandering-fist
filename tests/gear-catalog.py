@@ -222,10 +222,14 @@ class PageMetadata(HTMLParser):
     def __init__(self):
         super().__init__()
         self.tags = {}
+        self.links = {}
     def handle_starttag(self, tag, attrs):
         if tag == "meta":
             attrs = dict(attrs)
             self.tags[attrs.get("property") or attrs.get("name")] = attrs.get("content")
+        elif tag == "link":
+            attrs = dict(attrs)
+            self.links[attrs.get("rel")] = attrs
 
 preview = art_root / "ui" / "social-preview.jpg"
 assert preview.read_bytes().startswith(b"\xff\xd8\xff")
@@ -238,3 +242,27 @@ assert meta.tags["og:title"] == "The Wandering Fist"
 assert meta.tags["twitter:card"] == "summary_large_image"
 assert meta.tags["og:description"]
 print("Validated the JPEG social cover and static sharing metadata.")
+
+
+# Validate favicon dimensions, embedded PNG entries and bookmark image
+# without external Python imaging libraries.
+import struct
+web_root = ROOT.parent / "web"
+ico = (web_root / "favicon.ico").read_bytes()
+assert ico[:6] == b"\x00\x00\x01\x00\x04\x00"
+sizes = set()
+for i in range(4):
+    width, height, _, _, _, _, length, offset = struct.unpack_from("<BBBBHHII", ico, 6 + i * 16)
+    assert width == height
+    sizes.add(width)
+    png = ico[offset:offset + length]
+    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    assert len(png) == length
+    assert struct.unpack_from(">II", png, 16) == (width, height)
+assert sizes == {16, 32, 48, 64}
+apple = (web_root / "apple-touch-icon.png").read_bytes()
+assert apple.startswith(b"\x89PNG\r\n\x1a\n")
+assert struct.unpack_from(">II", apple, 16) == (180, 180)
+assert meta.links["icon"]["href"].startswith("/favicon.ico?v=")
+assert meta.links["apple-touch-icon"]["href"].startswith("/apple-touch-icon.png?v=")
+print("Validated browser-tab favicon and mobile bookmark icon.")

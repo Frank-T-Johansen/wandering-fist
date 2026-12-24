@@ -1,8 +1,10 @@
-# The Wandering Fist — browser prototype v0.4.25
+# The Wandering Fist — browser prototype v0.4.26
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
-**[Play online](https://wander.ymera.com/)** · **[Self-hosting and installation](INSTALL.md)** · **[Testing](TESTING.md)**
+**[Play online](https://wander.ymera.com/)** · **[Self-hosting and installation](INSTALL.md)** · **[Testing](TESTING.md)** · **[Asset credits](ASSETS.md)**
+
+Code: GNU GPL-3.0 (see `LICENSE`). The original AI-generated visual and audio assets are offered under CC0 1.0 to the extent of rights held; see [ASSETS.md](ASSETS.md) for scope and credits.
 
 ## Title screen
 
@@ -172,7 +174,7 @@ This smoke test uses actual HTTP requests and the frontend rendering functions i
 
 The service uses HTTP request/body limits and timeouts, same-origin action checks with a custom request header, no CORS, strict session cookies, a Content Security Policy, output escaping, an unprivileged service account, root-owned code, private save storage and systemd restrictions. It never executes card text as code. These are baseline security measures, not an independent security audit. Keep the OS/compiler patched and redeploy after toolchain security updates. The runtime is single-instance; running multiple replicas against one save directory is not supported. The default installer now uses an HTTPS reverse proxy and loopback-only Go listener. For restricted playtests, add proxy authentication or put the site behind a VPN. The default public site remains anonymous. The browser has access to the public card catalog and current visible solo-run state, but not the order of future draws or roads. This is not a comprehensive competitive or multiplayer anti-cheat design.
 
-No actual balance playtest has been performed. The automated journeys check mechanics and state transitions, not whether the game is fun or fair. Treat this as a playable testbed for iterating on your card combinations, not a finished game.
+The author has playtested the game on desktop and mobile; independent playtesting and broader balance feedback are still welcome. The automated journeys check mechanics and state transitions, not whether the game is fun or fair. Treat this as a playable testbed for iterating on your card combinations, not a finished game.
 
 ### Light and dark mode
 

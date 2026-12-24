@@ -337,10 +337,16 @@ func (s *Server) handler() http.Handler {
 			musicRoutes[name] = fmt.Sprintf("v=%x", sha256.Sum256(data))
 		}
 	}
+	// Browser-tab and home-screen bookmark icons use fixed, allowlisted paths.
+	iconTypes := map[string]string{
+		"/favicon.ico":          "image/x-icon",
+		"/apple-touch-icon.png": "image/png",
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		artQuery, isArt := artRoutes[r.URL.Path]
 		musicQuery, isMusic := musicRoutes[r.URL.Path]
-		if !isArt && !isMusic && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" && r.URL.Path != "/i18n.js" && r.URL.Path != "/locale-data.js" && r.URL.Path != "/music.js" {
+		iconType, isIcon := iconTypes[r.URL.Path]
+		if !isArt && !isMusic && !isIcon && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" && r.URL.Path != "/i18n.js" && r.URL.Path != "/locale-data.js" && r.URL.Path != "/music.js" {
 			http.NotFound(w, r)
 			return
 		}
@@ -366,6 +372,10 @@ func (s *Server) handler() http.Handler {
 			if r.URL.RawQuery == musicQuery {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
+		}
+		if isIcon {
+			w.Header().Set("Content-Type", iconType)
+			w.Header().Set("Cache-Control", "public, max-age=86400")
 		}
 		static.ServeHTTP(w, r)
 	})

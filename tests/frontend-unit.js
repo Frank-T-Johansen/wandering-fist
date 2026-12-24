@@ -367,6 +367,13 @@ async function testEncounterCompletion(){
     assert.match(appElement.innerHTML,/GNU General Public License v3\.0/);
     assert.match(appElement.innerHTML,/href="https:\/\/github\.com\/Frank-T-Johansen\/wandering-fist" target="_blank" rel="noopener noreferrer"/);
     assert.match(appElement.innerHTML,/AI was used extensively/);
+    assert.match(appElement.innerHTML,/The game code is licensed under the/);
+    assert.match(appElement.innerHTML,/illustrations, landscape artwork and original soundtrack were generated with AI/);
+    assert.match(appElement.innerHTML,/dedicated to the public domain through CC0 1\.0/);
+    assert.match(appElement.innerHTML,/href="https:\/\/creativecommons\.org\/publicdomain\/zero\/1\.0\/"/);
+    assert.match(appElement.innerHTML,/blob\/main\/ASSETS\.md/);
+    assert.match(appElement.innerHTML,/Server access logs may include IP addresses/);
+    assert.match(appElement.innerHTML,/Submitting a high score is optional/);
     assert.match(appElement.innerHTML,/href="https:\/\/github\.com\/Frank-T-Johansen\/wandering-fist\/issues"/);
     assert.match(appElement.innerHTML,/href="https:\/\/github\.com\/Frank-T-Johansen\/wandering-fist\/pulls"/);
     for(const id of ['catalog','encounter-catalog','equipment-catalog']){

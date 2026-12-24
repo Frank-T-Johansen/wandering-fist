@@ -33,6 +33,7 @@ assert "ansible_os_family == 'RedHat'" in https_tasks and "ansible_os_family == 
 assert "ansible_distribution == 'Fedora'" not in https_tasks
 # Use a reserved example domain when rendering templates, not a real host.
 defaults = {**defaults, "wf_https_domain": "game.example.org"}
+assert {"web/favicon.ico", "web/apple-touch-icon.png"}.issubset(defaults["wf_source_files"])
 assert defaults["wf_listen_host"] == "127.0.0.1"
 assert defaults["wf_https"] is True
 assert defaults["wf_allow_remote_http"] is False

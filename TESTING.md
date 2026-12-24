@@ -666,3 +666,25 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   code is unchanged apart from the release version; the normal frontend
   regressions pass. Ansible is not installed here, so the new playbook was
   not executed on a live server.
+
+## v0.4.26 — browser icons and release presentation
+
+- Added a multi-size ICO (16, 32, 48 and 64 pixels) and 180-pixel PNG
+  bookmark icon, matching the game's typographic red seal. The embedded
+  server allowlists the two exact paths, MIME types and GET/HEAD methods;
+  the Ansible source list includes both icons. Offline metadata and
+  embedded PNG/ICO dimension checks pass.
+- The About page distinguishes GPL-3.0 code from the original visual and
+  audio assets, explains AI-generated artwork and soundtrack, links the
+  CC0 1.0 dedication and asset credits, and briefly explains saved-game
+  cookies, logs and public score submission. The repository's existing
+  GPL license is not modified; the asset dedication covers rights held
+  by the project author only. All new About text is covered in nine
+  languages.
+- Frontend, tutorial, localization, artwork, music, mobile and offline
+  deployment checks pass. Added Go HTTP tests for icon delivery, header
+  types, cache policy, absence of session cookies and rejection of
+  unlisted paths/methods. The Go toolchain and browser binaries are
+  unavailable in this workspace, so real HTTP/browser verification remains
+  to be run by the deployment test gate and on a device. No gameplay or
+  balance changes.

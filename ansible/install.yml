@@ -48,6 +48,8 @@
       - data/travel.csv
       - data/item.csv
       - web/index.html
+      - web/favicon.ico
+      - web/apple-touch-icon.png
       - web/app.js
       - web/i18n.js
       - web/locale-data.js

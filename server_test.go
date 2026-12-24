@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -356,6 +357,59 @@ func TestSocialPreview(t *testing.T) {
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/art/ui/not-a-share-image.jpg", nil))
 	if w.Code != http.StatusNotFound {
 		t.Fatal("unlisted JPEG unexpectedly accessible")
+	}
+}
+
+// Browser-tab and mobile bookmark icons are served without a game session.
+func TestSiteIcons(t *testing.T) {
+	h := (&Server{catalog: testCatalog(t), dir: t.TempDir()}).handler()
+	index, err := assets.ReadFile("web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, icon := range []struct {
+		path string
+		contentType string
+	}{
+		{"/favicon.ico", "image/x-icon"},
+		{"/apple-touch-icon.png", "image/png"},
+	} {
+		data, err := assets.ReadFile("web" + icon.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(index), `href="`+icon.path+`?`) {
+			t.Fatalf("missing HTML icon link: %s", icon.path)
+		}
+		for _, method := range []string{"GET", "HEAD"} {
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest(method, icon.path+"?v=test", nil))
+			if w.Code != 200 || w.Header().Get("Content-Type") != icon.contentType ||
+				w.Header().Get("Cache-Control") != "public, max-age=86400" || w.Header().Get("Set-Cookie") != "" {
+				t.Fatalf("icon %s %s: %d %v", method, icon.path, w.Code, w.Header())
+			}
+			if method == "GET" && !bytes.Equal(w.Body.Bytes(), data) || method == "HEAD" && w.Body.Len() != 0 {
+				t.Fatal("unexpected icon response")
+			}
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", icon.path, nil))
+		if w.Code != http.StatusMethodNotAllowed {
+			t.Fatal("icon accepted POST")
+		}
+		if icon.contentType == "image/png" {
+			cfg, err := png.DecodeConfig(bytes.NewReader(data))
+			if err != nil || cfg.Width != 180 || cfg.Height != 180 {
+				t.Fatalf("invalid bookmark icon: %+v %v", cfg, err)
+			}
+		} else if len(data) < 6 || !bytes.Equal(data[:6], []byte{0, 0, 1, 0, 4, 0}) {
+			t.Fatal("expected four-size ICO")
+		}
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/unknown-icon.png", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatal("unlisted icon unexpectedly accessible")
 	}
 }
 

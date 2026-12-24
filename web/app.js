@@ -15,7 +15,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.25 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.26 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -393,13 +393,19 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <p>Tutorial hints appear once as you discover the game. They are remembered in a cookie in this browser. Resetting the tutorial shows them again without changing your saved journey or high scores.</p>
   ${action('Reset tutorial','reset_tutorial',{},false,'secondary')}
   <h3>Open source</h3>
-  <p>The Wandering Fist is open source under the <strong>GNU General Public License v3.0 (GPL-3.0)</strong>.</p>
+  <p>The game code is licensed under the <strong>GNU General Public License v3.0 (GPL-3.0)</strong>.</p>
   <p>Source code and development: <a href="https://github.com/Frank-T-Johansen/wandering-fist" target="_blank" rel="noopener noreferrer">Frank-T-Johansen/wandering-fist on GitHub</a>.</p>
   <h3>Contribute</h3>
   <p>Found a bug or have a suggestion? Please check the <a href="https://github.com/Frank-T-Johansen/wandering-fist/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> and open a new issue if needed. Include the game version, steps to reproduce and what you expected to happen. Screenshots are welcome.</p>
   <p>Want to help fix a bug or improve the game? Fork the repository and submit a <a href="https://github.com/Frank-T-Johansen/wandering-fist/pulls" target="_blank" rel="noopener noreferrer">pull request</a>. Contributions are welcome!</p>
   <h3>AI-assisted development</h3>
   <p>AI was used extensively in creating the game, from developing the game mechanics and cards to programming, testing and refining the prototype.</p>
+  <p>The card illustrations, landscape artwork and original soundtrack were generated with AI for this project under the author's creative direction.</p>
+  <p>To the extent that the project holds rights in its original visual and audio assets, they are dedicated to the public domain through CC0 1.0. No ownership of third-party rights is claimed.</p>
+  <p><a href="https://github.com/Frank-T-Johansen/wandering-fist/blob/main/ASSETS.md" target="_blank" rel="noopener noreferrer">Asset credits and public-domain dedication</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0 Universal</a></p>
+  <h3>Privacy</h3>
+  <p>No account is needed. Cookies remember your saved journey and tutorial progress, and display and music preferences are stored in your browser. The server keeps saved journeys and records game actions for troubleshooting and investigating scores. Server access logs may include IP addresses.</p>
+  <p>Submitting a high score is optional. Your three-letter initials, result and journey details become public if you submit.</p>
 </section>`;}
 function rules(){return `<section class="panel rules game-rules" aria-labelledby="rules-title">
   <div class="heading"><div><h2 id="rules-title">Rules of The Wandering Fist</h2><p>Choose your road, build your repertoire and defeat the final master.</p></div></div>

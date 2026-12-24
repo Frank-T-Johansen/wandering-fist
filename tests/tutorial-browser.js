@@ -41,7 +41,7 @@ const server=http.createServer(async(req,res)=>{
     }
     const name=pathname==='/'?'index.html':pathname.slice(1), file=path.join(root,name);
     if(!file.startsWith(root+'/')||!fs.existsSync(file)){res.writeHead(404);res.end();return;}
-    res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.html':'text/html','.mp3':'audio/mpeg'})[path.extname(file)]||'application/octet-stream');
+    res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.html':'text/html','.mp3':'audio/mpeg','.ico':'image/x-icon','.png':'image/png'})[path.extname(file)]||'application/octet-stream');
     res.end(fs.readFileSync(file));
 });
 (async()=>{

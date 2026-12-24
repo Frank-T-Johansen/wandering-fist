@@ -23,7 +23,7 @@ tail/head audio to smooth the loop seam. Encode stereo 48 kHz MP3 at 112 kb/s.
 The web player provides a separate short crossfade between themes and a local
 volume control. Existing art and gameplay rules are unchanged.
 
-The code's GPL-3.0 license remains unchanged. The soundtrack is AI-generated
-rather than imported from a third-party music library. This provenance note is
-not a guarantee of copyright status; review the applicable asset and generator
-terms before redistributing or assigning a separate license to the audio.
+The code's GPL-3.0 license remains unchanged. The original soundtrack assets
+are included in the CC0 1.0 dedication to the extent of rights held by the
+project author. See [ASSETS.md](../ASSETS.md) for the scope, rights caveats
+and link to the CC0 legal code.

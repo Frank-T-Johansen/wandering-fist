@@ -459,3 +459,31 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
 - JS syntax checks passed. Browser regression includes the French selector
   and title; no runnable Chromium or Go compiler was available here.
   Translations are AI-assisted and not reviewed by native speakers.
+
+## v0.4.17 — illustrated title screen
+
+- New self-hosted, original ink-wash landscape: 1700 × 708 WebP, content-hash
+  URL; Go's existing restricted static handler serves it with immutable cache
+  headers for matching hashes. Dark/light mode uses the existing ink inversion
+  with screen/multiply blending.
+- The title screen appears on initial load and reload, even when a run exists.
+  Home and resume are local view changes; the current run and revision are
+  unchanged. A completed journey can still be reviewed and submitted.
+- Start without a save creates a ranked journey by default. Advanced options
+  permit an optional practice seed. Existing saves require confirmation
+  before replacement. Existing encounter Continue still advances the journey.
+- Offline frontend tests exercise title rendering, image hash, begin/continue,
+  completed result, new-game confirmation/cancel, no-POST Home navigation,
+  seeded and standard starts, and existing encounter continuation.
+- All nine languages include the new title-screen strings. Tutorial tests
+  check that Home has no forced popup; the welcome hint now begins on the
+  first travel view. Existing tutorial cookie format and topic IDs are retained.
+- `node tests/frontend-unit.js`, `node tests/tutorial-unit.js`,
+  `node tests/i18n-unit.js`, `python3 tests/locale-catalog.py`,
+  and `python3 tests/gear-catalog.py`: passed. JS syntax checks passed.
+  Catalogue check covers 1,479 keys and all nine languages; artwork check
+  covers 305 WebP files.
+- Added Go HTTP tests for the title image (GET, HEAD, cache hash and rejected
+  POST); browser regression covers Home/resume, confirmation dialog, language,
+  new tutorial timing, images and reloads. The full Go and browser suites
+  could not run here: the Go compiler and Chromium executable were missing.

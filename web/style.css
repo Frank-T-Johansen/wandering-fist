@@ -334,3 +334,32 @@ html[lang="zh-CN"] h1,html[lang="zh-CN"] h2,html[lang="zh-CN"] h3,html[lang="ja"
 /* Localized zone abbreviations are display-only; full names are available on hover. */
 .zone-abbr { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
 button .zone-abbr { cursor: inherit; }
+
+/* Quiet, panoramic title screen; the original ink wash blends directly into
+   the page instead of forming a framed card. Invert and screen it in dark mode. */
+.home-view #stats{display:none}
+.home-view main{min-height:0;padding-top:clamp(1.1rem,3vh,2rem);padding-bottom:1.5rem}
+.home-screen{max-width:1120px;margin:0 auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:clamp(.65rem,1.6vh,1.1rem)}
+.home-copy h2{font-size:clamp(2.15rem,5vw,4rem);font-weight:400;letter-spacing:.01em}
+.home-genre{font-size:clamp(.95rem,2vw,1.15rem);color:var(--gold);margin:.45rem 0 .6rem;font-weight:650}
+.home-description{max-width:670px;margin:0 auto;font-size:clamp(.88rem,2vw,1.05rem);color:var(--muted);padding-inline:.25rem}
+.home-art{display:block;width:100%;height:auto;max-height:46vh;object-fit:contain;filter:var(--art-filter);mix-blend-mode:screen;pointer-events:none}
+:root[data-theme="light"] .home-art{mix-blend-mode:multiply}
+.home-actions{display:flex;align-items:center;justify-content:center;gap:.65rem;flex-wrap:wrap}
+.home-primary{font-size:1.1rem;padding:.8rem 1.7rem;min-width:min(14rem,100%)}
+.home-note{margin:0}
+.seed-options{font-size:.88rem;max-width:100%;color:var(--muted);text-align:left}
+.home-screen .seed-options{text-align:center}
+.seed-options summary{cursor:pointer;color:var(--gold)}
+.seed-options label{display:flex;gap:.5rem;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:.65rem}
+.seed-options input{width:min(14rem,100%)}
+.seed-options p{margin:.6rem 0 0}
+#footer-source{color:var(--gold);text-decoration:none}
+#footer-source:hover,#footer-source:focus-visible{text-decoration:underline}
+@media(max-width:480px){
+  .home-view main{padding-top:1.2rem}
+  .home-screen{gap:.75rem}
+  .home-art{max-height:36vh}
+  .home-actions{width:100%}
+  .home-actions button{width:100%;max-width:22rem}
+}

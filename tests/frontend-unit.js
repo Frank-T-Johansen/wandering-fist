@@ -12,6 +12,8 @@ const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#
 const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
 vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
+assert.equal(vm.runInContext("view",ctx),"home");
+vm.runInContext("view='game';",ctx);
 const ability = {id:'tiger',name:'Tiger Prowl Stance',rarity:'common',category:'stance',cost:2,affinity:40,attack:zero(),defense:zero(),next:0,persistent:0,targetRule:'fixed',stanceSynergy:32,stanceAttack:40,stanceDefense:0,upgradeKind:'stance_attack',upgradeMask:16,flavor:'Maintain pressure.'};
 const strike = {...ability,id:'wide',name:'Wide Attack',category:'strike',stanceSynergy:0,stanceAttack:0,attack:[0,0,0,2,0,2,0,0,0]};
 const road = {id:'watch',name:'Village Watch',kind:'combat',chapter:'1',aLabel:'Fight',aCost:0,aFace:{},forcedFace:{max:3},aEffects:'gold:3',loss:'face:-1',vitality:13,roundLimit:4,opponent:'Watch captain',description:'Test your standing.'};
@@ -308,12 +310,46 @@ async function testEncounterCompletion(){
     assert.match(appElement.innerHTML,/data-action="continue"/);
     assert.doesNotMatch(appElement.innerHTML,/class="last-round"/);
     const nav=view=>listeners.click({target:{closest(){return {dataset:{view}};}}});
+    const clickAction=type=>listeners.click({target:{closest(){return {dataset:{action:type}};}}});
+    const savedAftermath=JSON.stringify(t.getState());
+    nav('home');
+    assert.match(appElement.innerHTML,/class="home-screen"/);
+    assert.match(appElement.innerHTML,/data-action="resume_journey"/);
+    assert.match(appElement.innerHTML,/Continue your journey/);
+    assert.match(appElement.innerHTML,/data-action="new_prompt"/);
+    assert.equal(statsElement.innerHTML,'');
+    assert.doesNotMatch(appElement.innerHTML,/Journey log/);
+    assert.equal(JSON.stringify(t.getState()),savedAftermath);
+    const artURL=appElement.innerHTML.match(/src="(\/art\/ui\/journey\.webp\?v=[a-f0-9]{64})"/)[1];
+    assert.equal(artURL.split('=')[1],require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname,'../web/art/ui/journey.webp'))).digest('hex'));
+    clickAction('new_prompt');
+    assert.match(dialogContent.innerHTML,/This replaces the current saved journey/);
+    assert.match(dialogContent.innerHTML,/data-action="new_confirm"/);
+    assert.equal(calls,1,'opening confirmation is not a POST');
+    dialog.opened=false;
+    clickAction('resume_journey');
+    assert.match(appElement.innerHTML,/Continue travelling/);
+    assert.equal(JSON.stringify(t.getState()),savedAftermath);
+    assert.equal(calls,1,'home and resume are not POST requests');
+    // No-save title screen and completed runs must offer different actions.
+    t.set(c,null);nav('home');
+    assert.match(appElement.innerHTML,/Begin your journey/);
+    assert.match(appElement.innerHTML,/data-action="new"/);
+    assert.match(appElement.innerHTML,/<details class="seed-options">/);
+    assert.doesNotMatch(appElement.innerHTML,/data-action="resume_journey"/);
+    t.set(c,{...resolved,phase:'finished'});nav('home');
+    assert.match(appElement.innerHTML,/See journey result/);
+    assert.match(appElement.innerHTML,/data-action="new_prompt"/);
+    t.set(c,resolved);nav('game');
+    console.log('Title screen, versioned art, begin/resume/result, hidden stats and safe navigation passed.');
+
     nav('deck');assert.match(appElement.innerHTML,/My deck/);
     nav('game');assert.match(appElement.innerHTML,/Continue travelling/);
     // The saved aftermath must also render directly after a browser reload.
     t.set(c,resolved);t.render();
     assert.match(appElement.innerHTML,/Continue travelling/);
-    await t.send('continue');
+    clickAction('continue');
+    await new Promise(setImmediate);
     assert.equal(errorElement.hidden,true,errorElement.textContent);
     assert.match(appElement.innerHTML,/Encounter 2 of 16/);
     assert.match(statsElement.innerHTML,/1\/49/);
@@ -454,11 +490,12 @@ async function testEncounterCompletion(){
     nav('about');
     assert.match(appElement.innerHTML,/AI-assisted development/);
     nav('game');
-    assert.match(appElement.innerHTML,/Begin journey/);
+    assert.match(appElement.innerHTML,/Begin your journey/);
     assert.equal(calls,2);
 }
 // Regression: an already-open tab encounters a technique added by a deployment.
 async function testCatalogueRefresh(){
+    vm.runInContext("view='game';",ctx);
     const steps={...road,id:'stone_steps',name:'Stone Steps',kind:'training',
         aLabel:'Practice on the stairs',aEffects:'learn:common:3',aFace:{},forcedFace:{},
         bLabel:'Rest at the summit',bCost:0,bEffects:'heal:4'};
@@ -856,10 +893,38 @@ function testEncounterMessageScopeUI(){
     t.set(c,s);
     console.log('Current-encounter message isolation and legacy fallback checks passed.');
 }
+async function testTitleStartUI(){
+    vm.runInContext("view='home';",ctx);
+    t.set(c,null);t.render();
+    const start={...s,phase:'travel',revision:1,deck:[card],inventory:[],equipped:{},roads:['shop'],log:[],messages:[]};
+    let posts=[];
+    ctx.fetch=async (url,opts)=>{
+        assert.equal(url,'/api/action');posts.push(JSON.parse(opts.body));
+        return {ok:true,json:async()=>({...start,revision:posts.length,mode:posts.at(-1).seed===undefined?'ranked':'practice'})};
+    };
+    const click=(action,id='')=>listeners.click({target:{closest:()=>({id,dataset:{action}})}});
+    const tick=()=>new Promise(setImmediate);
+    elements['#seed']={value:''};
+    click('new');await tick();
+    assert.deepEqual(posts,[{type:'new',revision:0}]);
+    assert.equal(t.getState().mode,'ranked');assert.match(appElement.innerHTML,/Three roads lie ahead|Encounter 1 of 16|Forced challenge/);
+    const nav=view=>listeners.click({target:{closest:()=>({dataset:{view}})}});
+    nav('home');click('new_prompt');
+    assert.equal(posts.length,1);
+    dialog.close=function(){this.opened=false;};
+    click('', 'cancel-dialog');assert.equal(posts.length,1);
+    assert.equal(dialog.opened,false);assert.match(appElement.innerHTML,/Continue your journey/);
+    click('new_prompt');elements['#new-seed']={value:'2026'};
+    click('new_confirm');await tick();
+    assert.deepEqual(posts[1],{type:'new',revision:1,seed:2026});
+    assert.equal(t.getState().mode,'practice');assert.doesNotMatch(appElement.innerHTML,/class="home-screen"/);
+    delete elements['#seed'];delete elements['#new-seed'];
+    console.log('Begin creates a ranked run; replacing requires explicit confirmation; custom seed creates practice run.');
+}
 testCampaignUI();
 testFinalTimeoutUI();
 testCutpurseSurrenderUI();
 testEncounterMessageScopeUI();
 testThemes();
 testArtwork();
-testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

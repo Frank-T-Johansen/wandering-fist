@@ -205,11 +205,11 @@ print("Fight categories:",types,"mercy encounters:",mercy)
 # Go integration checks as the authoritative check of embedded artwork.
 art_root = ROOT.parent / "web" / "art"
 for group, ids in (("abilities", abilities), ("items", items),
-                   ("encounters", encounters), ("ui", ("face", "gold", "heart", "laurel"))):
+                   ("encounters", encounters), ("ui", ("face", "gold", "heart", "laurel", "journey"))):
     for id in ids:
         path = art_root / group / (id + ".webp")
         assert path.is_file(), f"Missing {group} artwork for {id}"
         with path.open("rb") as f:
             header = f.read(12)
         assert header[:4] == b"RIFF" and header[8:12] == b"WEBP", f"Invalid WebP artwork: {path}"
-print(f"Validated {len(abilities) + len(items) + len(encounters) + 4} artwork files.")
+print(f"Validated {len(abilities) + len(items) + len(encounters) + 5} artwork files.")

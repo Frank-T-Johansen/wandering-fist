@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -252,6 +253,34 @@ func TestEncounterArtwork(t *testing.T) {
 }
 
 // All illustrations must be embedded before a release may be installed.
+func TestTitleArtworkDelivery(t *testing.T) {
+	data, err := assets.ReadFile("web/art/ui/journey.webp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := fmt.Sprintf("/art/ui/journey.webp?v=%x", sha256.Sum256(data))
+	js, err := assets.ReadFile("web/app.js")
+	if err != nil || !strings.Contains(string(js), url) {
+		t.Fatal("title page does not use the content-versioned illustration")
+	}
+	h := (&Server{catalog: testCatalog(t), dir: t.TempDir()}).handler()
+	for _, method := range []string{"GET", "HEAD"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(method, url, nil))
+		if w.Code != 200 || w.Header().Get("Content-Type") != "image/webp" || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf("title artwork %s: %d %v", method, w.Code, w.Header())
+		}
+		if method == "GET" && w.Body.Len() != len(data) || method == "HEAD" && w.Body.Len() != 0 {
+			t.Fatal("unexpected title artwork body length")
+		}
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("POST", url, nil))
+	if w.Code != 405 {
+		t.Fatal("title artwork accepted POST")
+	}
+}
+
 func TestCompleteTechniqueAndStatusArtwork(t *testing.T) {
 	c := testCatalog(t)
 	for _, id := range c.AbilityOrder {
@@ -260,12 +289,12 @@ func TestCompleteTechniqueAndStatusArtwork(t *testing.T) {
 		}
 	}
 	h := (&Server{catalog: c, dir: t.TempDir()}).handler()
-	for _, id := range []string{"face", "gold", "heart", "laurel"} {
+	for _, id := range []string{"face", "gold", "heart", "laurel", "journey"} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "/art/ui/"+id+".webp", nil))
 		if w.Code != 200 || w.Header().Get("Content-Type") != "image/webp" ||
 			w.Body.Len() < 12 || string(w.Body.Bytes()[8:12]) != "WEBP" {
-			t.Errorf("status icon %s missing or invalid", id)
+			t.Errorf("UI artwork %s missing or invalid", id)
 		}
 	}
 }

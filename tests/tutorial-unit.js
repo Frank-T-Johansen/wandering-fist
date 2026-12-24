@@ -49,7 +49,8 @@ function active(id){
   if(id){assert.equal(title.textContent,byID(id).title);assert.equal(copy.textContent,byID(id).text);}
 }
 function ok(id){active(id);t.acknowledgeTutorial();}
-t.setPhase('intro');see('welcome');t.maybeTutorial();active('welcome');
+t.setPhase('intro');t.setView('home');see('welcome');t.maybeTutorial();active(undefined);
+t.setPhase('travel');see('welcome');t.maybeTutorial();active('welcome');
 t.maybeTutorial();active('welcome');ok('welcome');active(undefined);
 assert.equal(cookie,'wf_tutorial=v1.welcome');assert.match(lastWrite,/Max-Age=31536000; Path=\/; SameSite=Lax; Secure$/);
 t.reload();t.maybeTutorial();active(undefined);
@@ -91,7 +92,7 @@ assert(prevented);active(undefined);assert.equal(cookie,'wf_tutorial=v1.skip');
 cookie='other=x; wf_tutorial=v2.skip';assert.equal(t.readTutorialCookie(),null);
 cookie='wf_tutorial=v1.welcome.unknown';assert.deepEqual([...t.readTutorialCookie().seen],['welcome']);
 // Cookie blocking leaves the hint chain usable in memory.
-blocked=true;t.reload();t.setPhase('intro');see('welcome');t.maybeTutorial();ok('welcome');active(undefined);
+blocked=true;t.reload();t.setPhase('travel');see('welcome');t.maybeTutorial();ok('welcome');active(undefined);
 t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
 blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));

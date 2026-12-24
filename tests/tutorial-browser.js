@@ -64,7 +64,9 @@ const server=http.createServer(async(req,res)=>{
         async function acknowledge(expected){await topic(expected);await ok.click();}
         async function none(){await modal.waitFor({state:'hidden'});assert.equal(await focus.count(),0);}
         await page.goto(url);
-        await acknowledge('Begin your journey');await none();
+        await page.locator('.home-screen').waitFor();await none();
+        assert.equal(await page.locator('#stats').isVisible(),false);
+        await page.locator('.home-art').evaluate(img=>img.decode());
         assert.equal(posts.length,0);
         // Locale switches are immediately visible, survive a reload and never post a game action.
         const languages=page.locator('#language-select');
@@ -82,13 +84,13 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await page.locator('html').getAttribute('lang'),'fr');
         await languages.selectOption('en');
         assert.equal(posts.length,0);
-        assert.match((await context.cookies()).find(c=>c.name==='wf_tutorial').value,/^v1\.welcome$/);
+        assert.equal((await context.cookies()).find(c=>c.name==='wf_tutorial'),undefined);
         // First hint is not repeated when the page is reloaded or a new tab opens.
         await page.reload();await page.locator('[data-action="new"]').waitFor();await none();
         const tab=await context.newPage();await tab.goto(url);await tab.locator('[data-action="new"]').waitFor();
         assert.equal(await tab.locator('#tutorial-dialog[open]').count(),0);await tab.close();
         await page.locator('[data-action="new"]').click();
-        for(const name of ['Your resources','Choose your road','Know the risk','Forced challenge'])await acknowledge(name);
+        for(const name of ['Begin your journey','Your resources','Choose your road','Know the risk','Forced challenge'])await acknowledge(name);
         await none();assert.equal(posts.length,1);
         await page.locator('[data-action="encounter"][data-encounter="watch"]').click();
         for(const name of ['Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
@@ -102,22 +104,27 @@ const server=http.createServer(async(req,res)=>{
         // Tutorial doesn't interfere with the existing technique Info dialog.
         await page.locator('[data-action="card_details"]').first().click();
         await page.locator('#dialog[open]').waitFor();await page.keyboard.press('Escape');await none();
-        await page.reload();await page.locator('.combat-screen').waitFor();await none();
+        await page.locator('[data-view="home"]').click();
+        await page.locator('.home-screen').waitFor();await none();assert.equal(posts.length,2);
+        await page.locator('[data-action="new_prompt"]').click();await page.locator('#dialog[open]').waitFor();
+        await page.locator('#cancel-dialog').click();assert.equal(posts.length,2);
+        await page.locator('[data-action="resume_journey"]').click();await page.locator('.combat-screen').waitFor();assert.equal(posts.length,2);
+        await page.reload();await page.locator('[data-action="resume_journey"]').click();await page.locator('.combat-screen').waitFor();await none();
         await page.locator('[data-action="end_round"]').click();
         await acknowledge('Learn a technique');await none();assert.equal(posts.length,3);
         await page.locator('[data-view="deck"]').click();
         await topic('Review your deck');await skip.click();await none();
         assert.equal((await context.cookies()).find(c=>c.name==='wf_tutorial').value,'v1.skip');
-        await page.reload();await page.locator('.collection').waitFor();await none();
+        await page.reload();await page.locator('[data-action="resume_journey"]').click();await page.locator('.collection').waitFor();await none();
         await page.locator('[data-view="gear"]').click();await page.locator('.gear-slots').waitFor();await none();
         await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
         await acknowledge('Your resources');await topic('Learn a technique');assert.equal(posts.length,3);
         // Unacknowledged hints resume after reload; once acknowledged they stay done.
-        await page.reload();await acknowledge('Learn a technique');await none();
+        await page.reload();await page.locator('[data-action="resume_journey"]').click();await acknowledge('Learn a technique');await none();
         await page.locator('[data-view="gear"]').click();await acknowledge('Wear your equipment');await none();
         // Responsive position, keyboard dismissal, and reset during combat.
         state=combat;
-        await page.setViewportSize({width:375,height:667});await page.reload();
+        await page.setViewportSize({width:375,height:667});await page.reload();await page.locator('[data-action="resume_journey"]').click();
         await topic('Read your opponent');
         await page.setViewportSize({width:320,height:568});await topic('Read your opponent');
         if(process.env.TUTORIAL_SCREENSHOT)await page.screenshot({path:process.env.TUTORIAL_SCREENSHOT});
@@ -128,7 +135,7 @@ const server=http.createServer(async(req,res)=>{
         // Cookie-blocked browsers can still dismiss and skip within one page.
         const blocked=await browser.newContext({locale:'en-US'});
         await blocked.addInitScript(()=>Object.defineProperty(document,'cookie',{get(){throw Error('blocked');},set(){throw Error('blocked');}}));
-        const blockedPage=await blocked.newPage();await blockedPage.goto(url);
+        const blockedPage=await blocked.newPage();await blockedPage.goto(url);await blockedPage.locator('[data-action="resume_journey"]').click();
         await blockedPage.locator('#tutorial-ok').click();await blockedPage.locator('#tutorial-skip').click();
         await blockedPage.locator('#tutorial-dialog').waitFor({state:'hidden'});
         await blockedPage.locator('[data-view="gear"]').click();

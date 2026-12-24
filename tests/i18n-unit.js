@@ -125,3 +125,14 @@ assert.equal(i18n.zoneName('TR'),'En haut à droite');
 assert.equal(i18n.zoneLabel('BR'),'BD');
 assert.equal(i18n.zoneLabel('TL'),'HG');
 console.log('French browser locale, persisted selection, game title, examples and French zone labels passed.');
+
+// New title screen is localized in every language and preserves old labels.
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const phrase of ['A rogue-like deck-builder game','Continue your journey →','Begin your journey →','Advanced options','Your journey is saved. Continue where you left off.','Free and open source. Your progress is saved automatically.','Source code on GitHub']){
+        assert.notEqual(t(phrase),phrase,code+': '+phrase);
+    }
+}
+i18n.set('fr');assert.equal(t('Home'),'Accueil');
+assert.equal(t('Continue your journey →'),'Continuer votre voyage →');
+console.log('Localized title screen and navigation checks passed.');

@@ -90,6 +90,7 @@
 
 - name: Require both certificate and key before enabling TLS
   ansible.builtin.assert:
+    quiet: true
     that:
       - wf_cert_after.stat.exists
       - wf_key_after.stat.exists

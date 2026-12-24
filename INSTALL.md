@@ -57,7 +57,10 @@ domain. The following is an example, not a real deployment:
 
 ```ini
 [wandering_fist]
-game01 ansible_host=game.example.org ansible_user=your_ssh_user wf_https_domain=game.example.org
+game01 ansible_host=game.example.org ansible_user=your_ssh_user
+
+[wandering_fist:vars]
+wf_https_domain=game.example.org
 ```
 
 The SSH hostname may differ from the public HTTPS domain. Use your regular
@@ -66,20 +69,31 @@ Do not commit the private inventory, credentials, or keys. The local inventory
 is ignored by Git and is selected by `ansible.cfg`. You can instead use
 `-i /path/to/your/inventory.ini` to select a different inventory. The public
 domain must be provided in the inventory or with `-e wf_https_domain=game.example.org`.
+For a host-specific domain, put `wf_https_domain=game.example.org` **on the
+same line** as that host. A standalone variable assignment must be under
+`[wandering_fist:vars]` (as above). Otherwise Ansible treats the assignment
+as another host, not a variable.
 
 If upgrading from a release that used a committed `ansible/inventory.remote.ini`,
 copy its host and user to the new ignored inventory **before applying the update**,
-and add the public hostname as `wf_https_domain`. This keeps your original
+and add the `[wandering_fist:vars]` section shown above (with your own public hostname). This keeps your original
 deployment settings while removing site-specific configuration from the repository.
 
 Verify SSH access and inventory before deployment:
 
 ```bash
-ansible wandering_fist --list-hosts
+ansible-inventory --graph
 ansible wandering_fist -m ping
 ansible-playbook ansible/install.yml --syntax-check
 ansible-playbook ansible/install.yml
 ```
+
+Check that only the intended host names appear in the graph (no names
+containing `=`). The playbook also checks the hostname variable before
+connecting to the targets. Normal output shows successful tasks, changes
+and failures without dumping successful assertion data or routine skipped
+tasks. For more detail use `-v`; to show skipped tasks as well, set
+`ANSIBLE_DISPLAY_SKIPPED_HOSTS=true` before the playbook command.
 
 Use `-K` if sudo needs a password, or `-k` if SSH password authentication
 is necessary. A contact email for the initial ACME registration is recommended

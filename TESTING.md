@@ -645,3 +645,24 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   binaries are not available here for live provisioning or full integration
   tests. No Go game logic or save schema was changed; deployment still runs
   its Go test gate before replacing the service.
+
+## v0.4.25 — early inventory validation and quieter deployment
+
+- The deployment checks inventory aliases for accidental variable assignments,
+  and checks the required HTTPS domain, before gathering remote facts.
+  A malformed inventory stops the entire play rather than attempting SSH to
+  a variable name or continuing on a subset of hosts. Local-only HTTP still
+  needs no domain. The inventory example uses a clearly labelled group
+  variables section; host-specific inline variables are still supported.
+- Source-file stat checks no longer compute unused metadata. One quiet
+  assertion reports only missing/non-regular source filenames, without
+  repeating each successful stat result. Other assertions are quiet on
+  success; failures and Go test failures remain visible. The default
+  callback hides skipped results. The stale-artwork cleanup iterates only
+  over paths that actually need removal.
+- Offline configuration tests pass for invalid host entries, missing and
+  invalid domains, regular/missing/non-regular files, empty and non-empty
+  stale artwork sets, Linux package selection and TLS templates. Frontend
+  code is unchanged apart from the release version; the normal frontend
+  regressions pass. Ansible is not installed here, so the new playbook was
+  not executed on a live server.

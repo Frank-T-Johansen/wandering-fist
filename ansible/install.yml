@@ -2,7 +2,8 @@
 - name: Install The Wandering Fist
   hosts: wandering_fist
   become: true
-  gather_facts: true
+  # Validate inventory values before trying to connect to remote hosts.
+  gather_facts: false
   vars:
     wf_user: wandering-fist
     wf_root: /opt/wandering-fist
@@ -59,6 +60,42 @@
       - web/music/lethal.mp3
       - web/music/master.mp3
   pre_tasks:
+    - name: Validate inventory syntax and HTTPS hostname before SSH
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - "'=' not in inventory_hostname"
+          - not (wf_https | bool) or (wf_https_domain | default('')) is match('^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:[.][a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$')
+        fail_msg: >-
+          Invalid deployment inventory. Put host variables on the same line
+          as the host or under [wandering_fist:vars], not on a separate host
+          line. HTTPS requires a valid wf_https_domain. Run ansible-inventory
+          --graph and check INSTALL.md.
+      # A broken inventory must not result in a partial deployment.
+      any_errors_fatal: true
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Verify deployment parameters
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - ansible_distribution in ['Debian', 'Ubuntu', 'Fedora', 'RedHat', 'Rocky', 'AlmaLinux', 'CentOS']
+          - ansible_service_mgr == 'systemd'
+          - wf_port | int >= 1024
+          - wf_port | int <= 65535
+          - wf_listen_host is match('^[0-9A-Fa-f:.]+$')
+          - wf_listen_host in ['127.0.0.1', '::1'] or wf_allow_remote_http | bool
+          - not (wf_https | bool) or wf_listen_host == '127.0.0.1'
+          - not (wf_https | bool) or not (wf_allow_remote_http | bool)
+          - not (wf_https | bool) or wf_secure_cookie | bool
+          - wf_acme_webroot == '/var/www/html/wandering-fist-acme'
+          - wf_user is match('^[a-z_][a-z0-9_-]*$')
+          - wf_root == '/opt/wandering-fist'
+          - wf_state == '/var/lib/wandering-fist'
+        fail_msg: Use a supported systemd-based Debian, Ubuntu, Fedora or RHEL-compatible host. HTTPS requires a loopback-only Go listener and secure cookies. Remote HTTP binding requires explicit opt-in with HTTPS disabled.
+
     - name: Discover artwork on the Ansible controller
       ansible.builtin.find:
         paths: "{{ playbook_dir }}/../web/art"
@@ -72,6 +109,7 @@
 
     - name: Require the prototype illustrations
       ansible.builtin.assert:
+        quiet: true
         that:
           - wf_local_art.matched >= 298
         fail_msg: "The web/art directory is incomplete. Apply the artwork patch using git apply."
@@ -80,6 +118,9 @@
     - name: Verify source files exist on the Ansible controller
       ansible.builtin.stat:
         path: "{{ playbook_dir }}/../{{ item }}"
+        get_checksum: false
+        get_attributes: false
+        get_mime: false
       delegate_to: localhost
       become: false
       run_once: true
@@ -88,32 +129,14 @@
 
     - name: Require complete project directory before installation
       ansible.builtin.assert:
+        quiet: true
         that:
-          - item.stat.exists
-          - item.stat.isreg | default(false)
-        fail_msg: "Missing {{ item.item }}. Extract the full archive and keep install.yml in ansible/."
-      loop: "{{ wf_local_files.results }}"
-      loop_control:
-        label: "{{ item.item }}"
+          - wf_missing_files | length == 0
+        fail_msg: "Missing or non-regular source files: {{ wf_missing_files | join(', ') }}. Extract the full archive and keep install.yml in ansible/."
+      vars:
+        wf_valid_files: "{{ wf_local_files.results | selectattr('stat.isreg', 'defined') | selectattr('stat.isreg', 'equalto', true) | map(attribute='item') | list }}"
+        wf_missing_files: "{{ (wf_local_files.results | map(attribute='item') | list) | difference(wf_valid_files) | sort }}"
       run_once: true
-    - name: Verify deployment parameters
-      ansible.builtin.assert:
-        that:
-          - ansible_distribution in ['Debian', 'Ubuntu', 'Fedora', 'RedHat', 'Rocky', 'AlmaLinux', 'CentOS']
-          - ansible_service_mgr == 'systemd'
-          - wf_port | int >= 1024
-          - wf_port | int <= 65535
-          - wf_listen_host is match('^[0-9A-Fa-f:.]+$')
-          - wf_listen_host in ['127.0.0.1', '::1'] or wf_allow_remote_http | bool
-          - not (wf_https | bool) or wf_listen_host == '127.0.0.1'
-          - not (wf_https | bool) or not (wf_allow_remote_http | bool)
-          - not (wf_https | bool) or wf_secure_cookie | bool
-          - not (wf_https | bool) or (wf_https_domain | default('')) is match('^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:[.][a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$')
-          - wf_acme_webroot == '/var/www/html/wandering-fist-acme'
-          - wf_user is match('^[a-z_][a-z0-9_-]*$')
-          - wf_root == '/opt/wandering-fist'
-          - wf_state == '/var/lib/wandering-fist'
-        fail_msg: Use a supported systemd-based Debian, Ubuntu, Fedora or RHEL-compatible host. HTTPS requires wf_https_domain in your inventory or extra vars, a loopback-only Go listener and secure cookies. Remote HTTP binding requires explicit opt-in with HTTPS disabled.
   tasks:
     - name: Install compiler (Debian or Ubuntu)
       ansible.builtin.apt:
@@ -137,6 +160,7 @@
 
     - name: Require Go 1.19 or newer
       ansible.builtin.assert:
+        quiet: true
         that:
           - (wf_go_version.stdout | regex_search('go[0-9]+\.[0-9]+') | regex_replace('^go', '')) is version('1.19', '>=')
         fail_msg: Install Go 1.19 or newer from a maintained distribution repository (or use a newer OS release).
@@ -241,12 +265,15 @@
 
     - name: Remove stale illustrations from the managed artwork directory
       ansible.builtin.file:
-        path: "{{ item.path }}"
+        path: "{{ item }}"
         state: absent
-      loop: "{{ wf_remote_art.files }}"
+      # Only iterate over stale paths, not over every current illustration.
+      vars:
+        wf_local_art_paths: "{{ wf_local_art.files | map(attribute='path') | map('regex_replace', '^.*/web/art/', wf_root ~ '/src/web/art/') | list }}"
+        wf_remote_art_paths: "{{ wf_remote_art.files | map(attribute='path') | list }}"
+      loop: "{{ wf_remote_art_paths | difference(wf_local_art_paths) | sort }}"
       loop_control:
-        label: "{{ item.path }}"
-      when: (item.path | regex_replace('^.*/web/art/', '')) not in (wf_local_art.files | map(attribute='path') | map('regex_replace', '^.*/web/art/', '') | list)
+        label: "{{ item }}"
 
     - name: Test and build application (Go caches unchanged work)
       environment:

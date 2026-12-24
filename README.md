@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.19
+# The Wandering Fist — browser prototype v0.4.20
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -9,6 +9,22 @@ replacing any saved journey. Home and Continue are view-only navigation,
 including during combat. Custom practice seeds are under Advanced options.
 Language, theme, reference pages and scores remain available from the header.
 The tutorial begins with the first travel screen, not the title screen.
+
+## Music
+
+The game's six original AI-generated instrumental themes use Japanese-inspired
+shakuhachi, shamisen and taiko sounds. Music is **off by default**. The header
+button enables or mutes it; About contains the volume slider (default 35%).
+These browser-only preferences do not affect the journey or ranking. On a
+reload, browsers require a player gesture before playback resumes.
+
+The title, travel, practice, duel, lethal and final-master themes are selected
+from the active journey phase and existing combat category. Opening a reference
+view or playing a card does not restart the track. The same-origin MP3 files
+are decoded on demand (no preloading when music is off), looped and crossfaded
+over 0.8 seconds between scenes. They are embedded by Go, with no external
+music service or runtime dependency, and total about 5.6 MiB. See
+`data/music.md` for the soundtrack credits and preparation details.
 
 ## Sharing the game
 
@@ -184,6 +200,7 @@ Optional Node.js 18+ development check against a **disposable** local server (it
 node --check web/app.js
 node tests/frontend-unit.js
 node tests/tutorial-unit.js
+node tests/music-unit.js
 node tests/frontend-smoke.js http://127.0.0.1:8080
 ```
 

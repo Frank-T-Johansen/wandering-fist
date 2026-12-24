@@ -20,7 +20,7 @@ const root=path.join(__dirname,'../web');
 let state=null,posts=[];
 const server=http.createServer(async(req,res)=>{
     // The same CSP as the Go server, to catch blocked styles or scripts.
-    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     const pathname=new URL(req.url,'http://localhost').pathname;
     if(pathname.startsWith('/api/')){
         res.setHeader('Content-Type','application/json');
@@ -36,7 +36,7 @@ const server=http.createServer(async(req,res)=>{
     }
     const name=pathname==='/'?'index.html':pathname.slice(1), file=path.join(root,name);
     if(!file.startsWith(root+'/')||!fs.existsSync(file)){res.writeHead(404);res.end();return;}
-    res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.html':'text/html'})[path.extname(file)]||'application/octet-stream');
+    res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.html':'text/html','.mp3':'audio/mpeg'})[path.extname(file)]||'application/octet-stream');
     res.end(fs.readFileSync(file));
 });
 (async()=>{
@@ -63,11 +63,26 @@ const server=http.createServer(async(req,res)=>{
         }
         async function acknowledge(expected){await topic(expected);await ok.click();}
         async function none(){await modal.waitFor({state:'hidden'});assert.equal(await focus.count(),0);}
+        const audioRequests=[];
+        page.on('request',req=>{if(new URL(req.url()).pathname.startsWith('/music/'))audioRequests.push(new URL(req.url()).pathname);});
         await page.goto(url);
         await page.locator('.home-screen').waitFor();await none();
         assert.equal(await page.locator('#stats').isVisible(),false);
         await page.locator('.home-art').evaluate(img=>img.decode());
         assert.equal(posts.length,0);
+        assert.equal(audioRequests.length,0,'no audio before consent');
+        const musicToggle=page.locator('#music-toggle');
+        assert.equal(await musicToggle.getAttribute('aria-pressed'),'false');
+        await musicToggle.click();await page.waitForFunction(()=>WF_MUSIC.info().playing==='title');
+        assert.deepEqual(audioRequests,['/music/title.mp3']);
+        await page.locator('[data-view="about"]').click();
+        await page.locator('#music-volume').focus();await page.locator('#music-volume').press('ArrowRight');
+        assert.equal(await page.locator('#music-volume-value').textContent(),'36%');
+        await page.locator('[data-view="home"]').click();await page.locator('.home-screen').waitFor();
+        assert.equal(audioRequests.length,1,'reference view did not restart the title track');
+        await musicToggle.click();
+        assert.equal(await musicToggle.getAttribute('aria-pressed'),'false');
+        assert.equal(posts.length,0,'music is a local preference');
         // Locale switches are immediately visible, survive a reload and never post a game action.
         const languages=page.locator('#language-select');
         await languages.selectOption('ja');

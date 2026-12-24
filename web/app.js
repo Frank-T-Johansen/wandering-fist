@@ -3,6 +3,7 @@ const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dialog'), dc=$('#di
 // Keep display preferences separate from the saved journey and its API.
 // Older offline tests and a failed data-script load fall back to English.
 const i18n=typeof WF_I18N==='undefined'?null:WF_I18N;
+const music=typeof WF_MUSIC==='undefined'?null:WF_MUSIC;
 const tr=s=>i18n?i18n.t(s):s;
 const localize=root=>i18n?.tree(root);
 const languageNav={home:'Home',game:'Journey',deck:'My deck',gear:'Equipment',help:'Rules',scores:'High scores',about:'About'};
@@ -14,10 +15,11 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.19 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.20 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
+  syncMusicControls();
 }
 function changeLanguage(code){
   if(!i18n?.set(code))return;
@@ -40,6 +42,25 @@ function setTheme(theme,save=false){
   if(save){try{localStorage.setItem(themeKey,current);}catch{/* Still usable with storage disabled. */}}
 }
 function toggleTheme(){setTheme(document.documentElement.dataset.theme==='light'?'dark':'light',true);}
+function syncMusicControls(){
+  if(!music)return;
+  const info=music.info(),button=$('#music-toggle'),slider=$('#music-volume'),value=$('#music-volume-value'),status=$('#music-status');
+  if(button){
+    button.textContent=tr(info.enabled?'Music on':'Music off');
+    button.setAttribute('aria-pressed',String(info.enabled));
+    button.title=tr(!info.available?'Music unavailable in this browser.':info.failed?'Music could not be played. Toggle to try again.':info.enabled?'Turn music off':'Turn music on');
+    button.disabled=!info.available;
+  }
+  if(slider){slider.value=String(info.volume);slider.disabled=!info.available;slider.setAttribute('aria-label',tr('Music volume'));}
+  if(value)value.textContent=info.volume+'%';
+  if(status){status.textContent=tr(!info.available?'Music unavailable in this browser.':info.failed?'Music could not be played. Toggle to try again.':'');status.hidden=info.available&&!info.failed;}
+}
+function setupMusic(){
+  if(!music)return;
+  music.setOnChange(syncMusicControls);syncMusicControls();
+  // A stored On preference still needs a browser gesture after each reload.
+  document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest?.('#music-toggle')==null)music.activate();},true);
+}
 const zones=['TL','TM','TR','ML','MM','MR','BL','BM','BR'], zoneNames=['High left','High center','High right','Middle left','Middle center','Middle right','Low left','Low center','Low right'];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>x||[], has=(m,i)=>!!(m&(1<<i)), count=m=>zones.reduce((n,_,i)=>n+Number(has(m,i)),0), cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1):'', titleCase=s=>String(s).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -290,6 +311,10 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <p>The Wandering Fist is a single-player, roguelike deckbuilding game inspired by Asian martial arts. You play a wandering martial artist, choosing your path through a world of rival schools, masters, merchants and unexpected encounters.</p>
   <p>Develop your repertoire of techniques, combine attacks, defenses and stances through a nine-zone synergy system, and collect equipment as your journey unfolds. Your choices shape your reputation and prepare you for increasingly challenging opponents.</p>
   <p>The game is a playable prototype of a system that could also become a physical card game or a combat system for tabletop role-playing games.</p>
+  <h3>Music</h3>
+  <p>Original AI-generated music inspired by traditional Japanese instruments. Music is off by default; use the header button to enable it. Your volume preference is saved in this browser.</p>
+  <div class="music-settings"><label for="music-volume">Music volume</label><input id="music-volume" type="range" min="0" max="100" step="1" value="35" disabled aria-label="Music volume"><output id="music-volume-value" for="music-volume"></output></div>
+  <p id="music-status" role="status" hidden></p>
   <h3>Guided tutorial</h3>
   <p>Tutorial hints appear once as you discover the game. They are remembered in a cookie in this browser. Resetting the tutorial shows them again without changing your saved journey or high scores.</p>
   ${action('Reset tutorial','reset_tutorial',{},false,'secondary')}
@@ -592,7 +617,7 @@ function resetTutorial(){
 
 function log(){if(!state)return '';return `<details class="log"><summary>Journey log · ${arr(state.log).length} completed</summary><ul>${arr(state.log).map(x=>`<li>${esc(x.name)} — ${esc(x.outcome)}</li>`).join('')}</ul><h4>Recent events</h4><ul>${arr(state.messages).map(m=>`<li>${esc(m)}</li>`).join('')}</ul><p class="muted">${state.mode==='ranked'?'Ranked journey':state.mode==='practice'?'Practice journey · Seed: '+esc(state.seed):'Legacy journey · Unranked'}</p></details>`;}
 function updateHandHint(){const hand=app.querySelector('.combat-screen .hand'),hint=app.querySelector('.hand-hint');if(hand&&hint)hint.hidden=hand.scrollWidth<=hand.clientWidth;}
-function render(){if(view==='game'&&!state)view='home';closeTutorial();const oldHand=app.querySelector('.combat-screen .hand'),handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}maybeTutorial();}
+function render(){if(view==='game'&&!state)view='home';closeTutorial();const oldHand=app.querySelector('.combat-screen .hand'),handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}music?.setScene(view,state,catalog);syncMusicControls();maybeTutorial();}
 function error(msg){let el=$('#error');el.textContent=tr(msg||'');el.hidden=!msg;}
 // A saved state can reference content added by a deployment since this tab
 // loaded. Check IDs as a fallback for servers without the version header.
@@ -682,7 +707,7 @@ function targetDialog(card){let a=actual(card),t=state.combat.player,m=targets(a
 function serviceDialog(choice){let eligible=state.deck.filter(c=>choice!=='upgrade'||!c.upgraded);dc.innerHTML=`<h3>${choice==='upgrade'?'Refine':'Forget'} a technique</h3><p class="muted">Price: ${price(5)} gold.</p><label>Choose a card <select id="service-card">${eligible.map(c=>`<option value="${c.id}">${esc(actual(c).name)}${c.upgraded?' +':''} · #${c.id}${choice==='upgrade'?' · '+esc(upgradeText(actual(c))):''}</option>`).join('')}</select></label><p>${action('Confirm','shop_confirm',{choice})}</p>`;localize(dc);dlg.showModal();}
 function newPrompt(){if(!state){view='home';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. Leave the seed blank for ranked play; custom seeds are practice only.</p>'+seedOptions('new-seed')+'<p>'+action('Replace saved journey','new_confirm')+'</p>';localize(dc);dlg.showModal();}
 function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw!==''){let n=Number(raw);if(!Number.isSafeInteger(n)||n<0){error('Seed must be a nonnegative safe integer.');return;}attrs.seed=n;}send('new',attrs);}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(tutorialActive)return;if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(tutorialActive)return;if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
 case 'gear_service_prompt':{const i=item(attrs.item);dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>This permanently removes the selected equipment from your inventory.</p>'+action('Confirm','shop',attrs);localize(dc);dlg.showModal();break;}
 case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'resume_journey':if(state){view='game';render();}break;case 'new':if(!state)newGame('#seed');else newPrompt();break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
 function updateCollection(){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;localize(temp);$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
@@ -690,8 +715,9 @@ document.defaultView?.addEventListener('resize',updateHandHint);
 document.defaultView?.addEventListener('resize',placeTutorial);
 document.defaultView?.addEventListener('scroll',placeTutorial,true);
 document.addEventListener('cancel',e=>{if(e.target.id==='tutorial-dialog'){e.preventDefault();acknowledgeTutorial(true);}},true);
-document.addEventListener('input',e=>{if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(e.target.id==='language-select'){changeLanguage(e.target.value);return;}if(['rarity','category','chapter','tag'].includes(e.target.id)){filter[e.target.id]=e.target.value;updateCollection();}});
+document.addEventListener('input',e=>{if(e.target.id==='music-volume'){music?.setVolume(e.target.value);return;}if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(e.target.id==='language-select'){changeLanguage(e.target.value);return;}if(['rarity','category','chapter','tag'].includes(e.target.id)){filter[e.target.id]=e.target.value;updateCollection();}});
 // Start the application.
 setupLanguage();
+setupMusic();
 setTheme(readTheme());
 loadGame();

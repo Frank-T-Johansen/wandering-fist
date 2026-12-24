@@ -155,3 +155,12 @@ for(const line of data.split('\n')){
     assert.doesNotMatch(french,/\bgraines?\b|construction de paquet/i);
 }
 console.log('French deckbuilding and random seed terminology checks passed.');
+
+// The compact soundtrack controls are localized in all supported languages.
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const phrase of ['Music on','Music off','Turn music on','Turn music off','Music volume','Music unavailable in this browser.','Music could not be played. Toggle to try again.']){
+        assert.notEqual(t(phrase),phrase,code+': '+phrase);
+    }
+}
+console.log('Localized music controls passed.');

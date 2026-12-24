@@ -328,9 +328,19 @@ func (s *Server) handler() http.Handler {
 	if data, err := assets.ReadFile("web" + socialPreview); err == nil {
 		artRoutes[socialPreview] = fmt.Sprintf("v=%x", sha256.Sum256(data))
 	}
+	// The six music tracks are explicitly allowlisted, never an open
+	// directory. Content hashes make only the expected versions immutable.
+	musicRoutes := map[string]string{}
+	for _, id := range []string{"title", "travel", "practice", "duel", "lethal", "master"} {
+		name := "/music/" + id + ".mp3"
+		if data, err := assets.ReadFile("web" + name); err == nil {
+			musicRoutes[name] = fmt.Sprintf("v=%x", sha256.Sum256(data))
+		}
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		artQuery, isArt := artRoutes[r.URL.Path]
-		if !isArt && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" && r.URL.Path != "/i18n.js" && r.URL.Path != "/locale-data.js" {
+		musicQuery, isMusic := musicRoutes[r.URL.Path]
+		if !isArt && !isMusic && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" && r.URL.Path != "/i18n.js" && r.URL.Path != "/locale-data.js" && r.URL.Path != "/music.js" {
 			http.NotFound(w, r)
 			return
 		}
@@ -351,10 +361,16 @@ func (s *Server) handler() http.Handler {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
 		}
+		if isMusic {
+			w.Header().Set("Content-Type", "audio/mpeg")
+			if r.URL.RawQuery == musicQuery {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+		}
 		static.ServeHTTP(w, r)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")

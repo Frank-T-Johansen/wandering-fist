@@ -51,6 +51,13 @@
       - web/i18n.js
       - web/locale-data.js
       - web/style.css
+      - web/music.js
+      - web/music/title.mp3
+      - web/music/travel.mp3
+      - web/music/practice.mp3
+      - web/music/duel.mp3
+      - web/music/lethal.mp3
+      - web/music/master.mp3
   pre_tasks:
     - name: Discover artwork on the Ansible controller
       ansible.builtin.find:
@@ -160,6 +167,7 @@
         - "{{ wf_root }}/src"
         - "{{ wf_root }}/src/data"
         - "{{ wf_root }}/src/web"
+        - "{{ wf_root }}/src/web/music"
 
     - name: Create private persistent state directory
       ansible.builtin.file:

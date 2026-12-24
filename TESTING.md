@@ -520,3 +520,29 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   version markers. No game rules, save data or score eligibility change.
 - French regression tests, all nine-language coverage checks, offline
   frontend and tutorial tests, and JavaScript syntax checks passed.
+
+## v0.4.20 — optional adaptive soundtrack
+
+- Six original Sound-generated themes: title, travel (approved third mix),
+  practice, ordinary duel, lethal (approved second take), final master.
+  No external streams. 59.2 s title and 71.2 s other loop masters; stereo
+  112 kb/s MP3. The approved wind layer is reused softly in the title.
+  All WAVs/MP3s decode correctly, durations, levels and encoded sizes checked;
+  loop preparation overlaps 0.8 s of existing material. Auditory loop quality
+  and the new tracks still require listening in a real browser.
+- Default music Off, saved On/Off and volume preferences (35% initial).
+  No music requests until enabled and a user gesture has unlocked Web Audio.
+  Content-hash URLs, at most two decoded tracks cached, 0.8 s scene crossfades.
+  References retain the last primary scene. Changing combat rounds, language,
+  theme or cards does not restart the music. Failure never blocks game actions.
+- Header toggle, accessible volume input under About and all nine languages.
+  Existing scoring, save format and tutorials unchanged.
+- New Node controller regression tests exercise all six scene choices,
+  on/off and gesture gating, cached tracks, rounds/ref views, volume,
+  rapid scene changes and mute during pending downloads, storage failure,
+  failed downloads and unavailable Web Audio. Tests also verify asset hashes.
+- Go HTTP integration verifies public GET/HEAD, hash caching, byte ranges,
+  correct audio MIME type and rejected POST/unlisted routes. Ansible copies
+  the six compressed files explicitly before Go tests/build. An optional
+  real-browser check covers playback and volume alongside tutorials. Go and
+  Chromium are unavailable in this environment; run those checks on target.

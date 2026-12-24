@@ -363,3 +363,12 @@ button .zone-abbr { cursor: inherit; }
   .home-actions{width:100%}
   .home-actions button{width:100%;max-width:22rem}
 }
+
+
+/* Keep the toggle as compact as the theme control. The volume slider lives
+   in About and does not take space away from combat. */
+#music-toggle{white-space:nowrap}
+#music-toggle[aria-pressed="true"]{color:var(--gold);border-color:var(--gold)}
+.music-settings{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin:.5rem 0 1rem}
+.music-settings input[type="range"]{accent-color:var(--gold);width:min(200px,100%);min-width:90px}
+.music-settings output{font-variant-numeric:tabular-nums;min-width:3ch}

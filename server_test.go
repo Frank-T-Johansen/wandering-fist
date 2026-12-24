@@ -141,6 +141,7 @@ func TestLocaleScriptDelivery(t *testing.T) {
 	h := (&Server{catalog: c, dir: t.TempDir()}).handler()
 	for path, marker := range map[string]string{
 		"/locale-data.js": "WF_LOCALE_ROWS",
+		"/music.js": "WF_MUSIC",
 		"/i18n.js":        "WF_I18N",
 	} {
 		w := httptest.NewRecorder()
@@ -355,5 +356,64 @@ func TestSocialPreview(t *testing.T) {
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/art/ui/not-a-share-image.jpg", nil))
 	if w.Code != http.StatusNotFound {
 		t.Fatal("unlisted JPEG unexpectedly accessible")
+	}
+}
+
+// Music is delivered as versioned, same-origin MP3 only; never expose a
+// directory or the private original WAV/continuation files.
+func TestMusicDelivery(t *testing.T) {
+	h := (&Server{catalog: testCatalog(t), dir: t.TempDir()}).handler()
+	js, err := assets.ReadFile("web/music.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"title", "travel", "practice", "duel", "lethal", "master"} {
+		path := "/music/" + id + ".mp3"
+		data, err := assets.ReadFile("web" + path)
+		if err != nil || len(data) < 10000 {
+			t.Fatalf("missing or invalid soundtrack %s: %v", id, err)
+		}
+		if string(data[:3]) != "ID3" && !(data[0] == 0xff && data[1]&0xe0 == 0xe0) {
+			t.Fatalf("invalid MP3 header %s", id)
+		}
+		url := fmt.Sprintf("%s?v=%x", path, sha256.Sum256(data))
+		if !strings.Contains(string(js), url) {
+			t.Fatalf("soundtrack URL not content-versioned: %s", id)
+		}
+		for _, method := range []string{"GET", "HEAD"} {
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest(method, url, nil))
+			if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "audio/mpeg" ||
+				!strings.Contains(w.Header().Get("Cache-Control"), "immutable") || w.Header().Get("Set-Cookie") != "" {
+				t.Fatalf("soundtrack %s %s: %d %v", id, method, w.Code, w.Header())
+			}
+			if method == "GET" && w.Body.Len() != len(data) || method == "HEAD" && w.Body.Len() != 0 {
+				t.Fatal("unexpected soundtrack body length")
+			}
+		}
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", url, nil)
+		r.Header.Set("Range", "bytes=0-99")
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusPartialContent || w.Body.Len() != 100 {
+			t.Fatalf("soundtrack range: %d, bytes %d", w.Code, w.Body.Len())
+		}
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path+"?v=old", nil))
+		if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("unexpected cache policy for unversioned soundtrack")
+		}
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", url, nil))
+		if w.Code != http.StatusMethodNotAllowed {
+			t.Fatal("soundtrack accepted POST")
+		}
+	}
+	for _, path := range []string{"/music/", "/music/not-allowed.mp3", "/music/title.wav", "/music/title.dat"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("unexpected soundtrack route %s: %d", path, w.Code)
+		}
 	}
 }

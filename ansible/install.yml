@@ -55,7 +55,7 @@
     - name: Discover artwork on the Ansible controller
       ansible.builtin.find:
         paths: "{{ playbook_dir }}/../web/art"
-        patterns: '*.webp'
+        patterns: ['*.webp', 'social-preview.jpg']
         recurse: true
         file_type: file
       delegate_to: localhost
@@ -226,7 +226,7 @@
     - name: Discover previously deployed illustrations
       ansible.builtin.find:
         paths: "{{ wf_root }}/src/web/art"
-        patterns: '*.webp'
+        patterns: ['*.webp', 'social-preview.jpg']
         recurse: true
         file_type: file
       register: wf_remote_art

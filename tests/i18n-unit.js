@@ -136,3 +136,7 @@ for(const code of codes.slice(1)){
 i18n.set('fr');assert.equal(t('Home'),'Accueil');
 assert.equal(t('Continue your journey →'),'Continuer votre voyage →');
 console.log('Localized title screen and navigation checks passed.');
+
+// Use the established Chinese genre name, consistent with About.
+i18n.set('zh-CN');
+assert.equal(t('A rogue-like deck-builder game'),'肉鸽牌组构筑游戏');

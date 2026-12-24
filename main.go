@@ -322,6 +322,12 @@ func (s *Server) handler() http.Handler {
 			artRoutes["/"+name] = fmt.Sprintf("v=%x", sha256.Sum256(data))
 		}
 	}
+	// The share card is a JPEG (rather than WebP) for broad crawler support.
+	// Like game artwork, it is served only from an explicit embedded path.
+	const socialPreview = "/art/ui/social-preview.jpg"
+	if data, err := assets.ReadFile("web" + socialPreview); err == nil {
+		artRoutes[socialPreview] = fmt.Sprintf("v=%x", sha256.Sum256(data))
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		artQuery, isArt := artRoutes[r.URL.Path]
 		if !isArt && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" && r.URL.Path != "/i18n.js" && r.URL.Path != "/locale-data.js" {
@@ -333,7 +339,14 @@ func (s *Server) handler() http.Handler {
 			return
 		}
 		if isArt {
-			w.Header().Set("Content-Type", "image/webp")
+			if r.URL.Path == socialPreview {
+				w.Header().Set("Content-Type", "image/jpeg")
+				// Stable unversioned URL for sharing and downloads. Crawlers
+				// may cache independently; ordinary clients revalidate daily.
+				w.Header().Set("Cache-Control", "public, max-age=86400")
+			} else {
+				w.Header().Set("Content-Type", "image/webp")
+			}
 			if r.URL.RawQuery == artQuery {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}

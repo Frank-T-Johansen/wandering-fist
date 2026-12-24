@@ -213,3 +213,28 @@ for group, ids in (("abilities", abilities), ("items", items),
             header = f.read(12)
         assert header[:4] == b"RIFF" and header[8:12] == b"WEBP", f"Invalid WebP artwork: {path}"
 print(f"Validated {len(abilities) + len(items) + len(encounters) + 5} artwork files.")
+
+
+# The social card is JPEG for compatibility with link-preview clients.
+# Its full dimensions and embedded route are also checked by TestSocialPreview.
+from html.parser import HTMLParser
+class PageMetadata(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags = {}
+    def handle_starttag(self, tag, attrs):
+        if tag == "meta":
+            attrs = dict(attrs)
+            self.tags[attrs.get("property") or attrs.get("name")] = attrs.get("content")
+
+preview = art_root / "ui" / "social-preview.jpg"
+assert preview.read_bytes().startswith(b"\xff\xd8\xff")
+meta = PageMetadata()
+meta.feed((ROOT.parent / "web" / "index.html").read_text(encoding="utf-8"))
+assert meta.tags["og:image"] == meta.tags["twitter:image"] == "https://wander.ymera.com/art/ui/social-preview.jpg"
+assert meta.tags["og:image:type"] == "image/jpeg"
+assert (meta.tags["og:image:width"], meta.tags["og:image:height"]) == ("1200", "630")
+assert meta.tags["og:title"] == "The Wandering Fist"
+assert meta.tags["twitter:card"] == "summary_large_image"
+assert meta.tags["og:description"]
+print("Validated the JPEG social cover and static sharing metadata.")

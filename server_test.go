@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -296,5 +298,62 @@ func TestCompleteTechniqueAndStatusArtwork(t *testing.T) {
 			w.Body.Len() < 12 || string(w.Body.Bytes()[8:12]) != "WEBP" {
 			t.Errorf("UI artwork %s missing or invalid", id)
 		}
+	}
+}
+
+// Sharing services must be able to fetch the cover and metadata without
+// executing JavaScript, creating a session or accepting a cookie.
+func TestSocialPreview(t *testing.T) {
+	const path = "/art/ui/social-preview.jpg"
+	const url = "https://wander.ymera.com" + path
+	h := (&Server{catalog: testCatalog(t), dir: t.TempDir()}).handler()
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "http://alternate.example/", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("landing page status: %d", w.Code)
+	}
+	for _, tag := range []string{
+		`<meta property="og:type" content="website">`,
+		`<meta property="og:title" content="The Wandering Fist">`,
+		`<meta property="og:url" content="https://wander.ymera.com/">`,
+		`<meta property="og:image" content="` + url + `">`,
+		`<meta property="og:image:type" content="image/jpeg">`,
+		`<meta property="og:image:width" content="1200">`,
+		`<meta property="og:image:height" content="630">`,
+		`<meta name="twitter:card" content="summary_large_image">`,
+		`<meta name="twitter:image" content="` + url + `">`,
+	} {
+		if !strings.Contains(w.Body.String(), tag) {
+			t.Errorf("missing share metadata %s", tag)
+		}
+	}
+	if w.Header().Get("Set-Cookie") != "" {
+		t.Fatal("landing page unexpectedly created a session")
+	}
+	for _, method := range []string{"GET", "HEAD"} {
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/jpeg" ||
+			w.Header().Get("Set-Cookie") != "" || !strings.Contains(w.Header().Get("Cache-Control"), "public") {
+			t.Fatalf("share image %s: %d %v", method, w.Code, w.Header())
+		}
+		if method == "GET" {
+			cfg, err := jpeg.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
+			if err != nil || cfg.Width != 1200 || cfg.Height != 630 {
+				t.Fatalf("expected 1200 × 630 JPEG: %+v %v", cfg, err)
+			}
+		} else if w.Body.Len() != 0 {
+			t.Fatal("share image HEAD returned a body")
+		}
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
+	if w.Code != http.StatusMethodNotAllowed {
+		t.Fatal("share image accepted POST")
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/art/ui/not-a-share-image.jpg", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatal("unlisted JPEG unexpectedly accessible")
 	}
 }

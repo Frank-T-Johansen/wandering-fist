@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.17
+# The Wandering Fist — browser prototype v0.4.18
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -9,6 +9,17 @@ replacing any saved journey. Home and Continue are view-only navigation,
 including during combat. Custom practice seeds are under Advanced options.
 Language, theme, reference pages and scores remain available from the header.
 The tutorial begins with the first travel screen, not the title screen.
+
+## Sharing the game
+
+The landing page provides Open Graph and large-image card metadata in its
+initial HTML, with the dedicated 1200 × 630 JPEG cover at
+`/art/ui/social-preview.jpg`. It is publicly readable without a game session
+and can also be reused as a GitHub repository social image. Metadata uses the
+public English game title and canonical URL `https://wander.ymera.com/`;
+if you deploy an independent public fork, update the absolute sharing URLs in
+`web/index.html` to point to your own domain. Preview caches and presentation
+are controlled by the messaging/social platform, not the game.
 
 ## Languages
 

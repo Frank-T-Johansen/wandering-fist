@@ -487,3 +487,23 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   POST); browser regression covers Home/resume, confirmation dialog, language,
   new tutorial timing, images and reloads. The full Go and browser suites
   could not run here: the Go compiler and Chromium executable were missing.
+
+## v0.4.18 — social sharing and Chinese title subtitle
+
+- Added a dedicated 1200 × 630 JPEG social cover (adapted from the title
+  landscape), Open Graph metadata, large-image social card metadata and
+  image alt text in the initial HTML. Metadata points to the public
+  wander.ymera.com domain, with no dependence on JavaScript, cookies or
+  user-provided Host headers. English is used for the shared public preview.
+- Only the explicitly embedded JPEG route is exposed; GET and HEAD are
+  accepted, POST rejected. Existing hash-cached WebP artwork is unchanged.
+  Ansible's artwork discovery and stale-file handling include the JPEG.
+- Chinese title-screen genre label uses 肉鸽牌组构筑游戏, consistent
+  with the About text. Other genre terms remain natural loanwords.
+- Offline frontend, tutorial, i18n, locale/catalogue, artwork/metadata,
+  deployment YAML/template and JavaScript syntax tests passed.
+- Added Go HTTP regression checks for the initial metadata, no session
+  cookie, GET/HEAD, JPEG dimensions, POST rejection and unlisted JPEG
+  rejection. The Go compiler is unavailable here; Ansible runs these
+  tests before updating the application. Actual messaging-app previews
+  need to be checked after deployment.

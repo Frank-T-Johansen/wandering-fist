@@ -87,7 +87,7 @@ const server=http.createServer(async(req,res)=>{
         for(const name of ['Your resources','Choose your road','Know the risk','Forced challenge'])await acknowledge(name);
         await none();assert.equal(posts.length,1);
         await page.locator('[data-action="encounter"][data-encounter="watch"]').click();
-        for(const name of ['Read your opponent','Read a technique','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
+        for(const name of ['Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,2);
         await languages.selectOption('es');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Viaje');
@@ -119,7 +119,7 @@ const server=http.createServer(async(req,res)=>{
         if(process.env.TUTORIAL_SCREENSHOT)await page.screenshot({path:process.env.TUTORIAL_SCREENSHOT});
         await page.keyboard.press('Escape');await none();
         await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
-        for(const name of ['Your resources','Read your opponent','Read a technique','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
+        for(const name of ['Your resources','Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,3);
         // Cookie-blocked browsers can still dismiss and skip within one page.
         const blocked=await browser.newContext({locale:'en-US'});

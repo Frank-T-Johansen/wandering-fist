@@ -422,3 +422,21 @@ surrender thereafter retains the damage already taken and discards further
 uncommitted damage. The frontend, tutorial and localization tests passed;
 the Go test is included in the deployment's existing test step (a Go compiler
 is not available in the current build environment).
+
+## v0.4.15 — fuller localization and zone hints
+
+- `node tests/i18n-unit.js`: all eight locales, compound rewards and travel
+  progress, technique flavour, catalogue labels, title and unchanged numerical
+  values; nine distinct short zone labels per locale, expanded accessible hover
+  labels, unchanged action IDs and score initials.
+- `python3 tests/locale-catalog.py`: all 157 ability names and descriptions,
+  27 item designs, 116 encounter definitions, 21 tutorial topics and static
+  Rules/About reference text checked for translation keys and placeholders.
+- `node tests/frontend-unit.js`, `node tests/tutorial-unit.js`,
+  `python3 tests/gear-catalog.py`: passed.
+- The optional browser regression was updated for the new tutorial topic.
+  Chromium could not launch in this environment (browser binary missing).
+  Go unit/integration tests remain part of the Ansible deployment; no Go
+  compiler was available here. This patch changes presentation only.
+- Translations are initial AI-assisted translations, not native-speaker-reviewed;
+  unrecognized runtime/server text retains its English fallback.

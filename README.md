@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.14
+# The Wandering Fist — browser prototype v0.4.15
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -10,11 +10,13 @@ supported browser language; English is the fallback. An explicit selection is
 stored locally in your browser and can be changed during a journey without
 changing the save, scoring, rules or card identifiers.
 
-The interface, card names, equipment and encounter descriptions, encounter
-choices, reward and combat labels, tutorial and a quick rules overview are
-translated. Some technique flavour text, detailed reference prose and
-less-common messages still fall back to English. These initial translations
-have not yet been reviewed by native speakers.
+The game title, interface, card names and flavour text, equipment and encounter
+descriptions, choices, reward and combat labels, tutorial, full Rules and About
+pages are translated. Zone abbreviations are localized, with their full names
+shown on hover; internal zone IDs remain unchanged. All eight locales use the
+standard digits 0–9 for gameplay values. The original English title also appears
+on About. Unrecognized or less-common runtime messages can still fall back to
+English. Translations have not yet been reviewed by native speakers.
 
 Translations live in `web/locale-data.js`; each row consists of the stable
 English source and seven translations in the order specified in that file.

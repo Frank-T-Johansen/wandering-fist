@@ -330,3 +330,7 @@
 html[lang="zh-CN"],html[lang="ja"],html[lang="ko"]{font-family:system-ui,"Noto Sans CJK SC","Noto Sans CJK JP","Noto Sans CJK KR","Microsoft YaHei","Meiryo","Malgun Gothic",sans-serif}
 html[lang="zh-CN"] h1,html[lang="zh-CN"] h2,html[lang="zh-CN"] h3,html[lang="ja"] h1,html[lang="ja"] h2,html[lang="ja"] h3,html[lang="ko"] h1,html[lang="ko"] h2,html[lang="ko"] h3{font-family:inherit}
 .card-top h3,.road h3,.tutorial-content{overflow-wrap:anywhere}
+
+/* Localized zone abbreviations are display-only; full names are available on hover. */
+.zone-abbr { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+button .zone-abbr { cursor: inherit; }

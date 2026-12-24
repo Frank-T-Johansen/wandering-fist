@@ -20,7 +20,7 @@ for line in lines:
             re.findall(r"\{\d+\}", translation)), (source, translation)
 
 for filename, fields in (
-    ("ability.csv", ("name",)),
+    ("ability.csv", ("name", "flavor")),
     ("item.csv", ("name", "description")),
     ("travel.csv", ("name", "description", "option_a_label", "option_b_label",
                     "opponent", "style", "option_b_description")),
@@ -37,7 +37,27 @@ for filename, fields in (
 app = (root / "web/app.js").read_text()
 steps = app.split("const tutorialSteps=[", 1)[1].split("const tutorialIDs=", 1)[0]
 pairs = re.findall(r"title:'([^']+)',text:'([^']+)'", steps)
-assert len(pairs) == 20
+assert len(pairs) == 21
 for title, message in pairs:
     assert title in rows and message in rows, title
-print(f"{len(rows)} translation keys with seven translations and all 20 tutorial topics covered")
+print(f"{len(rows)} translation keys with seven translations and all 21 tutorial topics covered")
+
+# Every static text node in the full Rules and About reference must have a
+# dictionary row, even if split around links, emphasis or other markup.
+from html.parser import HTMLParser
+
+class ReferenceText(HTMLParser):
+    def handle_data(self, data):
+        data = data.strip()
+        if not data or data.startswith("${") or data in {".", "·", "—", "●", "○"} or re.fullmatch(
+                r"(TL|TM|TR|ML|MM|MR|BL|BM|BR)", data):
+            return
+        assert data.casefold() in folded_rows, ("Untranslated reference text", data)
+
+folded_rows = {key.casefold() for key in rows}
+for start, end in (("function about(){", "function rules(){"),
+                   ("function rules(){", "// A browser-only tour.")):
+    raw = app.split(start, 1)[1].split(end, 1)[0]
+    raw = re.sub(r"\$\{[^{}]*\}", "", raw)
+    ReferenceText().feed(raw[raw.index("<section"):raw.rindex("</section>")+10])
+print("Full Rules and About static text covered")

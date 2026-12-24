@@ -9,10 +9,12 @@ const languageNav={game:'Journey',deck:'My deck',gear:'Equipment',help:'Rules',s
 function setupLanguage(){
   if(!i18n)return;
   document.documentElement.lang=i18n.get();
+  document.title=tr('The Wandering Fist');
+  const title=$('#game-title');if(title)title.textContent=document.title;
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-motto':'Nine zones, one flowing sequence.','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.15 ·','footer-motto':'Nine zones, one flowing sequence.','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -270,11 +272,10 @@ function activeCollection(){
   }
 }
 function about(){return `<section class="panel rules about" aria-labelledby="about-title">
-  <div class="heading"><div><div class="kicker">About</div><h2 id="about-title">The Wandering Fist</h2></div></div>
+  <div class="heading"><div><div class="kicker">About</div><h2 id="about-title">The Wandering Fist</h2>${i18n&&i18n.get()!=='en'?'<p class="muted" data-no-translate>The Wandering Fist</p>':''}</div></div>
   <p>The Wandering Fist is a single-player, roguelike deckbuilding game inspired by Asian martial arts. You play a wandering martial artist, choosing your path through a world of rival schools, masters, merchants and unexpected encounters.</p>
   <p>Develop your repertoire of techniques, combine attacks, defenses and stances through a nine-zone synergy system, and collect equipment as your journey unfolds. Your choices shape your reputation and prepare you for increasingly challenging opponents.</p>
   <p>The game is a playable prototype of a system that could also become a physical card game or a combat system for tabletop role-playing games.</p>
-  ${i18n&&i18n.get()!=='en'?'<p class="muted">Some detailed text is still shown in English while translations are being completed.</p>':''}
   <h3>Guided tutorial</h3>
   <p>Tutorial hints appear once as you discover the game. They are remembered in a cookie in this browser. Resetting the tutorial shows them again without changing your saved journey or high scores.</p>
   ${action('Reset tutorial','reset_tutorial',{},false,'secondary')}
@@ -287,18 +288,9 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <h3>AI-assisted development</h3>
   <p>AI was used extensively in creating the game, from developing the game mechanics and cards to programming, testing and refining the prototype.</p>
 </section>`;}
-function localizedRulesOverview(){
-  if(!i18n||i18n.get()==='en')return '';
-  // The full English reference is retained below while detailed translations
-  // are being completed. Reuse the already-translated, contextual explanations.
-  const ids=['resources','roads','fight-types','forced','enemy','card','synergy','energy','piles','stance','armor','resolve','learn','upgrade','forget','shop','equipment','score'];
-  return '<section class="rules-example"><h3>Quick rules</h3><p>Some detailed text is still shown in English while translations are being completed.</p>'+ids.map(id=>{
-    const step=tutorialSteps.find(s=>s.id===id);return '<h4>'+esc(step.title)+'</h4><p>'+esc(step.text)+'</p>';
-  }).join('')+'</section>';
-}
 function rules(){return `<section class="panel rules game-rules" aria-labelledby="rules-title">
   <div class="heading"><div><h2 id="rules-title">Rules of The Wandering Fist</h2><p>Choose your road, build your repertoire and defeat the final master.</p></div></div>
-  ${localizedRulesOverview()}<nav class="rules-toc" aria-label="Rules sections">
+  <nav class="rules-toc" aria-label="Rules sections">
     <a href="#rules-journey">Journey &amp; Face</a>
     <a href="#rules-scoring">Victory points</a>
     <a href="#rules-round">Combat round</a>
@@ -340,6 +332,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
 
   <h3 id="rules-cards">Reading the cards and the nine zones</h3>
   <p>Combat uses the same 3×3 grid for attack, defense and synergy. High, middle and low correspond to the three rows; left and right use the defender’s frame of reference.</p>
+  <p>The nine zones form a 3×3 grid: top, middle and bottom, each with left, center and right. Zone abbreviations on cards refer to these squares. Hover over an abbreviation or a grid square to see its full name.</p>
   <table class="rules-zone-map">
     <thead><tr><th scope="col">Height</th><th scope="col">Left</th><th scope="col">Center</th><th scope="col">Right</th></tr></thead>
     <tbody><tr><th scope="row">High</th><td>TL</td><td>TM</td><td>TR</td></tr><tr><th scope="row">Middle</th><td>ML</td><td>MM</td><td>MR</td></tr><tr><th scope="row">Low</th><td>BL</td><td>BM</td><td>BR</td></tr></tbody>
@@ -348,7 +341,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
     <li><strong>Attack (red)</strong> adds attack to the marked locations. <strong>Defense (blue)</strong> adds protection to the marked locations. Multiple cards add their values together for the round.</li>
     <li><strong>Affinity</strong> marks the zones that can discount this card; <strong>Synergy →</strong> marks what it offers to later cards. The cost circle shows the current cost; a green circle and gold affinity outlines indicate an active discount.</li>
     <li>Ordinary cards use fixed attack locations. Some cards let you choose one eligible attack zone; others select a zone from this round’s synergy history. The target selector shows the eligible zones.</li>
-    <li>The <strong>Info</strong> button opens the full card including its special rules and upgrade details, even when it cannot currently be played. A plus sign on the card name identifies an upgraded copy.</li>
+    <li>The Info button opens the full card including its special rules and upgrade details, even when it cannot currently be played. A plus sign on the card name identifies an upgraded copy.</li>
   </ul>
 
   <h3 id="rules-synergy">Synergy and energy discounts</h3>
@@ -458,6 +451,8 @@ const tutorialSteps=[
     title:'Read your opponent',text:'The opponent has already planned this round. Red attack numbers threaten the corresponding squares on your own grid. Blue defense protects only its own square. Damage is resolved simultaneously when you end the round.'},
   {id:'card',when:()=>tutorialGame('combat'),target:'#app .hand .combat-card',
     title:'Read a technique',text:'The circle at the top is its energy cost. Attack and defense grids add to your planned totals. The lower grids show affinity (hollow circles) and the synergies this card offers (filled dots). Press Info for the full technique and upgrade.'},
+  {id:'zones',when:()=>tutorialGame('combat'),target:'#app .hand .combat-card .matrix',
+    title:'Zone abbreviations',text:'The nine zones form a 3×3 grid: top, middle and bottom, each with left, center and right. Zone abbreviations on cards refer to these squares. Hover over an abbreviation or a grid square to see its full name.'},
   {id:'synergy',when:()=>tutorialGame('combat'),target:'#app .combat-synergy',
     title:'Build a sequence',text:'Play a card offering a synergy, then one with an affinity in the same square: each matching square saves one energy. Immediate dots last for the next technique; underlined dots last the round. Combat synergy lasts the fight. History only enables special targeting.'},
   {id:'energy',when:()=>tutorialGame('combat'),target:'#app .energy-status',

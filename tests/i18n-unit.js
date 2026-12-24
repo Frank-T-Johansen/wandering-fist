@@ -55,3 +55,57 @@ const html=read('index.html');
 for(const code of codes)assert.ok(html.includes('value="'+code+'"'),code);
 assert.ok(html.indexOf('/locale-data.js')<html.indexOf('/i18n.js')&&html.indexOf('/i18n.js')<html.indexOf('/app.js'));
 console.log('Localization preference, fallback, quantities, display-only DOM and script order checks passed.');
+// The strings that appeared partly English on cards in the translated UI.
+const regressions=[
+  'Receive Breathing Vest (1 armor · wear-out · +1 energy regeneration)',
+  "Learn the boatman's step · Free",
+  ' · Chapter 2',
+  'Choose 1 of 3 common techniques · Footwork or Kicks & knees or Sweeps',
+  'Encounter 8 of 16 in this chapter. Choose a destination; unchosen roads may return later.',
+  'Raise the forearm over the brow.',
+  'Individual copies can be refined or forgotten at encounters and shops.',
+  'Choose your road, build your repertoire and defeat the final master.',
+  'Select initials to read the full journey.',
+  'Roadside shop',
+  'The Wandering Fist'
+];
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const phrase of regressions)assert.notEqual(t(phrase),phrase,code+': '+phrase);
+    assert.doesNotMatch(t(regressions[0]),/Breathing Vest|energy regeneration|wear-out| armor/);
+    assert.doesNotMatch(t(regressions[1]),/boatman's step/);
+    assert.doesNotMatch(t(regressions[3]),/Footwork|Kicks & knees|Sweeps/);
+    assert.doesNotMatch(t(regressions[4]),/in this chapter|Choose a destination/);
+    assert.equal(t('19/20'),'19/20');
+    const short=['TL','TM','TR','ML','MM','MR','BL','BM','BR'].map(z=>i18n.zoneLabel(z));
+    assert.equal(new Set(short).size,9,code);
+}
+i18n.set('zh-CN');
+assert.equal(t(regressions[0]),'获得 吐纳背心（1 护甲 · 消耗 · +1 能量恢复）');
+assert.equal(t(regressions[4]),'本章遭遇 8/16。选择目的地；未选道路以后可能再出现。');
+assert.equal(i18n.zoneLabel('TR'),'右上');
+assert.equal(i18n.zoneName('TR'),'上排右侧');
+// Exercise actual DOM replacement, including an action's immutable zone ID.
+function domCase(locale){
+    i18n.set(locale);
+    const doc={
+        createDocumentFragment(){return {childNodes:[],appendChild(n){this.childNodes.push(n);}};},
+        createTextNode(value){return {nodeType:3,nodeValue:value};},
+        createElement(tag){return element(tag.toUpperCase(),{});}
+    };
+    const value={nodeType:3,nodeValue:'TR',ownerDocument:doc};
+    const button=element('BUTTON',{'data-action':'play_target','data-target':'TR',title:'TR'},[value]);
+    value.parentNode=button;
+    button.replaceChild=(fragment,child)=>{assert.equal(child,value);button.childNodes=fragment.childNodes;};
+    i18n.tree(element('DIV',{},[button]));
+    const abbr=button.childNodes[1];
+    assert.equal(abbr.tagName,'ABBR');
+    assert.equal(abbr.textContent,i18n.zoneLabel('TR'));
+    assert.equal(abbr.title,i18n.zoneName('TR'));
+    assert.equal(abbr.attrs['aria-label'],abbr.title);
+    assert.equal(button.attrs.title,abbr.title);
+    assert.equal(button.attrs['data-target'],'TR');
+    assert.equal(button.attrs['data-action'],'play_target');
+}
+for(const code of codes)domCase(code);
+console.log('Compound rewards, travel progress, card flavour, titles, unchanged digits and localized zone hover checks passed.');

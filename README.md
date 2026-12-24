@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.22
+# The Wandering Fist — browser prototype v0.4.23
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -9,6 +9,10 @@ replacing any saved journey. Home and Continue are view-only navigation,
 including during combat. Custom practice seeds are under Advanced options.
 Language, theme, reference pages and scores remain available from the header.
 The tutorial begins with the first travel screen, not the title screen.
+Light mode is the default on all devices. The selected palette also declares
+its browser color scheme, opting out of automatic webpage darkening where
+supported. If a browser forcibly darkens websites despite that opt-out, turn
+off its website-darkening or night-mode setting for the game.
 
 ## Phone portrait layout
 

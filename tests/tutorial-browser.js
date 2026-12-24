@@ -165,10 +165,15 @@ const server=http.createServer(async(req,res)=>{
         // Give the hand six cards so browsing must scroll horizontally at phone widths.
         const six=Array.from({length:6},(_,i)=>({id:i+1,ability:i===0?'guard':i===1?'stance':'punch'}));
         state={...combat,deck:six,combat:{...combat.combat,hand:six}};
-        const phone=await browser.newContext({locale:'en-US',isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
+        const phone=await browser.newContext({locale:'en-US',isMobile:true,hasTouch:true,colorScheme:'dark',viewport:{width:390,height:844}});
         await phone.addCookies([{name:'wf_tutorial',value:'v1.skip',url}]);
         const mobile=await phone.newPage();
         mobile.on('pageerror',e=>errors.push(e.message));
+        // OS dark preference must not override the game's default light mode.
+        // Where Chromium supports it, exercise browser auto-darkening as well.
+        const cdp=await phone.newCDPSession(mobile);
+        try{await cdp.send('Emulation.setAutoDarkModeOverride',{enabled:true});}
+        catch(e){console.warn('Auto-dark emulation unavailable:',e.message);}
         await mobile.goto(url);await mobile.locator('[data-action="resume_journey"]').tap();
         await mobile.locator('.combat-screen').waitFor();
         const menu=mobile.locator('#menu-toggle'),layout=mobile.locator('#layout-select');
@@ -236,6 +241,32 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await menu.getAttribute('aria-expanded'),'false');
         const firstTwo=await mobile.locator('.collection>.ability').evaluateAll(xs=>xs.slice(0,2).map(e=>e.getBoundingClientRect().y));
         assert.equal(firstTwo[0],firstTwo[1]);
+        async function checkPalette(mode,foreground,background){
+            const palette=await mobile.evaluate(()=>{
+                const root=document.documentElement,css=getComputedStyle(root);
+                const cell=document.querySelector('.collection>.ability .cell.def');
+                const style=getComputedStyle(cell);
+                return {theme:root.dataset.theme,scheme:css.colorScheme,
+                    meta:document.querySelector('meta[name="color-scheme"]').content,
+                    art:css.getPropertyValue('--art-filter').trim(),
+                    color:style.color,bg:style.backgroundColor};
+            });
+            assert.equal(palette.theme,mode);
+            assert.equal(palette.meta,'only '+mode);
+            assert.deepEqual(palette.scheme.split(/\s+/).sort(),[mode,'only'].sort());
+            assert.equal(palette.art,mode==='light'?'none':'invert(1)');
+            assert.equal(palette.color,foreground);
+            assert.equal(palette.bg,background);
+        }
+        await checkPalette('light','rgb(22, 71, 96)','rgb(195, 217, 230)');
+        if(process.env.LIGHT_THEME_SCREENSHOT)await mobile.screenshot({path:process.env.LIGHT_THEME_SCREENSHOT});
+        await menu.tap();await mobile.locator('#theme-toggle').tap();
+        await checkPalette('dark','rgb(224, 244, 255)','rgb(40, 70, 84)');
+        if(process.env.DARK_THEME_SCREENSHOT)await mobile.screenshot({path:process.env.DARK_THEME_SCREENSHOT});
+        if(await menu.getAttribute('aria-expanded')==='false')await menu.tap();
+        await mobile.locator('#theme-toggle').tap();
+        await checkPalette('light','rgb(22, 71, 96)','rgb(195, 217, 230)');
+        if(await menu.getAttribute('aria-expanded')==='true')await menu.tap();
         await menu.tap();await mobile.locator('[data-view="gear"]').tap();
         assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         state=travel;await mobile.reload();await mobile.locator('[data-action="resume_journey"]').tap();

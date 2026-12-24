@@ -621,10 +621,11 @@ function testArtwork(){
 function testThemes(){
     const stored=new Map(), button={id:'theme-toggle',disabled:false,dataset:{}};
     const root={dataset:{theme:'dark'}}, page={innerHTML:'Current hand'};
+    const meta={content:'only light',setAttribute(name,value){assert.equal(name,'content');this.content=value;}};
     const clickHandlers={};
     const document={
         documentElement:root,
-        querySelector(sel){return sel==='#theme-toggle'?button:sel==='#app'?page:{};},
+        querySelector(sel){return sel==='#theme-toggle'?button:sel==='#app'?page:sel==='meta[name="color-scheme"]'?meta:{};},
         addEventListener(type,handler){clickHandlers[type]=handler;}
     };
     const localStorage={
@@ -638,9 +639,11 @@ function testThemes(){
     assert.equal(theme.readTheme(),'light');
     theme.setTheme(theme.readTheme());
     assert.equal(button.textContent,'Dark mode');
+    assert.equal(meta.content,'only light');
     click();
     assert.equal(root.dataset.theme,'dark');
     assert.equal(button.textContent,'Light mode');
+    assert.equal(meta.content,'only dark');
     assert.equal(stored.get(key),'dark');
     assert.equal(theme.readTheme(),'dark');
     root.dataset.theme='light';
@@ -650,6 +653,7 @@ function testThemes(){
     click();
     assert.equal(root.dataset.theme,'light');
     assert.equal(stored.get(key),'light');
+    assert.equal(meta.content,'only light');
     assert.equal(page.innerHTML,'Current hand');
     stored.set(key,'invalid');
     assert.equal(theme.readTheme(),'light');
@@ -661,6 +665,9 @@ function testThemes(){
     const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
     const css=fs.readFileSync(path.join(__dirname,'../web/style.css'),'utf8');
     assert.match(index,/<html lang="en" data-theme="light">/);
+    assert.match(index,/<meta name="color-scheme" content="only light">[\s\S]*<link rel="stylesheet"/);
+    assert.match(css,/:root\s*\{[^}]*color-scheme:only dark/);
+    assert.match(css,/:root\[data-theme="light"\]\s*\{[^}]*color-scheme:only light/);
     assert.match(index,/<button type="button" id="theme-toggle"[^>]*>Dark mode<\/button>/);
     assert.match(source,/setTheme\(readTheme\(\)\);\s*loadGame\(\);/);
     assert.match(css,/:root\[data-theme="light"\]\s*\{[^}]*--art-filter:none/);
@@ -702,6 +709,17 @@ function testThemes(){
             ['card-action-ink','card-action'],['card-action-ink','card-action-hover']
         ]){
             assert.ok(contrast(color(fg),composite(color(bg),base))>=4.5,name+' '+fg+' on '+bg);
+        }
+        // The colored cells must remain readable regardless of artwork or
+        // background underneath the card. Increase the contrast floor to 6:1.
+        for(const [fg,bg] of [
+            ['attack-ink','attack-bg'],['attack-ink','hit-bg'],
+            ['defense-ink','defense-bg'],['synergy-ink','synergy-bg'],
+            ['history-ink','history-bg'],['attack-ink','art-attack-bg'],
+            ['defense-ink','art-defense-bg'],['synergy-ink','art-synergy-bg']
+        ]){
+            assert.equal(color(bg)[3],1,name+' '+bg+' is opaque');
+            assert.ok(contrast(color(fg),color(bg))>=6,name+' '+fg+' on '+bg+' enhanced contrast');
         }
     }
     console.log('Theme switching, persistence, unavailable storage, busy/recovery state, shared artwork palette and text contrast passed.');

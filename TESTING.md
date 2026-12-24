@@ -597,3 +597,25 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   Playwright tests cover phone widths, sticky positions, detail expansion,
   live guard/undo updates and no extra requests. Chromium is not available
   here, so the real-browser/device geometry tests remain to be run.
+
+## v0.4.23 — browser automatic darkening and grid contrast
+
+- Declare `only light` in the initial HTML metadata and explicitly declare
+  the selected color scheme in CSS and in the metadata on theme changes.
+  This opts out of Chromium's automatic webpage darkening where supported.
+  Light remains the default regardless of the operating system preference;
+  the player's stored theme still takes precedence. Neither layout choice
+  nor theme changes the journey or its eligibility for high scores.
+- Opaque colored grid cells in both palettes preserve readability over
+  artwork. Automated contrast checks require at least 6:1 for attack,
+  defense, synergy, damage and history marks and their colored backgrounds.
+  The original parchment/charcoal surfaces and art polarity are retained.
+- Frontend, tutorial, localization, music, mobile and catalog tests pass.
+  Optional Playwright tests emulate a dark OS preference and request
+  Chromium's automatic-darkening override where supported; they verify
+  the declared theme and computed cell palette, and can save screenshots
+  using LIGHT_THEME_SCREENSHOT and DARK_THEME_SCREENSHOT.
+- Chromium binaries are unavailable in this workspace. Actual paint
+  behavior in Brave and other Android browsers remains to be verified.
+  Some browser-specific forced-darkening features may disregard the
+  page's opt-out; disable website darkening for this site if necessary.

@@ -1,6 +1,28 @@
 'use strict';
 const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dialog'), dc=$('#dialog-content');
 // Keep display preferences separate from the saved journey and its API.
+// Older offline tests and a failed data-script load fall back to English.
+const i18n=typeof WF_I18N==='undefined'?null:WF_I18N;
+const tr=s=>i18n?i18n.t(s):s;
+const localize=root=>i18n?.tree(root);
+const languageNav={game:'Journey',deck:'My deck',gear:'Equipment',help:'Rules',scores:'High scores',about:'About'};
+function setupLanguage(){
+  if(!i18n)return;
+  document.documentElement.lang=i18n.get();
+  const selector=$('#language-select');
+  if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
+  document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-motto':'Nine zones, one flowing sequence.','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial'})){
+    const e=$('#'+id);if(e)e.textContent=tr(label);
+  }
+  const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
+}
+function changeLanguage(code){
+  if(!i18n?.set(code))return;
+  setupLanguage();setTheme(document.documentElement.dataset.theme||readTheme());
+  if(!busy&&!recovering&&catalog){error('');filter.q='';render();}
+  else if(!catalog&&!recovering) {const status=app.querySelector('p');if(status)status.textContent=tr('Loading the road…');}
+}
 const themeKey='wandering-fist-theme';
 function readTheme(){
   try{return localStorage.getItem(themeKey)==='dark'?'dark':'light';}
@@ -11,8 +33,8 @@ function setTheme(theme,save=false){
   document.documentElement.dataset.theme=current;
   const button=$('#theme-toggle');
   const next=current==='dark'?'light':'dark';
-  button.textContent=next==='light'?'Light mode':'Dark mode';
-  button.title='Switch to '+next+' mode';
+  button.textContent=tr(next==='light'?'Light mode':'Dark mode');
+  button.title=tr('Switch to '+next+' mode');
   if(save){try{localStorage.setItem(themeKey,current);}catch{/* Still usable with storage disabled. */}}
 }
 function toggleTheme(){setTheme(document.documentElement.dataset.theme==='light'?'dark':'light',true);}
@@ -40,8 +62,8 @@ function cost(a,t){return Math.max(0,a.cost-count(a.affinity&(t.immediate|t.pers
 function bonusValues(mask){return zones.map((_,i)=>Number(has(mask,i)));}
 function effectiveAttack(t){return t.attack.map((v,i)=>v+Number(v>0&&has(t.stanceAttack,i)));}
 function effectiveDefense(t){return t.defense.map((v,i)=>v+(t.armor?.[i]||0)+Number(v>0&&has(t.stanceDefense,i)));}
-function action(label,type,attrs={},disabled=false,cls=''){return `<button type="button" class="${esc(cls)}" data-action="${esc(type)}" ${Object.entries(attrs).map(([k,v])=>`data-${k}="${esc(v)}"`).join(' ')} ${disabled?'disabled':''}>${esc(label)}</button>`;}
-function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false}={}){let cells=zones.map((z,i)=>{const v=values?values[i]:0, on=values?v>0:has(mask|persistent,i), p=has(persistent,i);let text=values?(showZero?v:(v||'·')):on?(affinity?'○':p?(has(mask,i)?'●<u>●</u>':'<u>●</u>'):'●'):'·';let classes=`cell${on?' '+type:''}${has(matched,i)?' match':''}`;return `<span class="${classes}" title="${zoneNames[i]}: ${values?v:on?(p?'persistent'+(has(mask,i)?' and immediate':''):affinity?'affinity':'active'):'none'}" aria-label="${zoneNames[i]} ${values?v:on?'marked':'empty'}">${text}</span>`;}).join('');return `<div class="grid-unit"><div class="grid-label">${esc(label)}</div><div class="matrix" aria-label="${esc(label)} grid">${cells}</div></div>`;}
+function action(label,type,attrs={},disabled=false,cls=''){return `<button type="button" class="${esc(cls)}" data-action="${esc(type)}"${type==='score_detail'?' data-no-translate':''} ${Object.entries(attrs).map(([k,v])=>`data-${k}="${esc(v)}"`).join(' ')} ${disabled?'disabled':''}>${esc(label)}</button>`;}
+function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false}={}){let cells=zones.map((z,i)=>{const v=values?values[i]:0, on=values?v>0:has(mask|persistent,i), p=has(persistent,i);let text=values?(showZero?v:(v||'·')):on?(affinity?'○':p?(has(mask,i)?'●<u>●</u>':'<u>●</u>'):'●'):'·';let classes=`cell${on?' '+type:''}${has(matched,i)?' match':''}`;return `<span class="${classes}" title="${zoneNames[i]}: ${values?v:on?(p?'persistent'+(has(mask,i)?' and immediate':''):affinity?'affinity':'active'):'none'}" aria-label="${zoneNames[i]} ${values?v:on?'marked':'empty'}">${text}</span>`;}).join('');return `<div class="grid-unit"><div class="grid-label">${esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''} aria-label="${esc(label)} grid">${cells}</div></div>`;}
 // Artwork is optional; only same-origin, versioned card assets are accepted.
 function artwork(group,id,cls){const url=catalog?.artwork?.[group]?.[id];if(typeof url!=='string'||!/^\/art\/(abilities|items|encounters)\/[a-z0-9_-]+\.webp\?v=[a-f0-9]{64}$/.test(url))return '';return `<img class="${cls}" src="${esc(url)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;}
 function tagLabel(tag){return ({'hand-form':'Hand shapes',arm:'Arms & elbows',kick:'Kicks & knees',grapple:'Grappling',body:'Body structure',sweep:'Sweeps'})[tag]||cap(tag);}
@@ -218,7 +240,7 @@ function synergyOverview(all,isDeck){
   const {used,given}=synergyCounts(all.map(({a})=>a));
   return `<section class="panel deck-synergies"><h3>Synergy overview · ${all.length} ${isDeck?'cards':'designs'}</h3><div class="grid-group">${grid('Synergies used',{values:used,showZero:true})}${grid('Synergies given',{values:given,showZero:true})}</div><p class="muted">${isDeck?'Every copy in your deck, including refinements.':'All base technique designs.'} Counts ignore search filters and equipment. Given includes immediate, all-round and combat-long synergy, once per zone per card.</p></section>`;
 }
-function collection(isDeck){let all=isDeck?arr(state?.deck).map(c=>({a:actual(c),c})):catalog.abilityOrder.map(id=>({a:ability(id),c:null}));let filtered=all.filter(({a})=>(filter.rarity==='all'||a.rarity===filter.rarity)&&(filter.category==='all'||a.category===filter.category)&&(filter.tag==='all'||arr(a.tags).includes(filter.tag))&&`${a.name} ${a.inspiration} ${a.flavor} ${arr(a.tags).map(tagLabel).join(' ')} ${arr(a.tags).join(' ')}`.toLowerCase().includes(filter.q.toLowerCase()));let options=(vals,v)=>vals.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(cap(x))}</option>`).join('');return heading(isDeck?'Your repertoire':'Reference library',isDeck?`My deck · ${all.length} cards`:`All techniques · ${all.length} designs`,isDeck?'Individual copies can be refined or forgotten at encounters and shops.':'Explore affinities and outgoing synergy. These are not all unlocked at the start.')+`<div class="filters"><input id="query" value="${esc(filter.q)}" placeholder="Search name, style or tag" aria-label="Search techniques"><select id="rarity" aria-label="Rarity">${options(['all','starter','common','uncommon','rare'],filter.rarity)}</select><select id="category" aria-label="Category">${options(['all','strike','guard','movement','form','stance','setup','hybrid'],filter.category)}</select>${referenceSelect('tag','tags',['all',...new Set(catalog.abilityOrder.flatMap(id=>arr(ability(id).tags)))].sort((a,b)=>a==='all'?-1:b==='all'?1:tagLabel(a).localeCompare(tagLabel(b))),tagLabel)}</div><p class="muted" id="collection-count">${filtered.length} shown</p><div class="collection" id="collection-items">${filtered.map(({a,c})=>cardHTML(a,{card:c})).join('')||'<p class="empty">No matching cards.</p>'}</div>${synergyOverview(all,isDeck)}`;}
+function collection(isDeck){let all=isDeck?arr(state?.deck).map(c=>({a:actual(c),c})):catalog.abilityOrder.map(id=>({a:ability(id),c:null}));let filtered=all.filter(({a})=>(filter.rarity==='all'||a.rarity===filter.rarity)&&(filter.category==='all'||a.category===filter.category)&&(filter.tag==='all'||arr(a.tags).includes(filter.tag))&&`${a.name} ${tr(a.name)} ${a.inspiration} ${a.flavor} ${tr(a.flavor)} ${arr(a.tags).map(tagLabel).join(' ')} ${arr(a.tags).map(x=>tr(tagLabel(x))).join(' ')} ${arr(a.tags).join(' ')}`.toLowerCase().includes(filter.q.toLowerCase()));let options=(vals,v)=>vals.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(cap(x))}</option>`).join('');return heading(isDeck?'Your repertoire':'Reference library',isDeck?`My deck · ${all.length} cards`:`All techniques · ${all.length} designs`,isDeck?'Individual copies can be refined or forgotten at encounters and shops.':'Explore affinities and outgoing synergy. These are not all unlocked at the start.')+`<div class="filters"><input id="query" value="${esc(filter.q)}" placeholder="Search name, style or tag" aria-label="Search techniques"><select id="rarity" aria-label="Rarity">${options(['all','starter','common','uncommon','rare'],filter.rarity)}</select><select id="category" aria-label="Category">${options(['all','strike','guard','movement','form','stance','setup','hybrid'],filter.category)}</select>${referenceSelect('tag','tags',['all',...new Set(catalog.abilityOrder.flatMap(id=>arr(ability(id).tags)))].sort((a,b)=>a==='all'?-1:b==='all'?1:tagLabel(a).localeCompare(tagLabel(b))),tagLabel)}</div><p class="muted" id="collection-count">${filtered.length} shown</p><div class="collection" id="collection-items">${filtered.map(({a,c})=>cardHTML(a,{card:c})).join('')||'<p class="empty">No matching cards.</p>'}</div>${synergyOverview(all,isDeck)}`;}
 // The public catalogues are independent of the player's save. They reuse
 // the normal card renderers, with static labels instead of game actions.
 const aboutViews=['about','catalog','encounter-catalog','equipment-catalog'];
@@ -227,7 +249,7 @@ function referenceSelect(id,label,values,format=cap){
   return `<select id="${id}" aria-label="${esc(label)}">${values.map(v=>`<option value="${esc(v)}"${v===filter[id]?' selected':''}>${esc(v==='all'?'All '+label.toLowerCase():format(v))}</option>`).join('')}</select>`;
 }
 function referenceSearch(label){return `<input id="query" value="${esc(filter.q)}" placeholder="Search ${esc(label.toLowerCase())}" aria-label="Search ${esc(label.toLowerCase())}">`;}
-function referenceMatches(...values){return values.join(' ').toLowerCase().includes(filter.q.toLowerCase().trim());}
+function referenceMatches(...values){return [...values,...values.map(v=>tr(v))].join(' ').toLowerCase().includes(filter.q.toLowerCase().trim());}
 function encounterCollection(){
   const all=arr(catalog.encounterOrder).map(encounter);
   const filtered=all.filter(e=>(filter.chapter==='all'||e.chapter===filter.chapter)&&(filter.category==='all'||e.kind===filter.category)&&referenceMatches(e.name,e.description,e.opponent,e.aLabel,e.bLabel));
@@ -252,6 +274,7 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <p>The Wandering Fist is a single-player, roguelike deckbuilding game inspired by Asian martial arts. You play a wandering martial artist, choosing your path through a world of rival schools, masters, merchants and unexpected encounters.</p>
   <p>Develop your repertoire of techniques, combine attacks, defenses and stances through a nine-zone synergy system, and collect equipment as your journey unfolds. Your choices shape your reputation and prepare you for increasingly challenging opponents.</p>
   <p>The game is a playable prototype of a system that could also become a physical card game or a combat system for tabletop role-playing games.</p>
+  ${i18n&&i18n.get()!=='en'?'<p class="muted">Some detailed text is still shown in English while translations are being completed.</p>':''}
   <h3>Guided tutorial</h3>
   <p>Tutorial hints appear once as you discover the game. They are remembered in a cookie in this browser. Resetting the tutorial shows them again without changing your saved journey or high scores.</p>
   ${action('Reset tutorial','reset_tutorial',{},false,'secondary')}
@@ -264,9 +287,18 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <h3>AI-assisted development</h3>
   <p>AI was used extensively in creating the game, from developing the game mechanics and cards to programming, testing and refining the prototype.</p>
 </section>`;}
+function localizedRulesOverview(){
+  if(!i18n||i18n.get()==='en')return '';
+  // The full English reference is retained below while detailed translations
+  // are being completed. Reuse the already-translated, contextual explanations.
+  const ids=['resources','roads','fight-types','forced','enemy','card','synergy','energy','piles','stance','armor','resolve','learn','upgrade','forget','shop','equipment','score'];
+  return '<section class="rules-example"><h3>Quick rules</h3><p>Some detailed text is still shown in English while translations are being completed.</p>'+ids.map(id=>{
+    const step=tutorialSteps.find(s=>s.id===id);return '<h4>'+esc(step.title)+'</h4><p>'+esc(step.text)+'</p>';
+  }).join('')+'</section>';
+}
 function rules(){return `<section class="panel rules game-rules" aria-labelledby="rules-title">
   <div class="heading"><div><h2 id="rules-title">Rules of The Wandering Fist</h2><p>Choose your road, build your repertoire and defeat the final master.</p></div></div>
-  <nav class="rules-toc" aria-label="Rules sections">
+  ${localizedRulesOverview()}<nav class="rules-toc" aria-label="Rules sections">
     <a href="#rules-journey">Journey &amp; Face</a>
     <a href="#rules-scoring">Victory points</a>
     <a href="#rules-round">Combat round</a>
@@ -434,7 +466,7 @@ const tutorialSteps=[
     title:'Draw and discard piles',text:'Each round you draw a new hand. When the draw pile runs out, the discard pile is shuffled only when another card is needed. Played stances stay out of the draw cycle until the next fight.'},
   {id:'stance',when:()=>tutorialGame('combat'),target:'#app .hand [data-tutorial-stance], #app .stance-status[data-tutorial-stance]',
     title:'Combat stances',text:'All your stance cards appear in your first hand. Only one stance is active: playing another replaces it. Its synergy lasts the fight; attack and defense bonuses apply once per marked square per round, only if a technique contributes there.'},
-  {id:'armor',when:()=>tutorialGame('combat'),target:'#app [aria-label="Gear armor grid"]',
+  {id:'armor',when:()=>tutorialGame('combat'),target:'#app [data-tutorial-armor]',
     title:'Gear armor',text:'Equipped armor is already included in your defense. Normal armor in a square wears out for the rest of this fight if damage gets through there. Renewing armor returns each round.'},
   {id:'resolve',when:()=>tutorialGame('combat'),target:'#app .combat-actions',
     title:'Plan, undo, then resolve',text:'The live preview shows damage dealt and received if you end the round now. Play in any order, undo as often as needed, then press End round to commit. Giving up costs 2 Face and forgoes victory rewards.'},
@@ -525,8 +557,8 @@ function maybeTutorial(){
     tutorialActive={step,target};
     target.classList.add('tutorial-focus');
     target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
-    $('#tutorial-title').textContent=step.title;
-    $('#tutorial-text').textContent=step.text;
+    $('#tutorial-title').textContent=tr(step.title);
+    $('#tutorial-text').textContent=tr(step.text);
     d.showModal();
     placeTutorial();
     return; // Exactly one popup; OK continues with the next relevant topic.
@@ -551,8 +583,8 @@ function resetTutorial(){
 
 function log(){if(!state)return '';return `<details class="log"><summary>Journey log · ${arr(state.log).length} completed</summary><ul>${arr(state.log).map(x=>`<li>${esc(x.name)} — ${esc(x.outcome)}</li>`).join('')}</ul><h4>Recent events</h4><ul>${arr(state.messages).map(m=>`<li>${esc(m)}</li>`).join('')}</ul><p class="muted">${state.mode==='ranked'?'Ranked journey':state.mode==='practice'?'Practice journey · Seed: '+esc(state.seed):'Legacy journey · Unranked'}</p></details>`;}
 function updateHandHint(){const hand=app.querySelector('.combat-screen .hand'),hint=app.querySelector('.hand-hint');if(hand&&hint)hint.hidden=hand.scrollWidth<=hand.clientWidth;}
-function render(){closeTutorial();const oldHand=app.querySelector('.combat-screen .hand'),handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);stats();document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}maybeTutorial();}
-function error(msg){let el=$('#error');el.textContent=msg||'';el.hidden=!msg;}
+function render(){closeTutorial();const oldHand=app.querySelector('.combat-screen .hand'),handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);stats();document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}maybeTutorial();}
+function error(msg){let el=$('#error');el.textContent=tr(msg||'');el.hidden=!msg;}
 // A saved state can reference content added by a deployment since this tab
 // loaded. Check IDs as a fallback for servers without the version header.
 function missingCatalogReferences(s,c){
@@ -607,7 +639,7 @@ function recoveryScreen(message){
   closeTutorial();
   if(dlg.open)dlg.close();
   error(message);
-  app.innerHTML='<section class="panel intro"><h2>Could not load the game catalogue</h2><p>Retry loading your saved journey. This will not start a new game or repeat your previous action.</p>'+action('Reload saved journey','reload_saved')+'</section>';
+  app.innerHTML='<section class="panel intro"><h2>Could not load the game catalogue</h2><p>Retry loading your saved journey. This will not start a new game or repeat your previous action.</p>'+action('Reload saved journey','reload_saved')+'</section>';localize(app);
 }
 async function loadGame(){
   if(busy)return;
@@ -635,20 +667,21 @@ async function send(type,attrs={}){
     }else{error(e.message||'Request failed.');}
   }finally{setBusy(false);}
 }
-function cardDetailsDialog(card){dc.innerHTML=cardHTML(actual(card),{card,turn:state.combat.player});dlg.showModal();}
-function targetDialog(card){let a=actual(card),t=state.combat.player,m=targets(a,t);dc.innerHTML=`<h3>${esc(a.name)} · Choose a target</h3><p class="muted">Select one eligible zone for ${a.targetAmount} attack.</p><div class="matrix">${zones.map((z,i)=>has(m,i)?action(z,'play_target',{card:card.id,target:z},false,'cell syn'):`<span class="cell" aria-label="${zoneNames[i]} unavailable">·</span>`).join('')}</div>`;dlg.showModal();}
-function serviceDialog(choice){let eligible=state.deck.filter(c=>choice!=='upgrade'||!c.upgraded);dc.innerHTML=`<h3>${choice==='upgrade'?'Refine':'Forget'} a technique</h3><p class="muted">Price: ${price(5)} gold.</p><label>Choose a card <select id="service-card">${eligible.map(c=>`<option value="${c.id}">${esc(actual(c).name)}${c.upgraded?' +':''} · #${c.id}${choice==='upgrade'?' · '+esc(upgradeText(actual(c))):''}</option>`).join('')}</select></label><p>${action('Confirm','shop_confirm',{choice})}</p>`;dlg.showModal();}
-function newPrompt(){if(!state){view='game';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. Leave the seed blank for ranked play; custom seeds are practice only.</p><p><label>Practice seed (optional) <input id="new-seed" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label></p>'+action('Replace saved journey','new_confirm');dlg.showModal();}
+function cardDetailsDialog(card){dc.innerHTML=cardHTML(actual(card),{card,turn:state.combat.player});localize(dc);dlg.showModal();}
+function targetDialog(card){let a=actual(card),t=state.combat.player,m=targets(a,t);dc.innerHTML=`<h3>${esc(a.name)} · Choose a target</h3><p class="muted">Select one eligible zone for ${a.targetAmount} attack.</p><div class="matrix">${zones.map((z,i)=>has(m,i)?action(z,'play_target',{card:card.id,target:z},false,'cell syn'):`<span class="cell" aria-label="${zoneNames[i]} unavailable">·</span>`).join('')}</div>`;localize(dc);dlg.showModal();}
+function serviceDialog(choice){let eligible=state.deck.filter(c=>choice!=='upgrade'||!c.upgraded);dc.innerHTML=`<h3>${choice==='upgrade'?'Refine':'Forget'} a technique</h3><p class="muted">Price: ${price(5)} gold.</p><label>Choose a card <select id="service-card">${eligible.map(c=>`<option value="${c.id}">${esc(actual(c).name)}${c.upgraded?' +':''} · #${c.id}${choice==='upgrade'?' · '+esc(upgradeText(actual(c))):''}</option>`).join('')}</select></label><p>${action('Confirm','shop_confirm',{choice})}</p>`;localize(dc);dlg.showModal();}
+function newPrompt(){if(!state){view='game';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. Leave the seed blank for ranked play; custom seeds are practice only.</p><p><label>Practice seed (optional) <input id="new-seed" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label></p>'+action('Replace saved journey','new_confirm');localize(dc);dlg.showModal();}
 function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw!==''){let n=Number(raw);if(!Number.isSafeInteger(n)||n<0){error('Seed must be a nonnegative safe integer.');return;}attrs.seed=n;}view='game';send('new',attrs);}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(tutorialActive)return;if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');dlg.showModal();break;
-case 'gear_service_prompt':{const i=item(attrs.item);dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>This permanently removes the selected equipment from your inventory.</p>'+action('Confirm','shop',attrs);dlg.showModal();break;}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(tutorialActive)return;if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
+case 'gear_service_prompt':{const i=item(attrs.item);dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>This permanently removes the selected equipment from your inventory.</p>'+action('Confirm','shop',attrs);localize(dc);dlg.showModal();break;}
 case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'new':newGame('#seed');break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
-function updateCollection(){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
+function updateCollection(){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;localize(temp);$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
 document.defaultView?.addEventListener('resize',updateHandHint);
 document.defaultView?.addEventListener('resize',placeTutorial);
 document.defaultView?.addEventListener('scroll',placeTutorial,true);
 document.addEventListener('cancel',e=>{if(e.target.id==='tutorial-dialog'){e.preventDefault();acknowledgeTutorial(true);}},true);
-document.addEventListener('input',e=>{if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(['rarity','category','chapter','tag'].includes(e.target.id)){filter[e.target.id]=e.target.value;updateCollection();}});
+document.addEventListener('input',e=>{if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(e.target.id==='language-select'){changeLanguage(e.target.value);return;}if(['rarity','category','chapter','tag'].includes(e.target.id)){filter[e.target.id]=e.target.value;updateCollection();}});
 // Start the application.
+setupLanguage();
 setTheme(readTheme());
 loadGame();

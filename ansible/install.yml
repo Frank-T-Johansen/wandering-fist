@@ -48,6 +48,8 @@
       - data/item.csv
       - web/index.html
       - web/app.js
+      - web/i18n.js
+      - web/locale-data.js
       - web/style.css
   pre_tasks:
     - name: Discover artwork on the Ansible controller

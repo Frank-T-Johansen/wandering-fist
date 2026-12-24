@@ -324,7 +324,7 @@ func (s *Server) handler() http.Handler {
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		artQuery, isArt := artRoutes[r.URL.Path]
-		if !isArt && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" {
+		if !isArt && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" && r.URL.Path != "/i18n.js" && r.URL.Path != "/locale-data.js" {
 			http.NotFound(w, r)
 			return
 		}

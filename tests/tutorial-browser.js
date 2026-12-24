@@ -44,7 +44,7 @@ const server=http.createServer(async(req,res)=>{
     const url='http://127.0.0.1:'+server.address().port;
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
     try {
-        const context=await browser.newContext({viewport:{width:1440,height:850}});
+        const context=await browser.newContext({locale:'en-US',viewport:{width:1440,height:850}});
         const page=await context.newPage(),errors=[];
         page.on('pageerror',e=>errors.push(e.message));
         page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy/.test(m.text()))errors.push(m.text());});
@@ -66,6 +66,18 @@ const server=http.createServer(async(req,res)=>{
         await page.goto(url);
         await acknowledge('Begin your journey');await none();
         assert.equal(posts.length,0);
+        // Locale switches are immediately visible, survive a reload and never post a game action.
+        const languages=page.locator('#language-select');
+        await languages.selectOption('ja');
+        assert.equal(await page.locator('[data-view="game"]').textContent(),'旅路');
+        assert.equal(await page.locator('html').getAttribute('lang'),'ja');
+        await page.reload();
+        await page.locator('[data-action="new"]').waitFor();
+        assert.equal(await languages.inputValue(),'ja');
+        await languages.selectOption('nb');
+        assert.equal(await page.locator('[data-view="game"]').textContent(),'Reise');
+        await languages.selectOption('en');
+        assert.equal(posts.length,0);
         assert.match((await context.cookies()).find(c=>c.name==='wf_tutorial').value,/^v1\.welcome$/);
         // First hint is not repeated when the page is reloaded or a new tab opens.
         await page.reload();await page.locator('[data-action="new"]').waitFor();await none();
@@ -77,6 +89,12 @@ const server=http.createServer(async(req,res)=>{
         await page.locator('[data-action="encounter"][data-encounter="watch"]').click();
         for(const name of ['Read your opponent','Read a technique','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,2);
+        await languages.selectOption('es');
+        assert.equal(await page.locator('[data-view="game"]').textContent(),'Viaje');
+        assert.match(await page.locator('.hand').textContent(),/Puñetazo directo/);
+        assert.equal(posts.length,2);
+        await languages.selectOption('en');
+        assert.match(await page.locator('.hand').textContent(),/Straight Punch/);
         // Tutorial doesn't interfere with the existing technique Info dialog.
         await page.locator('[data-action="card_details"]').first().click();
         await page.locator('#dialog[open]').waitFor();await page.keyboard.press('Escape');await none();
@@ -104,7 +122,7 @@ const server=http.createServer(async(req,res)=>{
         for(const name of ['Your resources','Read your opponent','Read a technique','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,3);
         // Cookie-blocked browsers can still dismiss and skip within one page.
-        const blocked=await browser.newContext();
+        const blocked=await browser.newContext({locale:'en-US'});
         await blocked.addInitScript(()=>Object.defineProperty(document,'cookie',{get(){throw Error('blocked');},set(){throw Error('blocked');}}));
         const blockedPage=await blocked.newPage();await blockedPage.goto(url);
         await blockedPage.locator('#tutorial-ok').click();await blockedPage.locator('#tutorial-skip').click();

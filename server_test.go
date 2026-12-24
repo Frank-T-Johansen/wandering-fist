@@ -132,6 +132,28 @@ func TestCatalogVersionChanges(t *testing.T) {
 	}
 }
 
+// Locale scripts must be available from the embedded, CSP-compatible frontend.
+func TestLocaleScriptDelivery(t *testing.T) {
+	c := testCatalog(t)
+	h := (&Server{catalog: c, dir: t.TempDir()}).handler()
+	for path, marker := range map[string]string{
+		"/locale-data.js": "WF_LOCALE_ROWS",
+		"/i18n.js":        "WF_I18N",
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), marker) ||
+			!strings.Contains(w.Header().Get("Content-Type"), "javascript") {
+			t.Fatalf("locale script %s: %d %v", path, w.Code, w.Header())
+		}
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
+		if w.Code != 405 {
+			t.Fatalf("unexpected method accepted for locale script %s: %d", path, w.Code)
+		}
+	}
+}
+
 func TestArtworkDelivery(t *testing.T) {
 	c := testCatalog(t)
 	h := (&Server{catalog: c, dir: t.TempDir()}).handler()

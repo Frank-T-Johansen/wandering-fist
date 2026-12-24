@@ -387,3 +387,27 @@ mobile viewports and the site's CSP; the local Chromium executable is missing
 its actual browser binary here, so this test could not run. Real-browser visual
 and keyboard acceptance remains necessary. No game engine or server code
 changed; Go tests will run in the existing Ansible deployment.
+
+## v0.4.13 — localization
+
+- `node tests/i18n-unit.js`: eight locales, browser language negotiation,
+  saved selection, blocked browser storage, fallback, numerical reward
+  formatting, upgraded card names and display-only DOM translation.
+- `python3 tests/locale-catalog.py`: 1,142 unique keys with all seven
+  translations and matching template placeholders; all 157 ability names,
+  27 equipment names/descriptions and 116 encounter names/descriptions/choices,
+  plus all 20 tutorial topics.
+- Existing frontend and tutorial unit tests, gear/catalogue checks and JS
+  syntax checks passed.
+- The new HTTP static-script delivery test and existing Go tests are
+  scheduled by the Ansible deployment. A Go compiler is not available in
+  this build environment, so those tests have not been run here.
+- The optional browser regression includes switches on the intro and combat
+  screens, reload persistence, and no extra game actions. It has not run
+  here because a functioning Chromium binary is unavailable.
+- The independent deployment configuration test could not run because
+  Jinja2 is not installed here. The Ansible source-file list includes both
+  new JavaScript assets.
+
+Technique flavour text and detailed reference prose retain an English fallback.
+Translations should be reviewed by native speakers.

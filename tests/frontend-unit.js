@@ -320,7 +320,7 @@ async function testEncounterCompletion(){
     assert.equal(calls,2);
     // About is the rightmost navigation tab, accessible without modifying a save.
     const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
-    assert.match(index,/data-view="about" class="nav">About<\/button><\/nav>/);
+    assert.match(index,/data-view="about" class="nav">About<\/button><select id="language-select"/);
     assert.doesNotMatch(index, /data-view="(?:catalog|encounter-catalog|equipment-catalog)"/);
     const saved=JSON.stringify(nextRoad);
     nav('about');

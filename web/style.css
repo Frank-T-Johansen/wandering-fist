@@ -324,3 +324,9 @@
 #tutorial-dialog[data-side="left"]::before{left:100%;top:var(--tutorial-arrow);transform:translateY(-50%);border-left-color:var(--gold-fill)}
 #tutorial-dialog[data-side="none"]::before{display:none}
 @media(max-width:420px){.tutorial-content{padding:.8rem}.tutorial-actions{justify-content:stretch}.tutorial-actions button{flex:1}}
+
+/* Compact language switcher and fallback fonts for CJK scripts. */
+#language-select{max-width:10rem;min-width:0;padding:.45rem .5rem;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:.8rem}
+html[lang="zh-CN"],html[lang="ja"],html[lang="ko"]{font-family:system-ui,"Noto Sans CJK SC","Noto Sans CJK JP","Noto Sans CJK KR","Microsoft YaHei","Meiryo","Malgun Gothic",sans-serif}
+html[lang="zh-CN"] h1,html[lang="zh-CN"] h2,html[lang="zh-CN"] h3,html[lang="ja"] h1,html[lang="ja"] h2,html[lang="ja"] h3,html[lang="ko"] h1,html[lang="ko"] h2,html[lang="ko"] h3{font-family:inherit}
+.card-top h3,.road h3,.tutorial-content{overflow-wrap:anywhere}

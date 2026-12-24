@@ -164,3 +164,13 @@ for(const code of codes.slice(1)){
     }
 }
 console.log('Localized music controls passed.');
+
+// Portrait layout and menu labels remain localized without changing mode IDs.
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Game layout','Layout: Auto','Layout: Portrait','Layout: Standard','Close menu','Show combat details','Hide combat details','Close']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+}
+i18n.set('en');
+console.log('Localized mobile layout controls passed.');

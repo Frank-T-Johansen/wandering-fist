@@ -130,7 +130,7 @@ assert.match(gearHTML,/4\/5 energy/);
 assert.match(gearHTML,/Next round: 5 · Draw 6/);
 assert.deepEqual(synergyLabels(gearHTML),[...stanceLabels,'Gear armor']);
 // The compact view retains all gameplay grids and controls, including card info.
-assert.match(gearHTML,/class="combat-overview"><div class="combat-layout">/);
+assert.match(gearHTML,/class="combat-overview" id="combat-overview"><div class="combat-layout">/);
 assert.match(gearHTML,/class="panel combat-status"/);
 assert.match(gearHTML,/<details class="combat-help">/);
 assert.match(gearHTML,/class="hand" data-round="2" role="region"/);
@@ -356,7 +356,7 @@ async function testEncounterCompletion(){
     assert.equal(calls,2);
     // About is the rightmost navigation tab, accessible without modifying a save.
     const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
-    assert.match(index,/data-view="about" class="nav">About<\/button><select id="language-select"/);
+    assert.match(index,/data-view="about" class="nav">About<\/button><select id="layout-select"/);
     assert.doesNotMatch(index, /data-view="(?:catalog|encounter-catalog|equipment-catalog)"/);
     const saved=JSON.stringify(nextRoad);
     nav('about');
@@ -609,7 +609,7 @@ function testArtwork(){
     assert.doesNotMatch(t.cardHTML(ability),/ability-art/);
     assert.match(t.itemCard(boots),/<img class="item-art"[^>]*><div class="gear-grids">/);
     const roadHTML=t.travel();
-    assert.match(roadHTML,/<h3>Village Watch<\/h3><img class="encounter-art"/);
+    assert.match(roadHTML,/<h3>Village Watch<\/h3><div class="road-scene has-scene-art"><img class="encounter-art"/);
     assert.equal((roadHTML.match(/class="encounter-art"/g)||[]).length,1);
     c.artwork.abilities.wide='https://example.com/unsafe.webp';
     assert.doesNotMatch(t.cardHTML(strike),/ability-art/);

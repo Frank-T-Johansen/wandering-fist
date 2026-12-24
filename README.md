@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.20
+# The Wandering Fist — browser prototype v0.4.21
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -9,6 +9,25 @@ replacing any saved journey. Home and Continue are view-only navigation,
 including during combat. Custom practice seeds are under Advanced options.
 Language, theme, reference pages and scores remain available from the header.
 The tutorial begins with the first travel screen, not the title screen.
+
+## Phone portrait layout
+
+Choose **Layout: Auto / Portrait / Standard** in the header (inside Menu on
+a phone). Auto selects Portrait for portrait-shaped viewports no wider than
+600 CSS pixels and returns to Standard when the viewport becomes wider or
+landscape. Manual selections persist in this browser and override Auto.
+Standard retains the earlier responsive desktop layout. The portrait mode can
+also be previewed on a desktop without changing your journey.
+
+Portrait uses two readable fighter panels, three immediately visible synergy
+grids, expandable damage/history/stance/armor details, horizontally scrolling
+technique cards (roughly two per view), and a sticky round toolbar with energy,
+live damage preview, Undo and End round. Give up retains its original availability.
+The toolbar becomes static at very short viewport heights. The Info button
+still opens the full-size card. The game menu keeps Journey and My deck visible;
+encounter choices stack vertically and collections use two columns. Tap a
+resource icon, fight type or underlined zone abbreviation to see its meaning,
+or use a keyboard to activate the same hint. No game data or API action changes.
 
 ## Music
 
@@ -201,6 +220,7 @@ node --check web/app.js
 node tests/frontend-unit.js
 node tests/tutorial-unit.js
 node tests/music-unit.js
+node tests/mobile-unit.js
 node tests/frontend-smoke.js http://127.0.0.1:8080
 ```
 

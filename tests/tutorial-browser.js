@@ -144,6 +144,7 @@ const server=http.createServer(async(req,res)=>{
         await page.setViewportSize({width:320,height:568});await topic('Read your opponent');
         if(process.env.TUTORIAL_SCREENSHOT)await page.screenshot({path:process.env.TUTORIAL_SCREENSHOT});
         await page.keyboard.press('Escape');await none();
+        await page.locator('#menu-toggle').click();
         await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
         for(const name of ['Your resources','Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,3);
@@ -155,6 +156,73 @@ const server=http.createServer(async(req,res)=>{
         await blockedPage.locator('#tutorial-dialog').waitFor({state:'hidden'});
         await blockedPage.locator('[data-view="gear"]').click();
         assert.equal(await blockedPage.locator('#tutorial-dialog[open]').count(),0);
+        // Phone portrait geometry, real touch interactions, rotation and persistence.
+        // Give the hand six cards so browsing must scroll horizontally at phone widths.
+        const six=Array.from({length:6},(_,i)=>({id:i+1,ability:i===1?'stance':'punch'}));
+        state={...combat,deck:six,combat:{...combat.combat,hand:six}};
+        const phone=await browser.newContext({locale:'en-US',isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
+        await phone.addCookies([{name:'wf_tutorial',value:'v1.skip',url}]);
+        const mobile=await phone.newPage();
+        mobile.on('pageerror',e=>errors.push(e.message));
+        await mobile.goto(url);await mobile.locator('[data-action="resume_journey"]').tap();
+        await mobile.locator('.combat-screen').waitFor();
+        const menu=mobile.locator('#menu-toggle'),layout=mobile.locator('#layout-select');
+        const details=mobile.locator('#combat-detail-toggle'),hand=mobile.locator('.combat-screen .hand');
+        assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
+        assert.equal(await menu.getAttribute('aria-expanded'),'false');
+        assert.equal(await layout.isVisible(),false);
+        for(const width of [320,375,390,430]){
+            await mobile.setViewportSize({width,height:800});
+            assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
+            const [you,enemy]=await mobile.locator('.combat-layout .fighter').evaluateAll(xs=>xs.map(e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width};}));
+            assert.equal(you.y,enemy.y);assert.ok(you.x+you.w<=enemy.x+1);
+            assert.ok(await hand.evaluate(e=>e.scrollWidth>e.clientWidth));
+            assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow at '+width);
+            assert.ok(await mobile.locator('.combat-card').first().evaluate(e=>e.getBoundingClientRect().width>=154));
+            assert.equal(await mobile.locator('[data-action="end_round"]').evaluate(e=>getComputedStyle(e).minHeight),'44px');
+        }
+        assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
+        await details.tap();assert.equal(await details.getAttribute('aria-expanded'),'true');
+        assert.ok(await mobile.locator('.combat-extra:visible').count()>=4);
+        await details.tap();assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
+        await hand.evaluate(e=>{e.scrollLeft=e.scrollWidth;});
+        await hand.locator('[data-action="card_details"]').last().tap();
+        await mobile.locator('#dialog[open]').waitFor();await mobile.locator('#cancel-dialog').tap();
+        await mobile.locator('#stats .illustrated-stat').first().tap();
+        await mobile.locator('#hint-dialog[open]').waitFor();
+        assert.equal(await mobile.locator('#hint-content').textContent(),'Vitality/Health');
+        await mobile.locator('#hint-close').tap();
+        assert.ok(await mobile.locator('.combat-screen').evaluate(e=>e.lastElementChild.classList.contains('combat-toolbar')));
+        if(process.env.PORTRAIT_SCREENSHOT)await mobile.screenshot({path:process.env.PORTRAIT_SCREENSHOT,fullPage:true});
+        await mobile.setViewportSize({width:844,height:390});
+        assert.equal(await mobile.locator('html').getAttribute('data-layout'),'standard');
+        assert.equal(await layout.isVisible(),true);
+        await layout.selectOption('portrait');
+        assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
+        await mobile.setViewportSize({width:390,height:844});await mobile.reload();
+        await mobile.locator('[data-action="resume_journey"]').tap();
+        await menu.tap();assert.equal(await layout.inputValue(),'portrait');
+        await layout.selectOption('standard');
+        assert.equal(await mobile.locator('html').getAttribute('data-layout'),'standard');
+        await layout.selectOption('auto');
+        assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
+        if(await menu.getAttribute('aria-expanded')==='false')await menu.tap();
+        for(const code of ['fr','de','zh-CN','ja','ko','es','it','nb','en']){
+            await mobile.locator('#language-select').selectOption(code);
+            assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
+            assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow in '+code);
+        }
+        await mobile.locator('[data-view="deck"]').tap();
+        assert.equal(await menu.getAttribute('aria-expanded'),'false');
+        const firstTwo=await mobile.locator('.collection>.ability').evaluateAll(xs=>xs.slice(0,2).map(e=>e.getBoundingClientRect().y));
+        assert.equal(firstTwo[0],firstTwo[1]);
+        await menu.tap();await mobile.locator('[data-view="gear"]').tap();
+        assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        state=travel;await mobile.reload();await mobile.locator('[data-action="resume_journey"]').tap();
+        const roads=await mobile.locator('.roads>.road').evaluateAll(xs=>xs.map(e=>e.getBoundingClientRect().x));
+        assert.ok(roads.length>1&&roads.every(x=>x===roads[0]));
+        assert.equal(posts.length,3,'layout, touch hints, scrolling, reference views and rotation never post actions');
+        await phone.close();
         assert.deepEqual(errors,[]);
         console.log('Tutorial browser tests passed: one-at-a-time, persisted acknowledgements, skip/reset, no extra game actions, native dialogs, responsive placement, blocked cookies and CSP.');
     }finally{await browser.close();}

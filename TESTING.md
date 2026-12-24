@@ -546,3 +546,29 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   the six compressed files explicitly before Go tests/build. An optional
   real-browser check covers playback and volume alongside tutorials. Go and
   Chromium are unavailable in this environment; run those checks on target.
+
+
+## v0.4.21 — phone portrait layout
+
+- Auto uses CSS viewport width <= 600px and portrait orientation, with explicit
+  Portrait/Standard overrides persisted by localStorage. Resize, portrait
+  preview, orientation changes, blocked storage and invalid stored values
+  covered by dependency-free tests. No state, scoring, API or music changes.
+- Shared DOM, two-up readable combatants, primary synergy grids retained,
+  detail disclosure for hit/history/stance/armor grids (automatically revealed
+  for the armor tutorial), two-card horizontal hand, touch-sized controls and
+  sticky round toolbar in normal document flow. Keyboard and visual order agree
+  when layout changes. The short-height fallback keeps controls in normal flow.
+- Compact menu, full-width encounter choices with art alongside description,
+  two-column deck/reward/equipment views, resource and zone tap hints, language
+  coverage and dialog bounds. Existing hover titles remain available.
+- `node tests/mobile-unit.js`, frontend, tutorial, localization and soundtrack
+  unit tests plus catalogue coverage checks validate the local state and
+  structure. Existing Go/Ansible assets and interfaces are unchanged.
+- Extended `tests/tutorial-browser.js` for actual phone viewport geometry at
+  320/375/390/430 CSS pixels, touch scrolling/info dialogs, no page overflow,
+  portrait/landscape switching, stored manual override and all languages.
+  Run with Playwright + Chromium; optional `PORTRAIT_SCREENSHOT=/tmp/portrait.png`
+  saves a screenshot. Chromium binary is unavailable in the current workspace:
+  real rendering, device text sizes, scrolling and sticky behavior still need
+  a browser/device playtest.

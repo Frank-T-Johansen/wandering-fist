@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.10
+# The Wandering Fist — browser prototype v0.4.11
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -443,3 +443,16 @@ are shown in the encounter panel. Gameplay, scoring and ranking are unchanged.
 
 Feint High gains 1 defense in each of the three high zones. Its energy,
 synergies and upgrade are unchanged. Opponents using it gain the same bonus.
+
+
+### v0.4.11 — Technique tags and themed lessons
+
+All 157 technique designs have descriptive tags, independent of their existing
+mechanical category and rarity. Full-size cards display their tags, and My deck
+and the Techniques catalogue can filter or search by them. Combat hand layout is
+unchanged. Stone Steps offers only footwork, kicks/knees or sweeps. Selected
+schools, specialist opponents and guards offer related techniques instead of
+unrestricted rewards; the existing category-based lessons remain supported.
+A tagged lesson chooses distinct non-starter techniques using the existing
+rarity mixture, and every offer satisfies current Face. Existing offered
+rewards, known techniques, named rewards and shop stock rules are unchanged.

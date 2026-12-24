@@ -304,3 +304,6 @@
 .gear-refinement strong{color:var(--green);white-space:nowrap}
 .journey-statistics{margin:1rem 0}
 .journey-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.45rem;margin:.55rem 0}
+
+/* Thematic metadata on full-size cards; compact combat cards omit it. */
+.technique-tags{font-size:.68rem;line-height:1.3;text-transform:none;overflow-wrap:anywhere}

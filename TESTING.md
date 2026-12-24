@@ -362,3 +362,15 @@ journey log and cover missing scoped messages on old saves.
 
 The independent catalogue checks verify the high-row defense, unchanged cost
 and synergies, and both base and upgraded enemy sequence evaluation.
+
+## v0.4.11 — Technique tags and themed learning
+
+The independent CSV check validates tags on all 157 designs and the exact
+rarity/Face coverage of all 27 themed encounter rewards, including Stone
+Steps. The offline frontend test verifies card labels, compact hand layout,
+tag search/filtering, encounter descriptions and mixed rarity formatting.
+Both checks and the independent synergy/enemy-pattern balance check passed.
+Added Go regressions for invalid filters, all themed offers across seeds and
+Face levels, actual Stone Steps choices, off-pool rejection, tagged
+replacement lessons and legacy pending offers. The Go compiler is not
+available here; the Ansible pre-install Go tests must pass before deployment.

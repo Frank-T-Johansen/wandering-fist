@@ -29,6 +29,46 @@ def grid(raw):
 items = load("item.csv")
 abilities = load("ability.csv")
 encounters = load("travel.csv")
+
+# Every catalogue row is classified; all thematic reward pools have sufficient
+# distinct Face-eligible designs in each tier, without falling back off-theme.
+from collections import Counter
+known_tags = set("aerial arm balance body counter evasion feint fist flow footwork grapple guard hand-form kick palm power precision sweep".split())
+tag_counts = Counter()
+for row in abilities.values():
+    tags = row["tags"].split()
+    assert tags and len(set(tags)) == len(tags) and set(tags) <= known_tags, row["id"]
+    tag_counts.update(tags)
+assert set(tag_counts) == known_tags
+assert max(tag_counts.values()) < len(abilities) / 2
+themed = 0
+for row in encounters.values():
+    for col in ("win_or_a_effects", "loss_effects", "option_b_effects"):
+        for fx in row[col].split(";"):
+            p = fx.split(":")
+            if p[0] not in ("learn","replace") or len(p) == 3:
+                continue
+            assert len(p) == 4
+            _, rarity, count, raw = p
+            assert rarity in ("common","uncommon","rare") and int(count)>0
+            tags = raw.split("|")
+            assert set(tags) <= known_tags and len(set(tags)) == len(tags)
+            n = int(count)
+            tiers = (["rare"] if rarity=="rare" else []) + (["uncommon"] if rarity!="common" else [])
+            tiers = (tiers + ["common"] * n)[:n]
+            for tier, minimum in Counter(tiers).items():
+                pool = [a for a in abilities.values() if a["rarity"] == tier and set(tags).intersection(a["tags"].split())]
+                for face in range(11):
+                    eligible = [a for a in pool if int(a["min_face"] or 0)<=face<=int(a["max_face"] or 10)]
+                    assert len(eligible)>=minimum, (row["id"],tier,face)
+            themed += 1
+assert themed == 27
+assert encounters["stone_steps"]["win_or_a_effects"] == "learn:common:3:footwork|kick|sweep"
+assert encounters["stone_steps"]["option_b_effects"] == "heal:4"
+assert "learn:rare:3:palm" in encounters["storm_palm_master"]["win_or_a_effects"]
+assert "learn:uncommon:3:grapple|sweep" in encounters["the_river_wrestler"]["win_or_a_effects"]
+print("Validated technique tags:", dict(sorted(tag_counts.items())), "and", themed, "themed reward pools.")
+
 # Feint High supplies light protection across the high line at its
 # unchanged energy cost and synergy, including when used by opponents.
 assert grid(abilities["feint_high"]["defense_grid"]) == [1,1,1,0,0,0,0,0,0]

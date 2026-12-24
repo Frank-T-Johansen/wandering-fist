@@ -1,158 +1,158 @@
-id,name,category,rarity,starter_copies,cost,affinity,next_synergy,round_synergy,attack_grid,defense_grid,target_rule,target_mask,target_amount,upgrade_kind,upgrade_cell,upgrade_amount,upgrade_mask,inspiration,flavor,min_face,max_face,stance_synergy,stance_attack,stance_defense
-basic_guard,Basic Guard,guard,starter,2,2,MM,ML MR,,000/000/000,010/232/010,fixed,,0,defense,MM,1,,fundamentals,Keep the elbows close and the chin protected.,,,,,
-low_block,Low Block,guard,starter,1,1,BM,TM,,000/000/000,000/000/121,fixed,,0,defense,BM,1,,karate-inspired,Brush the incoming strike down and away.,,,,,
-high_block,High Block,guard,starter,1,1,TM,BM,,000/000/000,121/000/000,fixed,,0,defense,TM,1,,karate-inspired,Raise the forearm over the brow.,,,,,
-parry,Parry,guard,starter,2,2,ML MR,MM,,000/000/000,000/323/000,fixed,,0,next,,,TM,kung fu-inspired,Redirect the attack instead of meeting force with force.,,,,,
-straight_punch,Straight Punch,strike,starter,2,2,MM,TM BM,,000/050/000,000/000/000,fixed,,0,attack,MM,1,,fundamentals,A direct punch along the centerline.,,,,,
-high_chop,High Chop,strike,starter,1,2,TM,,,030/000/000,000/000/000,fixed,,0,attack,TM,1,,karate-inspired,A decisive open-hand strike from above.,,,,,
-wide_attack,Wide Attack,strike,starter,1,2,ML MR,BM,,000/202/000,000/000/000,fixed,,0,attack,ML,1,,kung fu-inspired,Reach around the opponent's central guard.,,,,,
-low_sweep,Low Sweep,strike,starter,1,2,BM,ML MR,,000/000/232,000/000/000,fixed,,0,attack,BM,1,,kung fu-inspired,Attack the legs and disturb the stance.,,,,,
-jump,Jump,movement,starter,1,3,BM,TL TM TR,,000/000/000,000/000/333,fixed,,0,cost,,-1,,acrobatic,Lift clear of low attacks and prepare a high technique.,,,,,
-somersault_kick,Somersault Kick,hybrid,common,0,1,BM,MM,,000/000/000,111/111/111,synergy_history,,1,target_amount,,1,,acrobatic,Strike along an opening created earlier this round and roll clear.,,,,,
-rising_palm,Rising Palm,strike,common,0,1,BM,TM,,000/020/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Drive the palm upward from a low stance.,,,,,
-descending_palm,Descending Palm,strike,common,0,2,TM,BM,,000/040/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Drop the weight into a central palm strike.,,,,,
-front_kick,Front Kick,strike,common,0,2,BM,MM,,000/040/000,000/000/000,fixed,,0,attack,MM,1,,karate-inspired,Extend the leg directly through the center.,,,,,
-side_kick,Side Kick,strike,common,0,2,ML,MR,,000/400/000,000/000/000,fixed,,0,attack,ML,1,,taekwondo-inspired,Drive the heel sideways into an exposed flank.,,,,,
-reverse_side_kick,Reverse Side Kick,strike,common,0,2,MR,ML,,000/004/000,000/000/000,fixed,,0,attack,MR,1,,taekwondo-inspired,Turn the hips and strike the opposite flank.,,,,,
-roundhouse_kick,Roundhouse Kick,strike,common,0,3,MR,TL TM,,202/030/000,000/000/000,fixed,,0,attack,TM,1,,taekwondo-inspired,Arc a powerful kick around the guard.,,,,,
-crescent_kick,Crescent Kick,strike,common,0,2,TL TR,MM,,202/000/000,000/000/000,fixed,,0,attack,TR,1,,kung fu-inspired,Cut across the upper line in a crescent.,,,,,
-hammer_fist,Hammer Fist,strike,common,0,2,TM,ML MR,,040/000/000,000/000/000,fixed,,0,attack,TM,1,,karate-inspired,Bring the closed fist down like a hammer.,,,,,
-backfist,Backfist,strike,common,0,1,MR,ML,,000/002/000,000/000/000,fixed,,0,attack,MR,1,,karate-inspired,Snap the back of the fist outward.,,,,,
-reverse_punch,Reverse Punch,strike,common,0,1,ML,MR,,000/200/000,000/000/000,fixed,,0,attack,ML,1,,karate-inspired,Rotate through the rear hip for a short strike.,,,,,
-elbow_strike,Elbow Strike,strike,common,0,2,MM,BM,,000/040/000,000/000/000,fixed,,0,attack,MM,1,,muay thai-inspired,Use the elbow at close range.,,,,,
-knee_strike,Knee Strike,strike,common,0,2,BM,TM,,000/030/010,000/000/000,fixed,,0,attack,MM,1,,muay thai-inspired,Drive the knee upward through the middle.,,,,,
-low_round_kick,Low Round Kick,strike,common,0,2,BL BR,MM,,000/000/303,000/000/000,fixed,,0,attack,BL,1,,muay thai-inspired,Chop into the outside of the legs.,,,,,
-toe_tap,Toe Tap,strike,common,0,1,BL,BM,,000/000/200,000/000/000,fixed,,0,attack,BL,1,,footwork,Interrupt the opponent's footing with a quick tap.,,,,,
-heel_hook,Heel Hook,strike,common,0,1,BR,BM,,000/000/002,000/000/000,fixed,,0,attack,BR,1,,sweeping arts,Catch the ankle with a short hooking motion.,,,,,
-double_palm,Double Palm,strike,common,0,2,ML MR,MM,,000/303/000,000/000/000,fixed,,0,attack,MR,1,,kung fu-inspired,Send both palms toward the flanks.,,,,,
-needle_fist,Needle Fist,strike,common,0,1,TM,MM,,020/000/000,000/000/000,fixed,,0,attack,TM,1,,kung fu-inspired,A precise short strike on the high line.,,,,,
-shoulder_bump,Shoulder Bump,hybrid,common,0,1,MM,ML MR,,000/010/000,000/121/000,fixed,,0,attack,MM,1,,wrestling-inspired,Crowd the opponent while maintaining a compact guard.,,,,,
-cross_guard,Cross Guard,guard,common,0,2,TM MM,BM,,000/000/000,232/030/000,fixed,,0,defense,MM,1,,fundamentals,Cross the forearms to shield the upper body.,,,,,
-outside_parry,Outside Parry,guard,common,0,1,ML,MR MM,,000/000/000,100/310/000,fixed,,0,defense,ML,1,,kung fu-inspired,Guide the incoming hand away to one side.,,,,,
-inside_parry,Inside Parry,guard,common,0,1,MR,ML MM,,000/000/000,001/013/000,fixed,,0,defense,MR,1,,kung fu-inspired,Catch and redirect toward the other side.,,,,,
-wrist_cover,Wrist Cover,guard,common,0,1,TL TR,MM,,000/000/000,202/010/000,fixed,,0,defense,TM,1,,kung fu-inspired,Protect the upper openings with quick wrist movement.,,,,,
-shin_check,Shin Check,guard,common,0,1,BL BR,TM,,000/000/000,000/000/303,fixed,,0,defense,BM,1,,muay thai-inspired,Turn the shin to meet a low kick.,,,,,
-iron_gate,Iron Gate,guard,common,0,2,ML MR,BM,,000/000/000,101/323/101,fixed,,0,defense,MM,1,,kung fu-inspired,Close the side gates with a grounded guard.,,,,,
-slip_left,Slip Left,movement,common,0,1,ML,TR MR,,000/000/000,200/310/100,fixed,,0,defense,ML,1,,footwork,Leave the line of attack and open the opposite angle.,,,,,
-slip_right,Slip Right,movement,common,0,1,MR,TL ML,,000/000/000,002/013/001,fixed,,0,defense,MR,1,,footwork,Shift the torso and angle away.,,,,,
-duck,Duck,movement,common,0,3,TM,BL BM BR,,000/000/000,333/000/000,fixed,,0,next,,,TL,footwork,Drop beneath high attacks and prepare the lower lines.,,,,,
-retreating_step,Retreating Step,movement,common,0,2,BM,MM,,000/000/000,111/222/111,fixed,,0,defense,BM,1,,footwork,Withdraw just far enough to spoil an attack.,,,,,
-advancing_step,Advancing Step,movement,common,0,1,MM,ML MR,,000/000/000,000/111/010,fixed,,0,next,,,TM,footwork,Close distance while preparing either flank.,,,,,
-cat_stance,Cat Form,form,common,0,1,BM,,BL BR,000/000/000,000/010/111,fixed,,0,defense,BM,1,,karate-inspired,Keep the lead leg light for low techniques.,,,,,
-horse_stance,Horse Form,form,common,0,2,BL BR,,ML MR,000/000/000,000/111/222,fixed,,0,defense,MM,1,,kung fu-inspired,Sink into a broad foundation for lateral techniques.,,,,,
-crane_stance,Crane Form,form,common,0,2,TM,,TM,000/000/000,121/010/000,fixed,,0,round,,,TL,kung fu-inspired,Balance on one leg and prepare high techniques.,,,,,
-open_hand_ready,Open Hand Ready,form,common,0,1,MM,TM,MM,000/000/000,000/010/000,fixed,,0,defense,MM,1,,fundamentals,Relax the fingers and align the centerline.,,,,,
-circle_step,Circle Step,movement,common,0,2,ML MR,BL BR,,000/000/000,101/222/101,fixed,,0,cost,,-1,,bagua-inspired,Walk around the opponent's line of force.,,,,,
-feint_high,Feint High,setup,common,0,1,TM,BL BM BR,,000/000/000,111/000/000,fixed,,0,next,,,ML,fundamentals,Invite the opponent to guard high.,,,,,
-feint_low,Feint Low,setup,common,0,1,BM,TL TM TR,,000/000/000,000/000/000,fixed,,0,next,,,MR,fundamentals,Draw attention toward the legs.,,,,,
-brush_knee,Brush Knee,hybrid,common,0,2,ML BM,MR,,000/020/000,000/100/220,fixed,,0,attack,MM,1,,taiji-inspired,Brush away low pressure and send the palm forward.,,,,,
-rolling_forearms,Rolling Forearms,guard,common,0,2,MM,TM BM,,000/000/000,121/232/010,fixed,,0,defense,MM,1,,kung fu-inspired,Maintain a moving shield of forearms.,,,,,
-cloud_hands,Cloud Hands,guard,uncommon,0,2,ML MR,TM,,000/000/000,111/323/111,fixed,,0,defense,TM,1,,taiji-inspired,Circle the arms to cover changing attack lines.,,,,,
-white_crane_spreads_wings,White Crane Spreads Wings,hybrid,uncommon,0,3,TL TR,BM,,303/000/000,212/101/000,fixed,,0,attack,TL,1,,taiji-inspired,Open the wings while protecting the upper line.,,,,,
-tiger_claw,Tiger Claw,strike,uncommon,0,2,ML MR,TM,,202/030/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Rake around a narrow defense.,,,,,
-dragon_palm,Dragon Palm,strike,uncommon,0,3,MM TM,BL BR,,030/050/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Uncoil the torso into a powerful palm.,,,,,
-snake_hand,Snake Hand,strike,uncommon,0,2,TM MM,BM,,000/000/000,000/000/000,choose_mask,TL TM TR ML MM MR,4,target_amount,,1,,kung fu-inspired,Thread a precise strike into an opening of your choice.,,,,,
-mantis_hook,Mantis Hook,hybrid,uncommon,0,2,ML,MR TM,,000/300/000,010/210/000,fixed,,0,attack,ML,1,,mantis-inspired,Hook the guard aside and strike along the near flank.,,,,,
-mantis_snatches_cicada,Mantis Snatches Cicada,hybrid,uncommon,0,3,MR,ML BM,,000/004/000,010/012/010,fixed,,0,attack,MR,1,,mantis-inspired,Capture an opening and protect the returning hand.,,,,,
-leopard_fist,Leopard Fist,strike,uncommon,0,2,MM,TL TR,,020/040/000,000/000/000,fixed,,0,attack,TM,1,,kung fu-inspired,Deliver a compact burst through the central line.,,,,,
-monkey_steals_peach,Monkey Steals Peach,strike,uncommon,0,2,BM,TM,,000/010/040,000/000/000,fixed,,0,attack,BM,1,,kung fu-inspired,Surprise the opponent with an unexpected low-line attack.,,,,,
-axe_kick,Axe Kick,strike,uncommon,0,3,TM,BM,,060/020/000,000/000/000,fixed,,0,attack,TM,1,,taekwondo-inspired,Drop the heel in a steep vertical arc.,,,,,
-spinning_hook_kick,Spinning Hook Kick,strike,uncommon,0,3,ML MR,TL TR,,404/000/000,000/000/000,fixed,,0,attack,TR,1,,taekwondo-inspired,Whip the heel through both high flanks.,,,,,
-flying_knee,Flying Knee,hybrid,uncommon,0,3,BM,TM,,000/050/000,000/000/222,fixed,,0,attack,MM,1,,muay thai-inspired,Rise through the middle while escaping low strikes.,,,,,
-switch_kick,Switch Kick,strike,uncommon,0,2,BL BR,ML MR,,000/202/101,000/000/000,fixed,,0,attack,ML,1,,muay thai-inspired,Switch feet and strike across the middle.,,,,,
-rising_elbow,Rising Elbow,hybrid,uncommon,0,2,MM,TM,,030/020/000,010/010/000,fixed,,0,attack,TM,1,,muay thai-inspired,Drive an elbow upward while shielding the center.,,,,,
-spinning_elbow,Spinning Elbow,strike,uncommon,0,3,ML MR,BM,,000/404/000,000/010/000,fixed,,0,attack,ML,1,,muay thai-inspired,Turn through the hips to attack both middle flanks.,,,,,
-mountain_breaker,Mountain Breaker,strike,uncommon,0,3,MM,BM,,000/070/000,000/000/000,fixed,,0,attack,MM,1,,karate-inspired,Concentrate force into a heavy central blow.,,,,,
-thunderclap,Thunderclap,strike,uncommon,0,3,TM MM,ML MR,,121/050/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,A sudden double-hand burst across the upper center.,,,,,
-scissor_sweep,Scissor Sweep,strike,uncommon,0,3,BL BR,TM MM,,000/000/424,000/000/000,fixed,,0,attack,BM,1,,sweeping arts,Cut across both sides of the opponent's base.,,,,,
-ankle_reap,Ankle Reap,hybrid,uncommon,0,2,BM,MM,,000/000/040,000/010/111,fixed,,0,attack,BM,1,,judo-inspired,Reap the base while maintaining balance.,,,,,
-hip_throw,Hip Throw,hybrid,uncommon,0,3,MM BM,TL TR,,000/040/030,000/020/010,fixed,,0,attack,BM,1,,judo-inspired,Turn the hips beneath the opponent's center of mass.,,,,,
-shoulder_throw,Shoulder Throw,hybrid,uncommon,0,3,MM TM,BM,,030/050/000,000/020/000,fixed,,0,attack,MM,1,,judo-inspired,Carry the opponent over the shoulder line.,,,,,
-sacrifice_roll,Sacrifice Roll,hybrid,uncommon,0,3,BM,TM MM,,000/020/040,222/111/000,fixed,,0,cost,,-1,,judo-inspired,Trade upright posture for a rolling counter.,,,,,
-iron_shirt,Iron Shirt,guard,uncommon,0,3,MM,BM,,000/000/000,222/333/222,fixed,,0,defense,MM,1,,kung fu-inspired,Brace the whole body against a committed attack.,,,,,
-diamond_guard,Diamond Guard,guard,uncommon,0,2,TM BM,MM,,000/000/000,030/303/030,fixed,,0,defense,MM,1,,fundamentals,Cover the four cardinal openings.,,,,,
-gate_closing,Gate Closing,guard,uncommon,0,2,ML MR,TM BM,,000/000/000,202/303/202,fixed,,0,defense,MM,1,,kung fu-inspired,Seal both lateral lanes.,,,,,
-water_flow,Water Flow,guard,uncommon,0,2,MM,ML MR,BM,000/000/000,111/232/111,fixed,,0,defense,MM,1,,taiji-inspired,Soften the body and keep low transitions available.,,,,,
-swallow_skims_water,Swallow Skims Water,movement,uncommon,0,2,BM,TM,ML MR,000/000/000,111/111/333,fixed,,0,defense,MM,1,,kung fu-inspired,Glide forward close to the ground.,,,,,
-drunken_sway,Drunken Sway,movement,uncommon,0,2,ML MR,TM BM,,000/000/000,212/131/212,fixed,,0,cost,,-1,,drunken boxing-inspired,Shift unpredictably between lines.,,,,,
-lotus_step,Lotus Step,movement,uncommon,0,1,BL BR,TM,MM,000/000/000,000/010/111,fixed,,0,next,,,TR,footwork,Turn lightly around a planted foot.,,,,,
-tiger_crouch,Tiger Crouch,form,uncommon,0,2,BM,TM,ML MR,000/000/000,000/121/121,fixed,,0,defense,BM,1,,kung fu-inspired,Coil low and prepare lateral attacks.,,,,,
-dragon_coils,Dragon Coils,form,uncommon,0,2,MM,BM,TM MM,000/000/000,010/111/010,fixed,,0,defense,MM,1,,kung fu-inspired,Store rotational power for the rest of the round.,,,,,
-heron_balance,Heron Balance,form,uncommon,0,2,TM,BL BR,TL TR,000/000/000,121/010/000,fixed,,0,defense,TM,1,,kung fu-inspired,Balance high while keeping the upper corners available.,,,,,
-empty_stance,Empty Form,form,uncommon,0,1,BM,MM,BM,000/000/000,000/010/010,fixed,,0,next,,,TM,karate-inspired,Keep weight off the lead foot and remain ready to change.,,,,,
-silk_reeling,Silk Reeling,setup,uncommon,0,2,ML MR,TM BM,MM,000/000/000,000/111/000,fixed,,0,defense,MM,1,,taiji-inspired,Maintain a spiral through successive movements.,,,,,
-open_the_gate,Open the Gate,setup,uncommon,0,1,MM,ML MM MR,,000/000/000,000/000/000,fixed,,0,next,,,BM,kung fu-inspired,Create a broad opening across the middle.,,,,,
-find_the_opening,Find the Opening,strike,uncommon,0,2,MM,BM,,000/000/000,000/000/000,synergy_history,,4,target_amount,,1,,fundamentals,Exploit a line made available earlier this round.,,,,,
-hidden_blade_hand,Hidden Blade Hand,strike,uncommon,0,2,TL TR,BM,,000/000/000,000/000/000,choose_mask,TL TM TR,4,target_amount,,1,,karate-inspired,Conceal which upper opening the hand will strike.,,,,,
-sweeping_dragon_tail,Sweeping Dragon Tail,strike,rare,0,4,BM BL BR,TM MM,,000/101/535,000/000/000,fixed,,0,attack,BM,1,,kung fu-inspired,Sweep across the entire lower line with sweeping force.,,,,,
-heavenly_axe,Heavenly Axe,strike,rare,0,4,TM,BL BR,,090/030/000,000/000/000,fixed,,0,attack,TM,1,,taekwondo-inspired,Commit fully to a crushing downward kick.,,,,,
-nine_gates_palm,Nine Gates Palm,strike,rare,0,5,MM TM BM,ML MR,,222/252/222,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Spread pressure across every gate before the central strike.,,,,,
-tiger_and_crane,Tiger and Crane,hybrid,rare,0,4,TL TR MM,BM,,303/030/000,222/111/000,fixed,,0,attack,MM,1,,kung fu-inspired,Combine upper-line power with a wing-like guard.,,,,,
-dragon_ascends,Dragon Ascends,hybrid,rare,0,4,BM TM,ML MR,,040/050/000,000/000/333,fixed,,0,attack,TM,1,,kung fu-inspired,Launch upward through two central levels.,,,,,
-phoenix_descends,Phoenix Descends,hybrid,rare,0,4,TL TR,BM,,404/030/000,111/010/000,fixed,,0,attack,MM,1,,kung fu-inspired,Fall through the upper flanks with controlled momentum.,,,,,
-mountain_falls,Mountain Falls,strike,rare,0,4,MM BM,TM,,000/060/040,000/000/000,fixed,,0,attack,MM,1,,judo-inspired,Bring the opponent's weight down through the center.,,,,,
-hurricane_kick,Hurricane Kick,strike,rare,0,5,ML MR TM,BM,,323/303/000,000/000/000,fixed,,0,cost,,-1,,taekwondo-inspired,Spin through multiple high and middle openings.,,,,,
-eight_extremes_shoulder,Eight Extremes Shoulder,hybrid,rare,0,3,MM ML MR,TM,,000/151/000,010/232/010,fixed,,0,attack,MM,1,,baji-inspired,Explode from a short distance without losing structure.,,,,,
-returning_tide,Returning Tide,hybrid,rare,0,3,BM MM,TM,ML,000/030/020,111/222/111,fixed,,0,round,,,MR,taiji-inspired,Absorb the advance and return it in one motion.,,,,,
-golden_bell,Golden Bell,guard,rare,0,4,MM TM BM,ML MR,,000/000/000,333/353/333,fixed,,0,defense,MM,1,,kung fu-inspired,Form a resilient shell around the entire body.,,,,,
-iron_bridge,Iron Bridge,guard,rare,0,3,BM MM,TL TR,,000/000/000,222/343/222,fixed,,0,defense,BM,1,,kung fu-inspired,Root the stance and connect the entire defensive frame.,,,,,
-willow_bends,Willow Bends,movement,rare,0,3,ML MR BM,TM,BM,000/000/000,222/232/222,fixed,,0,cost,,-1,,taiji-inspired,Yield to pressure while preserving low-line transitions.,,,,,
-eight_trigrams_walk,Eight Trigrams Walk,form,rare,0,3,ML MR,TM BM,TL TR BL BR,000/000/000,111/111/111,fixed,,0,defense,MM,1,,bagua-inspired,Circle through the four corners for the remainder of the round.,,,,,
-still_water,Still Water,form,rare,0,3,MM,TM BM,ML MM MR,000/000/000,010/121/010,fixed,,0,defense,MM,1,,taiji-inspired,Remain centered as every middle line becomes available.,,,,,
-heaven_and_earth,Heaven and Earth,form,rare,0,3,TM BM,ML MR,TM BM,000/000/000,121/010/121,fixed,,0,round,,,MM,kung fu-inspired,Link the highest and lowest lines through a stable center.,,,,,
-unbroken_rhythm,Unbroken Rhythm,setup,rare,0,2,MM,TL TR,ML MR,000/000/000,000/010/000,fixed,,0,next,,,TM,fundamentals,Carry the rhythm of one movement into the next.,,,,,
-empty_mind,Empty Mind,setup,rare,0,2,TM MM,BM,TM MM,000/000/000,000/000/000,fixed,,0,defense,MM,1,,martial philosophy,Commit to no fixed response and stay ready for the centerline.,,,,,
-one_inch_punch,One-Inch Punch,strike,rare,0,2,MM,TM BM,,000/060/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Release a concentrated burst from almost no distance.,,,,,
-seamless_counter,Seamless Counter,hybrid,rare,0,3,ML MR,BM,,000/000/000,111/232/111,synergy_history,,4,target_amount,,1,,fundamentals,Turn an earlier opening into a guarded counter.,,,,,
-nine_directions,Nine Directions,strike,rare,0,4,TM MM BM,ML MR,,000/000/000,000/000/000,choose_mask,TL TM TR ML MM MR BL BM BR,8,target_amount,,1,,kung fu-inspired,Commit to one decisive strike in any direction.,,,,,
-iron_fan,Iron Fan,guard,uncommon,0,2,TL TR,ML MR,,000/000/000,323/202/000,fixed,,0,defense,TM,1,,kung fu-inspired,Spread the empty hands like a fan.,,,,,
-bamboo_flex,Bamboo Flex,guard,common,0,1,MM,BM,,000/000/000,010/121/000,fixed,,0,defense,MM,1,,fundamentals,Bend rather than resist a sudden blow.,,,,,
-falling_leaf,Falling Leaf,movement,common,0,1,TL TR,BM,,000/000/000,212/010/000,fixed,,0,next,,,MM,footwork,Drift away from a descending strike.,,,,,
-bow_stance,Bow Form,form,common,0,2,BM,TM,MM,000/000/000,000/020/121,fixed,,0,defense,BM,1,,kung fu-inspired,Extend the stance and direct power through the middle.,,,,,
-tiger_pounces,Tiger Pounces,hybrid,uncommon,0,3,BM MM,TM,,000/303/020,000/010/111,fixed,,0,attack,BM,1,,kung fu-inspired,Spring forward from a rooted crouch.,,,,,
-twin_dragons,Twin Dragons,strike,rare,0,4,ML MR,TM BM,,000/505/000,010/010/000,fixed,,0,attack,MR,1,,kung fu-inspired,Unleash a paired strike against both flanks.,,,,,
-crane_beak,Crane Beak,strike,common,0,1,TM,ML MR,,000/000/000,000/000/000,choose_mask,TL TM TR,2,target_amount,,1,,kung fu-inspired,Pick one upper opening with a precise hand shape.,,,,,
-stork_steps,Stork Steps,movement,common,0,1,BM,TL TR,,000/000/000,000/010/222,fixed,,0,defense,BM,1,,footwork,Lift the feet clear of a sweeping attack.,,,,,
-poised_salute,Poised Salute,setup,common,0,1,MM,TL TM TR,,000/000/000,010/111/000,fixed,,0,defense,MM,1,,wushu-inspired,Learned in the formal schools that recognize your reputation.,5,,,,
-desperate_counter,Desperate Counter,hybrid,common,0,1,MM,MM,,000/202/000,000/020/000,fixed,,0,defense,MM,1,,kung fu-inspired,An unconventional counter learned after a humbling defeat.,,3,,,
-presence_of_the_master,Presence of the Master,guard,uncommon,0,2,MM,TL MM BR,,000/000/000,111/111/111,fixed,,0,round,,,MM,wushu-inspired,A composed guard taught only to respected pupils.,7,,,,
-fallen_phoenix,Fallen Phoenix,hybrid,uncommon,0,2,BM,TL TM TR,,030/000/000,000/020/121,fixed,,0,attack,TM,1,,kung fu-inspired,A rising combination taught to practitioners rebuilding their standing.,,2,,,
-imperial_dragon_palm,Imperial Dragon Palm,strike,rare,0,3,TM MM BM,ML MR,,020/060/020,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,A closely guarded form entrusted to renowned martial artists.,9,,,,
-beggars_last_stand,Beggar’s Last Stand,hybrid,rare,0,3,ML MR,BM,MM,000/303/000,121/121/010,fixed,,0,defense,MM,1,,drunken boxing-inspired,A wandering teacher shares an adaptable form with those who have lost their standing.,,1,,,
-rooted_horse_stance,Rooted Horse Stance,stance,common,0,2,BL BR,,,000/000/000,000/000/000,fixed,,0,stance_defense,,,MM,martial arts-inspired,Settle into a rooted position and guard the lower line.,,,ML,,BL BM BR
-crane_watch_stance,Crane Watch Stance,stance,common,0,2,TM,,,000/000/000,000/000/000,fixed,,0,stance_defense,,,MM,martial arts-inspired,Keep a raised guard and await an opening.,,,TM,,TL TM TR
-tiger_prowl_stance,Tiger Prowl Stance,stance,common,0,2,ML MR,,,000/000/000,000/000/000,fixed,,0,stance_attack,,,MM,martial arts-inspired,Hold pressure on the flanks throughout the fight.,,,MR,ML MR,
-bow_and_arrow_stance,Bow and Arrow Stance,stance,uncommon,0,2,BM,,,000/000/000,000/000/000,fixed,,0,stance_attack,,,TM,martial arts-inspired,Align the centerline and drive through established openings.,,,MM,MM BM,
-willow_root_stance,Willow Root Stance,stance,uncommon,0,2,MM,,,000/000/000,000/000/000,fixed,,0,stance_defense,,,TM,martial arts-inspired,Yield and stay anchored in the middle line.,,,BM,,ML MM MR
-dragon_spiral_stance,Dragon Spiral Stance,stance,rare,0,3,TM MM,,,000/000/000,000/000/000,fixed,,0,stance_attack,,,BM,martial arts-inspired,A focused posture that amplifies existing high and central strikes.,,,TM,TL TM TR MM,
-iron_mountain_stance,Iron Mountain Stance,stance,rare,0,3,MM BM,,,000/000/000,000/000/000,fixed,,0,stance_defense,,,BM,martial arts-inspired,A fortified position that endures through the entire encounter.,,,MM,,TL TM TR ML MM MR
-left_ridge_hand,Left Ridge Hand,strike,common,0,2,TL TM,MM,,400/000/000,000/000/000,fixed,,0,attack,TL,1,,karate-inspired,A swift arc through the high left opening.,,,,,
-right_ridge_hand,Right Ridge Hand,strike,common,0,2,TM TR,MM,,004/000/000,000/000/000,fixed,,0,attack,TR,1,,karate-inspired,A swift arc through the high right opening.,,,,,
-left_scooping_block,Left Scooping Block,guard,common,0,2,BL BM,MM,,000/000/000,000/121/331,fixed,,0,defense,BL,1,,martial arts-inspired,Brush aside a low attack and recover the center.,,,,,
-right_scooping_block,Right Scooping Block,guard,common,0,2,BM BR,MM,,000/000/000,000/121/133,fixed,,0,defense,BR,1,,martial arts-inspired,Brush aside a low attack and recover the center.,,,,,
-left_wing_cover,Left Wing Cover,guard,common,0,2,TL ML,BL,,000/000/000,311/311/100,fixed,,0,defense,ML,1,,martial arts-inspired,Raise a protective wing and prepare to descend.,,,,,
-right_wing_cover,Right Wing Cover,guard,common,0,2,TR MR,BR,,000/000/000,113/113/001,fixed,,0,defense,MR,1,,martial arts-inspired,Raise a protective wing and prepare to descend.,,,,,
-foot_hook,Foot Hook,strike,common,0,2,BL BM,ML,,000/000/400,000/000/000,fixed,,0,attack,BL,1,,martial arts-inspired,Catch a low opening and turn toward the left flank.,,,,,
-heel_sweep,Heel Sweep,strike,common,0,2,BM BR,MR,,000/000/013,000/000/000,fixed,,0,attack,BR,1,,martial arts-inspired,Sweep around the low right opening.,,,,,
-left_rising_backfist,Left Rising Backfist,strike,common,0,2,TM ML,MM,,310/000/000,000/000/000,fixed,,0,attack,TL,1,,martial arts-inspired,A rising strike closes the distance to the center.,,,,,
-right_rising_backfist,Right Rising Backfist,strike,common,0,2,TM MR,MM,,013/000/000,000/000/000,fixed,,0,attack,TR,1,,martial arts-inspired,A rising strike closes the distance to the center.,,,,,
-crane_lands,Crane Lands,movement,common,0,2,TL TM,BL,,000/000/000,221/111/110,fixed,,0,defense,BL,1,,footwork,Land lightly and leave a low left opening.,,,,,
-swallow_turns,Swallow Turns,movement,common,0,2,TM TR,BR,,000/000/000,122/111/011,fixed,,0,defense,BR,1,,footwork,Turn into a low right opening.,,,,,
-half_moon_guard,Half Moon Guard,guard,common,0,2,TL BL,MM,,000/000/000,210/320/210,fixed,,0,defense,ML,1,,martial arts-inspired,Draw a defensive arc along the left edge.,,,,,
-turning_parry,Turning Parry,hybrid,common,0,2,TR BR,MM,,000/002/000,012/012/002,fixed,,0,defense,TR,1,,martial arts-inspired,Guide the right-side pressure back toward the center.,,,,,
-vertical_wheel_kick,Vertical Wheel Kick,strike,common,0,3,TM BM,BL BR,,030/010/020,000/000/000,fixed,,0,attack,TM,1,,martial arts-inspired,A broad vertical technique opens the low corners.,,,,,
-skipping_guard,Skipping Guard,movement,common,0,2,TM BM,TL TR,,000/000/000,222/010/121,fixed,,0,defense,BM,1,,footwork,A quick shift guards both the high and low lines.,,,,,
-centerline_press,Centerline Press,hybrid,common,0,2,TM BM,MM,,000/030/000,000/020/000,fixed,,0,attack,MM,1,,martial arts-inspired,Maintain pressure while returning to the central line.,,,,,
-crane_wing_cut,Crane Wing Cut,hybrid,uncommon,0,3,TL TM,BL BR,,420/000/000,110/110/000,fixed,,0,attack,TL,1,,martial arts-inspired,A winglike arc descends into a low combination.,,,,,
-descending_elbow,Descending Elbow,hybrid,uncommon,0,3,TM TR,BL BR,,003/004/000,011/011/000,fixed,,0,attack,MR,1,,martial arts-inspired,A falling strike opens the lower line.,,,,,
-left_side_weave,Left Side Weave,movement,uncommon,0,3,TL ML BL,BL,MM,000/000/000,311/321/310,fixed,,0,defense,ML,1,,footwork,Flow down the left edge and keep a central opening.,,,,,
-right_side_weave,Right Side Weave,movement,uncommon,0,3,TR MR BR,BR,MM,000/000/000,113/123/013,fixed,,0,defense,MR,1,,footwork,Flow down the right edge and keep a central opening.,,,,,
-rising_tiger_palm,Rising Tiger Palm,strike,uncommon,0,3,TM ML,TL BM,,050/200/000,000/000/000,fixed,,0,attack,TM,1,,martial arts-inspired,A rising palm opens the high left and low center.,,,,,
-returning_crane_palm,Returning Crane Palm,hybrid,uncommon,0,3,TM MR,TR BM,,030/003/000,011/011/000,fixed,,0,attack,MR,1,,martial arts-inspired,A guarded return creates two new lines of attack.,,,,,
-turning_shield,Turning Shield,guard,uncommon,0,3,TL BL,MM ML,,000/000/000,311/331/311,fixed,,0,defense,BL,1,,martial arts-inspired,A continuous guard creates two middle openings.,,,,,
-spiral_counter,Spiral Counter,hybrid,uncommon,0,3,TR BR,MM MR,,000/004/000,013/023/011,fixed,,0,attack,MR,1,,martial arts-inspired,A curling return turns right-side pressure into a counter.,,,,,
-spinning_ridge_hand,Spinning Ridge Hand,strike,uncommon,0,3,TL TM,TR,,025/000/000,000/000/000,fixed,,0,attack,TR,1,,martial arts-inspired,Cross the high line and leave an opening on the right.,,,,,
-spear_hand_return,Spear Hand Return,strike,uncommon,0,2,TM TR,TM,,000/000/000,000/000/000,choose_mask,TM TR MM,4,target_amount,,1,,martial arts-inspired,Find one precise opening before returning to the high line.,,,,,
-moon_over_the_mountain,Moon over the Mountain,hybrid,rare,0,4,TL TM TR,BL,,424/000/000,010/010/222,fixed,,0,attack,TM,1,,martial arts-inspired,Sweep across the high line and settle toward the low left.,,,,,
-twin_elbow_wheel,Twin Elbow Wheel,hybrid,rare,0,4,ML MM MR,TR,,000/353/000,010/121/000,fixed,,0,attack,MM,1,,martial arts-inspired,A powerful central exchange leaves a high right opening.,,,,,
-earth_shaking_sweep,Earth-Shaking Sweep,strike,rare,0,4,BL BM BR,,,000/000/464,000/000/000,fixed,,0,attack,BM,1,,martial arts-inspired,A decisive low finisher closes the sequence.,,,,,
+id,name,category,rarity,starter_copies,cost,affinity,next_synergy,round_synergy,attack_grid,defense_grid,target_rule,target_mask,target_amount,upgrade_kind,upgrade_cell,upgrade_amount,upgrade_mask,inspiration,flavor,min_face,max_face,stance_synergy,stance_attack,stance_defense,tags
+basic_guard,Basic Guard,guard,starter,2,2,MM,ML MR,,000/000/000,010/232/010,fixed,,0,defense,MM,1,,fundamentals,Keep the elbows close and the chin protected.,,,,,,arm guard balance
+low_block,Low Block,guard,starter,1,1,BM,TM,,000/000/000,000/000/121,fixed,,0,defense,BM,1,,karate-inspired,Brush the incoming strike down and away.,,,,,,arm guard
+high_block,High Block,guard,starter,1,1,TM,BM,,000/000/000,121/000/000,fixed,,0,defense,TM,1,,karate-inspired,Raise the forearm over the brow.,,,,,,arm guard
+parry,Parry,guard,starter,2,2,ML MR,MM,,000/000/000,000/323/000,fixed,,0,next,,,TM,kung fu-inspired,Redirect the attack instead of meeting force with force.,,,,,,arm guard counter
+straight_punch,Straight Punch,strike,starter,2,2,MM,TM BM,,000/050/000,000/000/000,fixed,,0,attack,MM,1,,fundamentals,A direct punch along the centerline.,,,,,,fist precision
+high_chop,High Chop,strike,starter,1,2,TM,,,030/000/000,000/000/000,fixed,,0,attack,TM,1,,karate-inspired,A decisive open-hand strike from above.,,,,,,hand-form power
+wide_attack,Wide Attack,strike,starter,1,2,ML MR,BM,,000/202/000,000/000/000,fixed,,0,attack,ML,1,,kung fu-inspired,Reach around the opponent's central guard.,,,,,,arm power
+low_sweep,Low Sweep,strike,starter,1,2,BM,ML MR,,000/000/232,000/000/000,fixed,,0,attack,BM,1,,kung fu-inspired,Attack the legs and disturb the stance.,,,,,,sweep footwork
+jump,Jump,movement,starter,1,3,BM,TL TM TR,,000/000/000,000/000/333,fixed,,0,cost,,-1,,acrobatic,Lift clear of low attacks and prepare a high technique.,,,,,,aerial footwork evasion
+somersault_kick,Somersault Kick,hybrid,common,0,1,BM,MM,,000/000/000,111/111/111,synergy_history,,1,target_amount,,1,,acrobatic,Strike along an opening created earlier this round and roll clear.,,,,,,kick aerial evasion
+rising_palm,Rising Palm,strike,common,0,1,BM,TM,,000/020/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Drive the palm upward from a low stance.,,,,,,palm power
+descending_palm,Descending Palm,strike,common,0,2,TM,BM,,000/040/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Drop the weight into a central palm strike.,,,,,,palm power
+front_kick,Front Kick,strike,common,0,2,BM,MM,,000/040/000,000/000/000,fixed,,0,attack,MM,1,,karate-inspired,Extend the leg directly through the center.,,,,,,kick precision
+side_kick,Side Kick,strike,common,0,2,ML,MR,,000/400/000,000/000/000,fixed,,0,attack,ML,1,,taekwondo-inspired,Drive the heel sideways into an exposed flank.,,,,,,kick power
+reverse_side_kick,Reverse Side Kick,strike,common,0,2,MR,ML,,000/004/000,000/000/000,fixed,,0,attack,MR,1,,taekwondo-inspired,Turn the hips and strike the opposite flank.,,,,,,kick footwork
+roundhouse_kick,Roundhouse Kick,strike,common,0,3,MR,TL TM,,202/030/000,000/000/000,fixed,,0,attack,TM,1,,taekwondo-inspired,Arc a powerful kick around the guard.,,,,,,kick power
+crescent_kick,Crescent Kick,strike,common,0,2,TL TR,MM,,202/000/000,000/000/000,fixed,,0,attack,TR,1,,kung fu-inspired,Cut across the upper line in a crescent.,,,,,,kick flow
+hammer_fist,Hammer Fist,strike,common,0,2,TM,ML MR,,040/000/000,000/000/000,fixed,,0,attack,TM,1,,karate-inspired,Bring the closed fist down like a hammer.,,,,,,fist power
+backfist,Backfist,strike,common,0,1,MR,ML,,000/002/000,000/000/000,fixed,,0,attack,MR,1,,karate-inspired,Snap the back of the fist outward.,,,,,,fist precision
+reverse_punch,Reverse Punch,strike,common,0,1,ML,MR,,000/200/000,000/000/000,fixed,,0,attack,ML,1,,karate-inspired,Rotate through the rear hip for a short strike.,,,,,,fist power
+elbow_strike,Elbow Strike,strike,common,0,2,MM,BM,,000/040/000,000/000/000,fixed,,0,attack,MM,1,,muay thai-inspired,Use the elbow at close range.,,,,,,arm power
+knee_strike,Knee Strike,strike,common,0,2,BM,TM,,000/030/010,000/000/000,fixed,,0,attack,MM,1,,muay thai-inspired,Drive the knee upward through the middle.,,,,,,kick power
+low_round_kick,Low Round Kick,strike,common,0,2,BL BR,MM,,000/000/303,000/000/000,fixed,,0,attack,BL,1,,muay thai-inspired,Chop into the outside of the legs.,,,,,,kick sweep
+toe_tap,Toe Tap,strike,common,0,1,BL,BM,,000/000/200,000/000/000,fixed,,0,attack,BL,1,,footwork,Interrupt the opponent's footing with a quick tap.,,,,,,kick precision
+heel_hook,Heel Hook,strike,common,0,1,BR,BM,,000/000/002,000/000/000,fixed,,0,attack,BR,1,,sweeping arts,Catch the ankle with a short hooking motion.,,,,,,sweep footwork grapple
+double_palm,Double Palm,strike,common,0,2,ML MR,MM,,000/303/000,000/000/000,fixed,,0,attack,MR,1,,kung fu-inspired,Send both palms toward the flanks.,,,,,,palm power
+needle_fist,Needle Fist,strike,common,0,1,TM,MM,,020/000/000,000/000/000,fixed,,0,attack,TM,1,,kung fu-inspired,A precise short strike on the high line.,,,,,,fist precision
+shoulder_bump,Shoulder Bump,hybrid,common,0,1,MM,ML MR,,000/010/000,000/121/000,fixed,,0,attack,MM,1,,wrestling-inspired,Crowd the opponent while maintaining a compact guard.,,,,,,body power guard
+cross_guard,Cross Guard,guard,common,0,2,TM MM,BM,,000/000/000,232/030/000,fixed,,0,defense,MM,1,,fundamentals,Cross the forearms to shield the upper body.,,,,,,arm guard
+outside_parry,Outside Parry,guard,common,0,1,ML,MR MM,,000/000/000,100/310/000,fixed,,0,defense,ML,1,,kung fu-inspired,Guide the incoming hand away to one side.,,,,,,arm guard counter
+inside_parry,Inside Parry,guard,common,0,1,MR,ML MM,,000/000/000,001/013/000,fixed,,0,defense,MR,1,,kung fu-inspired,Catch and redirect toward the other side.,,,,,,arm guard counter
+wrist_cover,Wrist Cover,guard,common,0,1,TL TR,MM,,000/000/000,202/010/000,fixed,,0,defense,TM,1,,kung fu-inspired,Protect the upper openings with quick wrist movement.,,,,,,arm hand-form guard
+shin_check,Shin Check,guard,common,0,1,BL BR,TM,,000/000/000,000/000/303,fixed,,0,defense,BM,1,,muay thai-inspired,Turn the shin to meet a low kick.,,,,,,kick guard counter
+iron_gate,Iron Gate,guard,common,0,2,ML MR,BM,,000/000/000,101/323/101,fixed,,0,defense,MM,1,,kung fu-inspired,Close the side gates with a grounded guard.,,,,,,guard balance arm
+slip_left,Slip Left,movement,common,0,1,ML,TR MR,,000/000/000,200/310/100,fixed,,0,defense,ML,1,,footwork,Leave the line of attack and open the opposite angle.,,,,,,footwork evasion
+slip_right,Slip Right,movement,common,0,1,MR,TL ML,,000/000/000,002/013/001,fixed,,0,defense,MR,1,,footwork,Shift the torso and angle away.,,,,,,footwork evasion
+duck,Duck,movement,common,0,3,TM,BL BM BR,,000/000/000,333/000/000,fixed,,0,next,,,TL,footwork,Drop beneath high attacks and prepare the lower lines.,,,,,,evasion body
+retreating_step,Retreating Step,movement,common,0,2,BM,MM,,000/000/000,111/222/111,fixed,,0,defense,BM,1,,footwork,Withdraw just far enough to spoil an attack.,,,,,,footwork evasion
+advancing_step,Advancing Step,movement,common,0,1,MM,ML MR,,000/000/000,000/111/010,fixed,,0,next,,,TM,footwork,Close distance while preparing either flank.,,,,,,footwork balance
+cat_stance,Cat Form,form,common,0,1,BM,,BL BR,000/000/000,000/010/111,fixed,,0,defense,BM,1,,karate-inspired,Keep the lead leg light for low techniques.,,,,,,footwork balance
+horse_stance,Horse Form,form,common,0,2,BL BR,,ML MR,000/000/000,000/111/222,fixed,,0,defense,MM,1,,kung fu-inspired,Sink into a broad foundation for lateral techniques.,,,,,,balance body
+crane_stance,Crane Form,form,common,0,2,TM,,TM,000/000/000,121/010/000,fixed,,0,round,,,TL,kung fu-inspired,Balance on one leg and prepare high techniques.,,,,,,balance footwork
+open_hand_ready,Open Hand Ready,form,common,0,1,MM,TM,MM,000/000/000,000/010/000,fixed,,0,defense,MM,1,,fundamentals,Relax the fingers and align the centerline.,,,,,,palm hand-form balance
+circle_step,Circle Step,movement,common,0,2,ML MR,BL BR,,000/000/000,101/222/101,fixed,,0,cost,,-1,,bagua-inspired,Walk around the opponent's line of force.,,,,,,footwork flow evasion
+feint_high,Feint High,setup,common,0,1,TM,BL BM BR,,000/000/000,111/000/000,fixed,,0,next,,,ML,fundamentals,Invite the opponent to guard high.,,,,,,feint guard
+feint_low,Feint Low,setup,common,0,1,BM,TL TM TR,,000/000/000,000/000/000,fixed,,0,next,,,MR,fundamentals,Draw attention toward the legs.,,,,,,feint
+brush_knee,Brush Knee,hybrid,common,0,2,ML BM,MR,,000/020/000,000/100/220,fixed,,0,attack,MM,1,,taiji-inspired,Brush away low pressure and send the palm forward.,,,,,,palm arm counter
+rolling_forearms,Rolling Forearms,guard,common,0,2,MM,TM BM,,000/000/000,121/232/010,fixed,,0,defense,MM,1,,kung fu-inspired,Maintain a moving shield of forearms.,,,,,,arm guard flow
+cloud_hands,Cloud Hands,guard,uncommon,0,2,ML MR,TM,,000/000/000,111/323/111,fixed,,0,defense,TM,1,,taiji-inspired,Circle the arms to cover changing attack lines.,,,,,,arm palm guard flow
+white_crane_spreads_wings,White Crane Spreads Wings,hybrid,uncommon,0,3,TL TR,BM,,303/000/000,212/101/000,fixed,,0,attack,TL,1,,taiji-inspired,Open the wings while protecting the upper line.,,,,,,arm guard balance
+tiger_claw,Tiger Claw,strike,uncommon,0,2,ML MR,TM,,202/030/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Rake around a narrow defense.,,,,,,hand-form power
+dragon_palm,Dragon Palm,strike,uncommon,0,3,MM TM,BL BR,,030/050/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Uncoil the torso into a powerful palm.,,,,,,palm power flow
+snake_hand,Snake Hand,strike,uncommon,0,2,TM MM,BM,,000/000/000,000/000/000,choose_mask,TL TM TR ML MM MR,4,target_amount,,1,,kung fu-inspired,Thread a precise strike into an opening of your choice.,,,,,,hand-form precision
+mantis_hook,Mantis Hook,hybrid,uncommon,0,2,ML,MR TM,,000/300/000,010/210/000,fixed,,0,attack,ML,1,,mantis-inspired,Hook the guard aside and strike along the near flank.,,,,,,hand-form counter grapple
+mantis_snatches_cicada,Mantis Snatches Cicada,hybrid,uncommon,0,3,MR,ML BM,,000/004/000,010/012/010,fixed,,0,attack,MR,1,,mantis-inspired,Capture an opening and protect the returning hand.,,,,,,hand-form counter grapple
+leopard_fist,Leopard Fist,strike,uncommon,0,2,MM,TL TR,,020/040/000,000/000/000,fixed,,0,attack,TM,1,,kung fu-inspired,Deliver a compact burst through the central line.,,,,,,fist precision power
+monkey_steals_peach,Monkey Steals Peach,strike,uncommon,0,2,BM,TM,,000/010/040,000/000/000,fixed,,0,attack,BM,1,,kung fu-inspired,Surprise the opponent with an unexpected low-line attack.,,,,,,hand-form feint precision
+axe_kick,Axe Kick,strike,uncommon,0,3,TM,BM,,060/020/000,000/000/000,fixed,,0,attack,TM,1,,taekwondo-inspired,Drop the heel in a steep vertical arc.,,,,,,kick power
+spinning_hook_kick,Spinning Hook Kick,strike,uncommon,0,3,ML MR,TL TR,,404/000/000,000/000/000,fixed,,0,attack,TR,1,,taekwondo-inspired,Whip the heel through both high flanks.,,,,,,kick footwork power
+flying_knee,Flying Knee,hybrid,uncommon,0,3,BM,TM,,000/050/000,000/000/222,fixed,,0,attack,MM,1,,muay thai-inspired,Rise through the middle while escaping low strikes.,,,,,,kick aerial power
+switch_kick,Switch Kick,strike,uncommon,0,2,BL BR,ML MR,,000/202/101,000/000/000,fixed,,0,attack,ML,1,,muay thai-inspired,Switch feet and strike across the middle.,,,,,,kick footwork feint
+rising_elbow,Rising Elbow,hybrid,uncommon,0,2,MM,TM,,030/020/000,010/010/000,fixed,,0,attack,TM,1,,muay thai-inspired,Drive an elbow upward while shielding the center.,,,,,,arm guard power
+spinning_elbow,Spinning Elbow,strike,uncommon,0,3,ML MR,BM,,000/404/000,000/010/000,fixed,,0,attack,ML,1,,muay thai-inspired,Turn through the hips to attack both middle flanks.,,,,,,arm footwork power
+mountain_breaker,Mountain Breaker,strike,uncommon,0,3,MM,BM,,000/070/000,000/000/000,fixed,,0,attack,MM,1,,karate-inspired,Concentrate force into a heavy central blow.,,,,,,body power
+thunderclap,Thunderclap,strike,uncommon,0,3,TM MM,ML MR,,121/050/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,A sudden double-hand burst across the upper center.,,,,,,palm power
+scissor_sweep,Scissor Sweep,strike,uncommon,0,3,BL BR,TM MM,,000/000/424,000/000/000,fixed,,0,attack,BM,1,,sweeping arts,Cut across both sides of the opponent's base.,,,,,,sweep grapple footwork
+ankle_reap,Ankle Reap,hybrid,uncommon,0,2,BM,MM,,000/000/040,000/010/111,fixed,,0,attack,BM,1,,judo-inspired,Reap the base while maintaining balance.,,,,,,sweep grapple balance
+hip_throw,Hip Throw,hybrid,uncommon,0,3,MM BM,TL TR,,000/040/030,000/020/010,fixed,,0,attack,BM,1,,judo-inspired,Turn the hips beneath the opponent's center of mass.,,,,,,grapple body balance
+shoulder_throw,Shoulder Throw,hybrid,uncommon,0,3,MM TM,BM,,030/050/000,000/020/000,fixed,,0,attack,MM,1,,judo-inspired,Carry the opponent over the shoulder line.,,,,,,grapple body power
+sacrifice_roll,Sacrifice Roll,hybrid,uncommon,0,3,BM,TM MM,,000/020/040,222/111/000,fixed,,0,cost,,-1,,judo-inspired,Trade upright posture for a rolling counter.,,,,,,grapple counter evasion
+iron_shirt,Iron Shirt,guard,uncommon,0,3,MM,BM,,000/000/000,222/333/222,fixed,,0,defense,MM,1,,kung fu-inspired,Brace the whole body against a committed attack.,,,,,,body guard balance
+diamond_guard,Diamond Guard,guard,uncommon,0,2,TM BM,MM,,000/000/000,030/303/030,fixed,,0,defense,MM,1,,fundamentals,Cover the four cardinal openings.,,,,,,arm guard balance
+gate_closing,Gate Closing,guard,uncommon,0,2,ML MR,TM BM,,000/000/000,202/303/202,fixed,,0,defense,MM,1,,kung fu-inspired,Seal both lateral lanes.,,,,,,arm guard counter
+water_flow,Water Flow,guard,uncommon,0,2,MM,ML MR,BM,000/000/000,111/232/111,fixed,,0,defense,MM,1,,taiji-inspired,Soften the body and keep low transitions available.,,,,,,body guard flow
+swallow_skims_water,Swallow Skims Water,movement,uncommon,0,2,BM,TM,ML MR,000/000/000,111/111/333,fixed,,0,defense,MM,1,,kung fu-inspired,Glide forward close to the ground.,,,,,,footwork evasion flow
+drunken_sway,Drunken Sway,movement,uncommon,0,2,ML MR,TM BM,,000/000/000,212/131/212,fixed,,0,cost,,-1,,drunken boxing-inspired,Shift unpredictably between lines.,,,,,,footwork evasion feint
+lotus_step,Lotus Step,movement,uncommon,0,1,BL BR,TM,MM,000/000/000,000/010/111,fixed,,0,next,,,TR,footwork,Turn lightly around a planted foot.,,,,,,footwork balance flow
+tiger_crouch,Tiger Crouch,form,uncommon,0,2,BM,TM,ML MR,000/000/000,000/121/121,fixed,,0,defense,BM,1,,kung fu-inspired,Coil low and prepare lateral attacks.,,,,,,balance body
+dragon_coils,Dragon Coils,form,uncommon,0,2,MM,BM,TM MM,000/000/000,010/111/010,fixed,,0,defense,MM,1,,kung fu-inspired,Store rotational power for the rest of the round.,,,,,,body balance flow
+heron_balance,Heron Balance,form,uncommon,0,2,TM,BL BR,TL TR,000/000/000,121/010/000,fixed,,0,defense,TM,1,,kung fu-inspired,Balance high while keeping the upper corners available.,,,,,,balance footwork
+empty_stance,Empty Form,form,uncommon,0,1,BM,MM,BM,000/000/000,000/010/010,fixed,,0,next,,,TM,karate-inspired,Keep weight off the lead foot and remain ready to change.,,,,,,balance footwork evasion
+silk_reeling,Silk Reeling,setup,uncommon,0,2,ML MR,TM BM,MM,000/000/000,000/111/000,fixed,,0,defense,MM,1,,taiji-inspired,Maintain a spiral through successive movements.,,,,,,arm flow
+open_the_gate,Open the Gate,setup,uncommon,0,1,MM,ML MM MR,,000/000/000,000/000/000,fixed,,0,next,,,BM,kung fu-inspired,Create a broad opening across the middle.,,,,,,arm feint flow
+find_the_opening,Find the Opening,strike,uncommon,0,2,MM,BM,,000/000/000,000/000/000,synergy_history,,4,target_amount,,1,,fundamentals,Exploit a line made available earlier this round.,,,,,,precision counter
+hidden_blade_hand,Hidden Blade Hand,strike,uncommon,0,2,TL TR,BM,,000/000/000,000/000/000,choose_mask,TL TM TR,4,target_amount,,1,,karate-inspired,Conceal which upper opening the hand will strike.,,,,,,hand-form feint precision
+sweeping_dragon_tail,Sweeping Dragon Tail,strike,rare,0,4,BM BL BR,TM MM,,000/101/535,000/000/000,fixed,,0,attack,BM,1,,kung fu-inspired,Sweep across the entire lower line with sweeping force.,,,,,,sweep footwork power
+heavenly_axe,Heavenly Axe,strike,rare,0,4,TM,BL BR,,090/030/000,000/000/000,fixed,,0,attack,TM,1,,taekwondo-inspired,Commit fully to a crushing downward kick.,,,,,,kick power
+nine_gates_palm,Nine Gates Palm,strike,rare,0,5,MM TM BM,ML MR,,222/252/222,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Spread pressure across every gate before the central strike.,,,,,,palm power precision
+tiger_and_crane,Tiger and Crane,hybrid,rare,0,4,TL TR MM,BM,,303/030/000,222/111/000,fixed,,0,attack,MM,1,,kung fu-inspired,Combine upper-line power with a wing-like guard.,,,,,,hand-form guard power balance
+dragon_ascends,Dragon Ascends,hybrid,rare,0,4,BM TM,ML MR,,040/050/000,000/000/333,fixed,,0,attack,TM,1,,kung fu-inspired,Launch upward through two central levels.,,,,,,kick aerial power
+phoenix_descends,Phoenix Descends,hybrid,rare,0,4,TL TR,BM,,404/030/000,111/010/000,fixed,,0,attack,MM,1,,kung fu-inspired,Fall through the upper flanks with controlled momentum.,,,,,,aerial footwork power
+mountain_falls,Mountain Falls,strike,rare,0,4,MM BM,TM,,000/060/040,000/000/000,fixed,,0,attack,MM,1,,judo-inspired,Bring the opponent's weight down through the center.,,,,,,grapple body power
+hurricane_kick,Hurricane Kick,strike,rare,0,5,ML MR TM,BM,,323/303/000,000/000/000,fixed,,0,cost,,-1,,taekwondo-inspired,Spin through multiple high and middle openings.,,,,,,kick footwork power
+eight_extremes_shoulder,Eight Extremes Shoulder,hybrid,rare,0,3,MM ML MR,TM,,000/151/000,010/232/010,fixed,,0,attack,MM,1,,baji-inspired,Explode from a short distance without losing structure.,,,,,,body guard power
+returning_tide,Returning Tide,hybrid,rare,0,3,BM MM,TM,ML,000/030/020,111/222/111,fixed,,0,round,,,MR,taiji-inspired,Absorb the advance and return it in one motion.,,,,,,palm counter flow guard
+golden_bell,Golden Bell,guard,rare,0,4,MM TM BM,ML MR,,000/000/000,333/353/333,fixed,,0,defense,MM,1,,kung fu-inspired,Form a resilient shell around the entire body.,,,,,,body guard balance
+iron_bridge,Iron Bridge,guard,rare,0,3,BM MM,TL TR,,000/000/000,222/343/222,fixed,,0,defense,BM,1,,kung fu-inspired,Root the stance and connect the entire defensive frame.,,,,,,body guard balance
+willow_bends,Willow Bends,movement,rare,0,3,ML MR BM,TM,BM,000/000/000,222/232/222,fixed,,0,cost,,-1,,taiji-inspired,Yield to pressure while preserving low-line transitions.,,,,,,footwork evasion flow
+eight_trigrams_walk,Eight Trigrams Walk,form,rare,0,3,ML MR,TM BM,TL TR BL BR,000/000/000,111/111/111,fixed,,0,defense,MM,1,,bagua-inspired,Circle through the four corners for the remainder of the round.,,,,,,footwork balance flow
+still_water,Still Water,form,rare,0,3,MM,TM BM,ML MM MR,000/000/000,010/121/010,fixed,,0,defense,MM,1,,taiji-inspired,Remain centered as every middle line becomes available.,,,,,,balance flow
+heaven_and_earth,Heaven and Earth,form,rare,0,3,TM BM,ML MR,TM BM,000/000/000,121/010/121,fixed,,0,round,,,MM,kung fu-inspired,Link the highest and lowest lines through a stable center.,,,,,,balance flow
+unbroken_rhythm,Unbroken Rhythm,setup,rare,0,2,MM,TL TR,ML MR,000/000/000,000/010/000,fixed,,0,next,,,TM,fundamentals,Carry the rhythm of one movement into the next.,,,,,,flow
+empty_mind,Empty Mind,setup,rare,0,2,TM MM,BM,TM MM,000/000/000,000/000/000,fixed,,0,defense,MM,1,,martial philosophy,Commit to no fixed response and stay ready for the centerline.,,,,,,balance feint
+one_inch_punch,One-Inch Punch,strike,rare,0,2,MM,TM BM,,000/060/000,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Release a concentrated burst from almost no distance.,,,,,,fist precision power
+seamless_counter,Seamless Counter,hybrid,rare,0,3,ML MR,BM,,000/000/000,111/232/111,synergy_history,,4,target_amount,,1,,fundamentals,Turn an earlier opening into a guarded counter.,,,,,,counter guard precision
+nine_directions,Nine Directions,strike,rare,0,4,TM MM BM,ML MR,,000/000/000,000/000/000,choose_mask,TL TM TR ML MM MR BL BM BR,8,target_amount,,1,,kung fu-inspired,Commit to one decisive strike in any direction.,,,,,,precision
+iron_fan,Iron Fan,guard,uncommon,0,2,TL TR,ML MR,,000/000/000,323/202/000,fixed,,0,defense,TM,1,,kung fu-inspired,Spread the empty hands like a fan.,,,,,,hand-form arm guard
+bamboo_flex,Bamboo Flex,guard,common,0,1,MM,BM,,000/000/000,010/121/000,fixed,,0,defense,MM,1,,fundamentals,Bend rather than resist a sudden blow.,,,,,,body guard flow
+falling_leaf,Falling Leaf,movement,common,0,1,TL TR,BM,,000/000/000,212/010/000,fixed,,0,next,,,MM,footwork,Drift away from a descending strike.,,,,,,footwork evasion flow
+bow_stance,Bow Form,form,common,0,2,BM,TM,MM,000/000/000,000/020/121,fixed,,0,defense,BM,1,,kung fu-inspired,Extend the stance and direct power through the middle.,,,,,,balance footwork
+tiger_pounces,Tiger Pounces,hybrid,uncommon,0,3,BM MM,TM,,000/303/020,000/010/111,fixed,,0,attack,BM,1,,kung fu-inspired,Spring forward from a rooted crouch.,,,,,,body aerial power
+twin_dragons,Twin Dragons,strike,rare,0,4,ML MR,TM BM,,000/505/000,010/010/000,fixed,,0,attack,MR,1,,kung fu-inspired,Unleash a paired strike against both flanks.,,,,,,palm power
+crane_beak,Crane Beak,strike,common,0,1,TM,ML MR,,000/000/000,000/000/000,choose_mask,TL TM TR,2,target_amount,,1,,kung fu-inspired,Pick one upper opening with a precise hand shape.,,,,,,hand-form precision
+stork_steps,Stork Steps,movement,common,0,1,BM,TL TR,,000/000/000,000/010/222,fixed,,0,defense,BM,1,,footwork,Lift the feet clear of a sweeping attack.,,,,,,footwork aerial evasion
+poised_salute,Poised Salute,setup,common,0,1,MM,TL TM TR,,000/000/000,010/111/000,fixed,,0,defense,MM,1,,wushu-inspired,Learned in the formal schools that recognize your reputation.,5,,,,,balance
+desperate_counter,Desperate Counter,hybrid,common,0,1,MM,MM,,000/202/000,000/020/000,fixed,,0,defense,MM,1,,kung fu-inspired,An unconventional counter learned after a humbling defeat.,,3,,,,counter guard
+presence_of_the_master,Presence of the Master,guard,uncommon,0,2,MM,TL MM BR,,000/000/000,111/111/111,fixed,,0,round,,,MM,wushu-inspired,A composed guard taught only to respected pupils.,7,,,,,guard balance
+fallen_phoenix,Fallen Phoenix,hybrid,uncommon,0,2,BM,TL TM TR,,030/000/000,000/020/121,fixed,,0,attack,TM,1,,kung fu-inspired,A rising combination taught to practitioners rebuilding their standing.,,2,,,,aerial counter body
+imperial_dragon_palm,Imperial Dragon Palm,strike,rare,0,3,TM MM BM,ML MR,,020/060/020,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,A closely guarded form entrusted to renowned martial artists.,9,,,,,palm power
+beggars_last_stand,Beggar’s Last Stand,hybrid,rare,0,3,ML MR,BM,MM,000/303/000,121/121/010,fixed,,0,defense,MM,1,,drunken boxing-inspired,A wandering teacher shares an adaptable form with those who have lost their standing.,,1,,,,counter guard evasion
+rooted_horse_stance,Rooted Horse Stance,stance,common,0,2,BL BR,,,000/000/000,000/000/000,fixed,,0,stance_defense,,,MM,martial arts-inspired,Settle into a rooted position and guard the lower line.,,,ML,,BL BM BR,balance body guard
+crane_watch_stance,Crane Watch Stance,stance,common,0,2,TM,,,000/000/000,000/000/000,fixed,,0,stance_defense,,,MM,martial arts-inspired,Keep a raised guard and await an opening.,,,TM,,TL TM TR,balance guard precision
+tiger_prowl_stance,Tiger Prowl Stance,stance,common,0,2,ML MR,,,000/000/000,000/000/000,fixed,,0,stance_attack,,,MM,martial arts-inspired,Hold pressure on the flanks throughout the fight.,,,MR,ML MR,,balance power
+bow_and_arrow_stance,Bow and Arrow Stance,stance,uncommon,0,2,BM,,,000/000/000,000/000/000,fixed,,0,stance_attack,,,TM,martial arts-inspired,Align the centerline and drive through established openings.,,,MM,MM BM,,balance footwork precision
+willow_root_stance,Willow Root Stance,stance,uncommon,0,2,MM,,,000/000/000,000/000/000,fixed,,0,stance_defense,,,TM,martial arts-inspired,Yield and stay anchored in the middle line.,,,BM,,ML MM MR,balance flow guard
+dragon_spiral_stance,Dragon Spiral Stance,stance,rare,0,3,TM MM,,,000/000/000,000/000/000,fixed,,0,stance_attack,,,BM,martial arts-inspired,A focused posture that amplifies existing high and central strikes.,,,TM,TL TM TR MM,,balance flow power
+iron_mountain_stance,Iron Mountain Stance,stance,rare,0,3,MM BM,,,000/000/000,000/000/000,fixed,,0,stance_defense,,,BM,martial arts-inspired,A fortified position that endures through the entire encounter.,,,MM,,TL TM TR ML MM MR,balance body guard
+left_ridge_hand,Left Ridge Hand,strike,common,0,2,TL TM,MM,,400/000/000,000/000/000,fixed,,0,attack,TL,1,,karate-inspired,A swift arc through the high left opening.,,,,,,hand-form precision
+right_ridge_hand,Right Ridge Hand,strike,common,0,2,TM TR,MM,,004/000/000,000/000/000,fixed,,0,attack,TR,1,,karate-inspired,A swift arc through the high right opening.,,,,,,hand-form precision
+left_scooping_block,Left Scooping Block,guard,common,0,2,BL BM,MM,,000/000/000,000/121/331,fixed,,0,defense,BL,1,,martial arts-inspired,Brush aside a low attack and recover the center.,,,,,,arm guard counter
+right_scooping_block,Right Scooping Block,guard,common,0,2,BM BR,MM,,000/000/000,000/121/133,fixed,,0,defense,BR,1,,martial arts-inspired,Brush aside a low attack and recover the center.,,,,,,arm guard counter
+left_wing_cover,Left Wing Cover,guard,common,0,2,TL ML,BL,,000/000/000,311/311/100,fixed,,0,defense,ML,1,,martial arts-inspired,Raise a protective wing and prepare to descend.,,,,,,arm guard balance
+right_wing_cover,Right Wing Cover,guard,common,0,2,TR MR,BR,,000/000/000,113/113/001,fixed,,0,defense,MR,1,,martial arts-inspired,Raise a protective wing and prepare to descend.,,,,,,arm guard balance
+foot_hook,Foot Hook,strike,common,0,2,BL BM,ML,,000/000/400,000/000/000,fixed,,0,attack,BL,1,,martial arts-inspired,Catch a low opening and turn toward the left flank.,,,,,,sweep footwork grapple
+heel_sweep,Heel Sweep,strike,common,0,2,BM BR,MR,,000/000/013,000/000/000,fixed,,0,attack,BR,1,,martial arts-inspired,Sweep around the low right opening.,,,,,,sweep footwork
+left_rising_backfist,Left Rising Backfist,strike,common,0,2,TM ML,MM,,310/000/000,000/000/000,fixed,,0,attack,TL,1,,martial arts-inspired,A rising strike closes the distance to the center.,,,,,,fist precision
+right_rising_backfist,Right Rising Backfist,strike,common,0,2,TM MR,MM,,013/000/000,000/000/000,fixed,,0,attack,TR,1,,martial arts-inspired,A rising strike closes the distance to the center.,,,,,,fist precision
+crane_lands,Crane Lands,movement,common,0,2,TL TM,BL,,000/000/000,221/111/110,fixed,,0,defense,BL,1,,footwork,Land lightly and leave a low left opening.,,,,,,footwork aerial balance
+swallow_turns,Swallow Turns,movement,common,0,2,TM TR,BR,,000/000/000,122/111/011,fixed,,0,defense,BR,1,,footwork,Turn into a low right opening.,,,,,,footwork evasion flow
+half_moon_guard,Half Moon Guard,guard,common,0,2,TL BL,MM,,000/000/000,210/320/210,fixed,,0,defense,ML,1,,martial arts-inspired,Draw a defensive arc along the left edge.,,,,,,arm guard flow
+turning_parry,Turning Parry,hybrid,common,0,2,TR BR,MM,,000/002/000,012/012/002,fixed,,0,defense,TR,1,,martial arts-inspired,Guide the right-side pressure back toward the center.,,,,,,arm counter guard flow
+vertical_wheel_kick,Vertical Wheel Kick,strike,common,0,3,TM BM,BL BR,,030/010/020,000/000/000,fixed,,0,attack,TM,1,,martial arts-inspired,A broad vertical technique opens the low corners.,,,,,,kick flow
+skipping_guard,Skipping Guard,movement,common,0,2,TM BM,TL TR,,000/000/000,222/010/121,fixed,,0,defense,BM,1,,footwork,A quick shift guards both the high and low lines.,,,,,,footwork guard aerial
+centerline_press,Centerline Press,hybrid,common,0,2,TM BM,MM,,000/030/000,000/020/000,fixed,,0,attack,MM,1,,martial arts-inspired,Maintain pressure while returning to the central line.,,,,,,palm guard precision
+crane_wing_cut,Crane Wing Cut,hybrid,uncommon,0,3,TL TM,BL BR,,420/000/000,110/110/000,fixed,,0,attack,TL,1,,martial arts-inspired,A winglike arc descends into a low combination.,,,,,,arm hand-form guard
+descending_elbow,Descending Elbow,hybrid,uncommon,0,3,TM TR,BL BR,,003/004/000,011/011/000,fixed,,0,attack,MR,1,,martial arts-inspired,A falling strike opens the lower line.,,,,,,arm power guard
+left_side_weave,Left Side Weave,movement,uncommon,0,3,TL ML BL,BL,MM,000/000/000,311/321/310,fixed,,0,defense,ML,1,,footwork,Flow down the left edge and keep a central opening.,,,,,,footwork evasion flow
+right_side_weave,Right Side Weave,movement,uncommon,0,3,TR MR BR,BR,MM,000/000/000,113/123/013,fixed,,0,defense,MR,1,,footwork,Flow down the right edge and keep a central opening.,,,,,,footwork evasion flow
+rising_tiger_palm,Rising Tiger Palm,strike,uncommon,0,3,TM ML,TL BM,,050/200/000,000/000/000,fixed,,0,attack,TM,1,,martial arts-inspired,A rising palm opens the high left and low center.,,,,,,palm power
+returning_crane_palm,Returning Crane Palm,hybrid,uncommon,0,3,TM MR,TR BM,,030/003/000,011/011/000,fixed,,0,attack,MR,1,,martial arts-inspired,A guarded return creates two new lines of attack.,,,,,,palm counter guard
+turning_shield,Turning Shield,guard,uncommon,0,3,TL BL,MM ML,,000/000/000,311/331/311,fixed,,0,defense,BL,1,,martial arts-inspired,A continuous guard creates two middle openings.,,,,,,arm guard flow
+spiral_counter,Spiral Counter,hybrid,uncommon,0,3,TR BR,MM MR,,000/004/000,013/023/011,fixed,,0,attack,MR,1,,martial arts-inspired,A curling return turns right-side pressure into a counter.,,,,,,arm counter flow
+spinning_ridge_hand,Spinning Ridge Hand,strike,uncommon,0,3,TL TM,TR,,025/000/000,000/000/000,fixed,,0,attack,TR,1,,martial arts-inspired,Cross the high line and leave an opening on the right.,,,,,,hand-form footwork power
+spear_hand_return,Spear Hand Return,strike,uncommon,0,2,TM TR,TM,,000/000/000,000/000/000,choose_mask,TM TR MM,4,target_amount,,1,,martial arts-inspired,Find one precise opening before returning to the high line.,,,,,,hand-form precision counter
+moon_over_the_mountain,Moon over the Mountain,hybrid,rare,0,4,TL TM TR,BL,,424/000/000,010/010/222,fixed,,0,attack,TM,1,,martial arts-inspired,Sweep across the high line and settle toward the low left.,,,,,,flow guard power
+twin_elbow_wheel,Twin Elbow Wheel,hybrid,rare,0,4,ML MM MR,TR,,000/353/000,010/121/000,fixed,,0,attack,MM,1,,martial arts-inspired,A powerful central exchange leaves a high right opening.,,,,,,arm power guard
+earth_shaking_sweep,Earth-Shaking Sweep,strike,rare,0,4,BL BM BR,,,000/000/464,000/000/000,fixed,,0,attack,BM,1,,martial arts-inspired,A decisive low finisher closes the sequence.,,,,,,sweep footwork power

@@ -248,6 +248,31 @@ assert.match(t.collection(false),/Synergy overview · 2 designs/);
 assert.match(t.effects('learn:rare:3'),/1 rare, 1 uncommon, 1 common/);
 assert.match(t.effects('learn:uncommon:3'),/1 uncommon, 2 common/);
 assert.match(t.effects('learn:common:3'),/3 common techniques/);
+// Tags describe themes, not combat mechanics; use the same text in rewards
+// and reference catalogues, and don't occupy height on compact hand cards.
+{
+    const tagged={...c,abilities:{tiger:{...ability,tags:['balance','power']},wide:{...c.abilities.wide,tags:['palm','counter']}}};
+    t.set(tagged,s);
+    assert.match(t.cardHTML(tagged.abilities.wide),/Technique tags">Palm · Counter/);
+    assert.doesNotMatch(t.cardHTML(tagged.abilities.wide,{compact:true}),/Technique tags/);
+    assert.match(t.cardHTML(t.actual(s.deck[1])),/Palm · Counter/);
+    assert.match(t.effects('learn:common:3:footwork|kick|sweep'),/3 common techniques · Footwork or Kicks & knees or Sweeps/);
+    assert.match(t.effects('replace:rare:3:palm'),/1 rare, 1 uncommon, 1 common\) · Palm · optionally forget/);
+    const steps={...road,kind:'training',aEffects:'learn:common:3:footwork|kick|sweep'};
+    assert.match(t.roadCard(steps,true),/Footwork or Kicks &amp; knees or Sweeps/);
+    const initial=t.collection(false);
+    assert.match(initial,/id="tag" aria-label="tags"/);
+    assert.match(initial,/value="palm"/);
+    vm.runInContext("filter.tag='palm'",ctx);
+    assert.match(t.collection(false),/1 shown/);
+    assert.doesNotMatch(t.collection(false),/Tiger Prowl Stance/);
+    assert.match(t.collection(true),/2 shown/);
+    vm.runInContext("filter.tag='all';filter.q='counter'",ctx);
+    assert.match(t.collection(false),/1 shown/);
+    vm.runInContext("filter.q=''",ctx);
+    t.set(c,s);
+}
+
 c.items.trousers={...boots,id:'trousers',slot:'pants',handSize:1,maxEnergy:0,travelHeal:0};
 s.equipped.pants='trousers';s.inventory=['boots','trousers'];
 assert.match(t.equipment(),/Cards per round<\/small><strong>7/);

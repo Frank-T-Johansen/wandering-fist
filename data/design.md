@@ -334,6 +334,7 @@ The files are UTF-8, comma-separated, with a single header line. Use a proper CS
 |---|---|
 | `id`, `name` | Stable key and display name |
 | `category` | `strike`, `guard`, `movement`, `form`, `stance`, `setup`, `hybrid` |
+| `tags` | One or more unique space-separated thematic tags: `aerial arm balance body counter evasion feint fist flow footwork grapple guard hand-form kick palm power precision sweep`. Kick includes knee strikes; hand-form includes claws, chops and other shaped-hand techniques. Tags are independent of category. |
 | `rarity` | `starter`, `common`, `uncommon`, `rare` |
 | `starter_copies` | Number of copies initially in player deck (zero otherwise) |
 | `cost` | Base energy (1–5) |
@@ -423,11 +424,15 @@ Effects are semicolon-separated and applied in listed order. Each token has colo
 | `face:2` / `face:-1` | Adjust Face, clamp 0–10 |
 | `heal:6` | Restore up to 6 vitality, capped at maximum |
 | `learn:common:3` | Choose up to one card from three distinct common offers |
+| `learn:common:3:footwork\|kick\|sweep` | Only offer designs with **any** of the listed tags (OR), preserving the standard rarity mix and current Face eligibility |
+| `replace:uncommon:3:counter` | Themed learning plus the usual optional removal after accepting a new technique |
 | `learn_named:somersault_kick` | Offer the exact design ID |
 | `upgrade:1` | Offer one eligible card upgrade |
 | `remove:1` | Offer one card removal, respecting minimum deck size |
 | `shop:roadside` | Open the shop menu for that profile, including one random item |
 | `item:focus_wraps` | Receive the specified unique equipment design |
+
+Tagged learning effects require sufficient matching, Face-eligible designs in each requested rarity at every Face value (0–10). Catalogue startup rejects unknown/duplicate tags and undersized pools, rather than substituting unrelated techniques or inflating rarity. Untagged, named and existing category-specific rewards continue to work. Tags never change combat rules, energy or synergy.
 
 Empty effect string = no effect. Learning, upgrading and removal are optional; gold, Face and healing adjustments apply automatically. The current file only uses one upgrade/removal per effect, but the numeric field allows extension. If an upgrade or removal is impossible, skip that effect without compensation (except shops, which never charge for unavailable services). The travel fee and effects are separate; do not deduct an entry cost twice.
 

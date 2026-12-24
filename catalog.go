@@ -152,10 +152,45 @@ func (r FaceRequirement) label() string {
 	}
 }
 
+// Technique tags describe themes independently of mechanical card categories.
+// Keep this vocabulary shared by catalogue validation and reward filters.
+var techniqueTags = []string{
+	"aerial", "arm", "balance", "body", "counter", "evasion", "feint", "fist",
+	"flow", "footwork", "grapple", "guard", "hand-form", "kick", "palm",
+	"power", "precision", "sweep",
+}
+
+func parseTechniqueTags(raw, separator string) ([]string, error) {
+	tags := strings.Fields(raw)
+	if separator != "" {
+		tags = strings.Split(raw, separator)
+	}
+	if len(tags) == 0 {
+		return nil, fmt.Errorf("missing technique tags")
+	}
+	seen := map[string]bool{}
+	for _, tag := range tags {
+		if !contains(techniqueTags, tag) || seen[tag] {
+			return nil, fmt.Errorf("unknown or repeated technique tag %q", tag)
+		}
+		seen[tag] = true
+	}
+	return tags, nil
+}
+
+// A themed reward accepts any listed tag (OR), not all of them.
+func (a Ability) matchesTags(tags []string) bool {
+	for _, tag := range tags {
+		if contains(a.Tags, tag) { return true }
+	}
+	return false
+}
+
 type Ability struct {
 	ID            string          `json:"id"`
 	Name          string          `json:"name"`
 	Category      string          `json:"category"`
+	Tags          []string        `json:"tags"`
 	Rarity        string          `json:"rarity"`
 	Starter       int             `json:"starter"`
 	Cost          int             `json:"cost"`
@@ -300,6 +335,8 @@ func loadCatalog() (c *Catalog, err error) {
 			*p = v
 		}
 		var e error
+		a.Tags, e = parseTechniqueTags(m["tags"], "")
+		if e != nil { return e }
 		a.LearnFace, e = parseFaceRequirement(m, "")
 		if e != nil {
 			return e

@@ -722,12 +722,26 @@ func (c *Catalog) validateEffect(t string) error {
 			return bad
 		}
 	case "learn","replace":
-		if len(p) != 3 || !contains([]string{"common", "uncommon", "rare"}, p[1]) {
+		if (len(p) != 3 && len(p) != 4) || !contains([]string{"common", "uncommon", "rare"}, p[1]) {
 			return bad
 		}
 		n, e := strconv.Atoi(p[2])
 		if e != nil || n < 1 {
 			return bad
+		}
+		if len(p) == 4 {
+			tags, err := parseTechniqueTags(p[3], "|")
+			if err != nil { return fmt.Errorf("%s: %w", t, err) }
+			// Require enough distinct, learnable matches at each possible Face.
+			// This prevents empty paid lessons, accidental off-theme fallbacks
+			// and silently inflated rarities when authoring a new encounter.
+			for face := 0; face <= 10; face++ {
+				for _, tier := range rewardTiers(p[1], n) {
+					if len(c.taggedCandidates(tier.rarity, tags, face)) < tier.count {
+						return fmt.Errorf("%s: insufficient %s matches at Face %d", t, tier.rarity, face)
+					}
+				}
+			}
 		}
 	case "learn_special":
 		if len(p)!=3 || !contains([]string{"strike","guard","movement","hybrid","form","setup","stance"},p[1]) { return bad }
@@ -758,19 +772,49 @@ func (c *Catalog) sample(s *Run, rarity string, n int) []string {
 	return ids[:min(n, len(ids))]
 }
 // A reward's rarity is its highest tier, not the rarity of all its choices.
-// Shops continue to use their own existing rarity distributions.
-func (c *Catalog) rewardOffers(s *Run, rarity string, n int) []string {
-	offers := []string{}
-	if n <= 0 { return offers }
+type rewardTier struct {
+	rarity string
+	count int
+}
+
+func rewardTiers(rarity string, n int) []rewardTier {
+	tiers := []rewardTier{}
+	if n <= 0 { return tiers }
 	if rarity == "rare" {
-		offers = append(offers, c.sample(s, "rare", 1)...)
+		tiers = append(tiers, rewardTier{"rare", 1})
 		n--
 	}
 	if n > 0 && (rarity == "rare" || rarity == "uncommon") {
-		offers = append(offers, c.sample(s, "uncommon", 1)...)
+		tiers = append(tiers, rewardTier{"uncommon", 1})
 		n--
 	}
-	if n > 0 { offers = append(offers, c.sample(s, "common", n)...) }
+	if n > 0 { tiers = append(tiers, rewardTier{"common", n}) }
+	return tiers
+}
+
+func (c *Catalog) taggedCandidates(rarity string, tags []string, face int) []string {
+	ids := []string{}
+	for _, id := range c.AbilityOrder {
+		a := c.Abilities[id]
+		if a.Rarity == rarity && a.matchesTags(tags) && a.LearnFace.allows(face) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func (c *Catalog) rewardOffers(s *Run, rarity string, n int, tags []string) []string {
+	offers := []string{}
+	for _, tier := range rewardTiers(rarity, n) {
+		if len(tags) == 0 {
+			// Preserve the original unfiltered and shop reward behaviour.
+			offers = append(offers, c.sample(s, tier.rarity, tier.count)...)
+			continue
+		}
+		ids := c.taggedCandidates(tier.rarity, tags, s.Face)
+		s.rng().Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
+		offers = append(offers, ids[:min(tier.count, len(ids))]...)
+	}
 	return offers
 }
 func (c *Catalog) effects(s *Run, fx string) error {
@@ -799,7 +843,17 @@ func (c *Catalog) advanceEffects(s *Run) error {
 		case "learn","replace","learn_special":
 			k, _ := strconv.Atoi(p[2])
 			var offers []string
-			if p[0]=="learn_special" { offers=c.specialOffers(s,p[1],k) } else { offers=c.rewardOffers(s,p[1],k) }
+			if p[0] == "learn_special" {
+				offers = c.specialOffers(s, p[1], k)
+			} else {
+				var tags []string
+				if len(p) == 4 {
+					var err error
+					tags, err = parseTechniqueTags(p[3], "|")
+					if err != nil { return err }
+				}
+				offers = c.rewardOffers(s, p[1], k, tags)
+			}
 			s.Reward = &Reward{Kind:"learn", Offers:offers, Count:1, ForgetAfter:p[0]=="replace"}
 			s.Phase = "reward"
 			return nil

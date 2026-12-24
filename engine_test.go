@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"math/rand"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -1132,4 +1134,99 @@ func TestConditionalStanceDefense(t *testing.T) {
 	if p.effectiveDefense() != (Grid{0,0,0,0,0,0,3,4,2}) { t.Fatal("old defense bonus survived replacement",p.effectiveDefense()) }
 	p.applyStance(stance)
 	if p.effectiveDefense() != (Grid{0,0,0,0,0,0,4,5,3}) { t.Fatal("existing defense did not activate stance",p.effectiveDefense()) }
+}
+
+func TestThemedTechniqueRewards(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range c.AbilityOrder {
+		a := c.Abilities[id]
+		if len(a.Tags)==0 || !reflect.DeepEqual(a.Tags, a.upgraded().Tags) {
+			t.Fatal("missing tags or lost tags on refinement", id)
+		}
+	}
+	for _, fx := range []string{
+		"learn:common:3:unknown", "learn:common:3:", "learn:common:3:kick|kick",
+		"learn:common:3:feint", "learn:starter:3:footwork", "learn:common:3:kick:extra",
+	} {
+		if c.validateEffect(fx)==nil { t.Fatal("invalid themed effect accepted", fx) }
+	}
+
+	// Exercise every themed encounter reward across all Face levels and
+	// seeds, including the highest rarity, uniqueness and named themes.
+	tested := 0
+	for _, e := range c.Encounters {
+		for _, effects := range []string{e.AEffects,e.BEffects,e.Loss} {
+			for _, fx := range splitEffects(effects) {
+				p := strings.Split(fx, ":")
+				if len(p)!=4 || (p[0]!="learn" && p[0]!="replace") { continue }
+				tested++
+				tags, err := parseTechniqueTags(p[3], "|")
+				if err!=nil { t.Fatal(err) }
+				n, err := strconv.Atoi(p[2])
+				if err!=nil { t.Fatal(err) }
+				expected := []string{}
+				// Independent expectation, not the engine's rewardTiers.
+				if p[1]=="rare" && n>0 { expected=append(expected,"rare") }
+				if p[1]!="common" && len(expected)<n { expected=append(expected,"uncommon") }
+				for len(expected)<n { expected=append(expected,"common") }
+				for face:=0; face<=10; face++ {
+					for seed:=int64(0); seed<8; seed++ {
+						s:=c.newRun(seed)
+						s.Face=face
+						if err:=c.effects(s,fx);err!=nil { t.Fatal(e.ID,fx,err) }
+						if s.Reward==nil || len(s.Reward.Offers)!=n { t.Fatal(e.ID,fx,s.Reward) }
+						seen:=map[string]bool{}
+						for i,id:=range s.Reward.Offers {
+							a:=c.Abilities[id]
+							if seen[id] || a.Rarity!=expected[i] || !a.matchesTags(tags) || !a.LearnFace.allows(face) {
+								t.Fatal(e.ID,fx,face,id,s.Reward)
+							}
+							seen[id]=true
+						}
+					}
+				}
+			}
+		}
+	}
+	if tested!=27 { t.Fatal("themed encounter count",tested) }
+	// Stone Steps through the real road action; the rest alternative and
+	// saved rewards keep their normal behaviour. An off-pool card is illegal.
+	s:=c.newRun(10)
+	s.Roads=[]string{"stone_steps"}
+	if err:=c.encounter(s,"stone_steps","a");err!=nil { t.Fatal(err) }
+	if s.Phase!="reward" || len(s.Reward.Offers)!=3 { t.Fatal(s.Reward) }
+	for _,id:=range s.Reward.Offers {
+		if a:=c.Abilities[id]; a.Rarity!="common" || !a.matchesTags([]string{"footwork","kick","sweep"}) {
+			t.Fatal("non-footwork Stone Steps reward",id)
+		}
+	}
+	before:=undoSnapshot(t,s)
+	if err:=c.reward(s,Action{Ability:"hammer_fist"});err==nil || undoSnapshot(t,s)!=before {
+		t.Fatal("accepted unoffered technique")
+	}
+	id:=s.Reward.Offers[0]
+	if err:=c.reward(s,Action{Ability:id});err!=nil || s.Phase!="aftermath" || s.Deck[len(s.Deck)-1].Ability!=id {
+		t.Fatal("themed reward did not finish encounter",err)
+	}
+	s=c.newRun(10)
+	s.Roads=[]string{"stone_steps"}
+	s.Vitality=10
+	if err:=c.encounter(s,"stone_steps","b");err!=nil || s.Phase!="aftermath" || s.Vitality!=14 {
+		t.Fatal("Stone Steps rest changed",err,s.Vitality)
+	}
+	s=c.newRun(11)
+	if err:=c.effects(s,"replace:uncommon:3:counter");err!=nil || !s.Reward.ForgetAfter {
+		t.Fatal("themed replacement offer",err)
+	}
+	if err:=c.reward(s,Action{Ability:s.Reward.Offers[0]});err!=nil || s.Reward.Kind!="remove" {
+		t.Fatal("themed replacement removal",err)
+	}
+	// Already-issued (legacy/unfiltered) choices are grandfathered.
+	s=c.newRun(12)
+	s.Encounter="stone_steps"
+	s.Phase="reward"
+	s.Reward=&Reward{Kind:"learn",Offers:[]string{"hammer_fist"},Count:1}
+	if err:=c.reward(s,Action{Ability:"hammer_fist"});err!=nil {
+		t.Fatal("old offered reward rejected",err)
+	}
 }

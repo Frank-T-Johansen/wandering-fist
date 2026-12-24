@@ -12,7 +12,7 @@ for line in lines:
     if line.startswith(("//", "#")) or "|" not in line:
         continue
     source, *translations = line.split("|")
-    assert len(translations) == 7 and all(translations), source
+    assert len(translations) == 8 and all(translations), source
     assert source not in rows, source
     rows[source] = translations
     for translation in translations:
@@ -40,7 +40,7 @@ pairs = re.findall(r"title:'([^']+)',text:'([^']+)'", steps)
 assert len(pairs) == 21
 for title, message in pairs:
     assert title in rows and message in rows, title
-print(f"{len(rows)} translation keys with seven translations and all 21 tutorial topics covered")
+print(f"{len(rows)} translation keys with eight translations and all 21 tutorial topics covered")
 
 # Every static text node in the full Rules and About reference must have a
 # dictionary row, even if split around links, emphasis or other markup.

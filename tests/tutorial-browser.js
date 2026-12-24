@@ -76,6 +76,10 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await languages.inputValue(),'ja');
         await languages.selectOption('nb');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Reise');
+        await languages.selectOption('fr');
+        assert.equal(await page.locator('#game-title').textContent(),'Le Poing errant');
+        assert.equal(await page.locator('[data-view="game"]').textContent(),'Voyage');
+        assert.equal(await page.locator('html').getAttribute('lang'),'fr');
         await languages.selectOption('en');
         assert.equal(posts.length,0);
         assert.match((await context.cookies()).find(c=>c.name==='wf_tutorial').value,/^v1\.welcome$/);

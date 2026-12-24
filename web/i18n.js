@@ -2,14 +2,14 @@
    remain in their original format. English is always the fallback. */
 'use strict';
 const WF_I18N = (()=>{
-  const languages = Object.freeze({en:'English','zh-CN':'简体中文',ja:'日本語',ko:'한국어',es:'Español',de:'Deutsch',it:'Italiano','nb':'Norsk (bokmål)'});
+  const languages = Object.freeze({en:'English','zh-CN':'简体中文',ja:'日本語',ko:'한국어',es:'Español',de:'Deutsch',it:'Italiano','nb':'Norsk (bokmål)',fr:'Français'});
   const codes = Object.keys(languages).slice(1);
   const key='wandering-fist-language';
   const exact=new Map(), folded=new Map(), patterns=[];
   const valid=code=>Object.prototype.hasOwnProperty.call(languages,code);
   const escapeRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   // The data script is local, versioned and checked by tests. Every row has
-  // all seven translations or an empty cell (intentional English fallback).
+  // all eight translations or an empty cell (intentional English fallback).
   for(const line of (globalThis.WF_LOCALE_ROWS||'').split('\n')){
     if(!line.trim()||line.startsWith('#'))continue;
     const [source,...values]=line.split('|');
@@ -105,7 +105,8 @@ const WF_I18N = (()=>{
     es:['SI','SC','SD','MI','MC','MD','II','IC','ID'],
     de:['OL','OM','OR','ML','MM','MR','UL','UM','UR'],
     it:['AS','AC','AD','MS','MC','MD','BS','BC','BD'],
-    nb:['ØV','ØM','ØH','MV','MM','MH','NV','NM','NH']
+    nb:['ØV','ØM','ØH','MV','MM','MH','NV','NM','NH'],
+    fr:['HG','HM','HD','MG','MM','MD','BG','BM','BD']
   };
   const zonePattern=/\b(TL|TM|TR|ML|MM|MR|BL|BM|BR)\b/g;
   function zoneName(id){return translate(zoneNames[id]||id);}

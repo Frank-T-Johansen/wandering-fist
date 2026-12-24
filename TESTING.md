@@ -440,3 +440,22 @@ is not available in the current build environment).
   compiler was available here. This patch changes presentation only.
 - Translations are initial AI-assisted translations, not native-speaker-reviewed;
   unrecognized runtime/server text retains its English fallback.
+
+## v0.4.16 — French
+
+Added French translations to all 1,465 existing dictionary keys, preserving
+the other eight locales, stable English keys, and every numeric placeholder.
+Includes card names and flavour text, encounter choices, equipment, dynamic
+rewards, the full Rules and About reference, and all 21 tutorial topics.
+French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
+
+- `node tests/i18n-unit.js`: passed for all nine locales, including French
+  browser language (fr-FR, fr-CA), saved language preference, localized
+  title, sample text and zone labels.
+- `python3 tests/locale-catalog.py`: passed, all 1,465 rows have eight
+  translations, with complete catalogue, Rules, About and tutorial coverage.
+- `node tests/frontend-unit.js`, `node tests/tutorial-unit.js`,
+  `python3 tests/gear-catalog.py`: passed.
+- JS syntax checks passed. Browser regression includes the French selector
+  and title; no runnable Chromium or Go compiler was available here.
+  Translations are AI-assisted and not reviewed by native speakers.

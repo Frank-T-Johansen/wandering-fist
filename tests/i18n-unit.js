@@ -9,16 +9,18 @@ function load(languages=['en-US'],saved={},blocked=false){
     vm.runInContext(data+'\n'+source+'\nthis.i18n=WF_I18N;',context);
     return context.i18n;
 }
-const i18n=load(),codes=['en','zh-CN','ja','ko','es','de','it','nb'];
+const i18n=load(),codes=['en','zh-CN','ja','ko','es','de','it','nb','fr'];
 assert.deepEqual(Object.keys(i18n.languages),codes);
 assert.equal(i18n.get(),'en');
-for(const [preference,expected] of [['zh-TW','zh-CN'],['ja-JP','ja'],['ko-KR','ko'],['es-MX','es'],['de-AT','de'],['it-IT','it'],['no-NO','nb'],['nn-NO','nb'],['nb-NO','nb'],['fr-FR','en']]){
+for(const [preference,expected] of [['zh-TW','zh-CN'],['ja-JP','ja'],['ko-KR','ko'],['es-MX','es'],['de-AT','de'],['it-IT','it'],['no-NO','nb'],['nn-NO','nb'],['nb-NO','nb'],['fr-FR','fr'],['fr-CA','fr'],['nl-NL','en']]){
     assert.equal(load([preference]).get(),expected);
 }
-assert.equal(load(['fr-FR','de-DE']).get(),'de');
+assert.equal(load(['nl-NL','de-DE']).get(),'de');
 const prefs={};
 assert.equal(load(['ja'],prefs).set('nb'),true);
 assert.equal(load(['ja'],prefs).get(),'nb');
+assert.equal(load(['en'],prefs).set('fr'),true);
+assert.equal(load(['ja'],prefs).get(),'fr');
 assert.equal(load(['ja'],{'wandering-fist-language':'invalid'}).get(),'ja');
 assert.equal(i18n.set('unsupported'),false);
 const blocked=load(['en'],{},true);
@@ -109,3 +111,17 @@ function domCase(locale){
 }
 for(const code of codes)domCase(code);
 console.log('Compound rewards, travel progress, card flavour, titles, unchanged digits and localized zone hover checks passed.');
+
+// French has the same complete display coverage and stable zone IDs.
+i18n.set('fr');
+assert.equal(t('The Wandering Fist'),'Le Poing errant');
+assert.equal(t('Journey'),'Voyage');
+assert.equal(t("Raise the forearm over the brow."),'Levez l’avant-bras au-dessus du front.');
+assert.equal(t(regressions[0]),'Recevoir Gilet de respiration (1 armure · à usure · +1 régénération d’énergie)');
+assert.equal(t(regressions[4]),'Rencontre 8 sur 16 dans ce chapitre. Choisissez une destination ; les chemins non choisis pourront réapparaître.');
+assert.equal(t('Zone abbreviations'),'Abréviations des zones');
+assert.equal(i18n.zoneLabel('TR'),'HD');
+assert.equal(i18n.zoneName('TR'),'En haut à droite');
+assert.equal(i18n.zoneLabel('BR'),'BD');
+assert.equal(i18n.zoneLabel('TL'),'HG');
+console.log('French browser locale, persisted selection, game title, examples and French zone labels passed.');

@@ -15,7 +15,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.23 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.24 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -270,7 +270,9 @@ function equipmentServices(sh){
       const upgrade=armorRefinement(i),refined=arr(state.refinedItems).includes(i.id),serviceUsed=used.includes('refine_item');
       if(upgrade)buttons.push(`<p class="gear-refinement">${refined?'Refined':'Armor upgrade'} · ${esc(zoneNames[upgrade.zone])}: <strong>${upgrade.before} → ${upgrade.after}</strong></p>`);
       const label=refined?'Armor already refined':!upgrade?'No armor to refine':serviceUsed?'Refinement used this visit':`Refine armor · ${price(6)} gold`;
-      buttons.push(action(label,'shop',{choice:'refine_item',item:i.id},serviceUsed||refined||!upgrade||state.gold<price(6),'secondary'));
+      // Mark a genuinely refinable item, even if the player cannot afford it yet.
+      const hint=upgrade&&!refined&&!serviceUsed?{'tutorial-refine':'true'}:{};
+      buttons.push(action(label,'shop',{choice:'refine_item',item:i.id,...hint},serviceUsed||refined||!upgrade||state.gold<price(6),'secondary'));
     }
     return itemCard(i,`<div class="gear-services">${buttons.join('')}</div>`,equipped);
   }).join('')}</div>`;
@@ -584,6 +586,10 @@ const tutorialSteps=[
     title:'Forget a technique',text:'Removing an unwanted card makes your favourite techniques more likely to appear. You may keep the card instead; your deck must retain at least eight.'},
   {id:'shop',when:()=>tutorialGame('shop'),target:'#app .services',
     title:'Visit a shop',text:'Spend gold on techniques, equipment, refinement, removal or healing. Each offer is limited per visit. Face 6 or higher grants a gold discount. You can leave at any time.'},
+  {id:'shop-refine',when:()=>tutorialGame('shop'),target:'#app [data-tutorial-refine]',
+    title:'Refine your armor',text:'At shops offering armor refinement, improve an owned piece of equipment for gold. The upgrade line shows which zone gains 1 armor. Each item can be refined once, and you can use this service once per visit.'},
+  {id:'shop-leave',when:()=>tutorialGame('shop'),target:'#app [data-action="shop"][data-choice="leave"]',
+    title:'Continue your journey',text:'When you are finished shopping, press Leave shop to continue your journey. You do not need to buy anything.'},
   {id:'deck',when:()=>view==='deck'&&!!state,target:'#app .filters',
     title:'Review your deck',text:'Inspect your techniques, refinements and tags here. Search or filter without changing your deck. The synergy grids at the bottom show which zones your deck uses and supplies.'},
   {id:'equipment',when:()=>view==='gear'&&!!state,target:'#app .gear-slots',

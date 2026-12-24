@@ -37,10 +37,10 @@ for filename, fields in (
 app = (root / "web/app.js").read_text()
 steps = app.split("const tutorialSteps=[", 1)[1].split("const tutorialIDs=", 1)[0]
 pairs = re.findall(r"title:'([^']+)',text:'([^']+)'", steps)
-assert len(pairs) == 21
+assert len(pairs) == 23
 for title, message in pairs:
     assert title in rows and message in rows, title
-print(f"{len(rows)} translation keys with eight translations and all 21 tutorial topics covered")
+print(f"{len(rows)} translation keys with eight translations and all {len(pairs)} tutorial topics covered")
 
 # Every static text node in the full Rules and About reference must have a
 # dictionary row, even if split around links, emphasis or other markup.

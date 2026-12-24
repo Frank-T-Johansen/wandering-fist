@@ -11,7 +11,7 @@
     wf_port: 8080
     # Public deployment is the default. Use -e wf_https=false for local testing.
     wf_https: true
-    wf_https_domain: wander.ymera.com
+    # wf_https_domain must be supplied in the private inventory or via -e.
     wf_acme_email: ''
     wf_acme_webroot: /var/www/html/wandering-fist-acme
     wf_nginx_ipv6: "{{ (ansible_all_ipv6_addresses | default([]) | length) > 0 }}"
@@ -99,7 +99,7 @@
     - name: Verify deployment parameters
       ansible.builtin.assert:
         that:
-          - ansible_distribution in ['Fedora', 'Debian', 'Ubuntu']
+          - ansible_distribution in ['Debian', 'Ubuntu', 'Fedora', 'RedHat', 'Rocky', 'AlmaLinux', 'CentOS']
           - ansible_service_mgr == 'systemd'
           - wf_port | int >= 1024
           - wf_port | int <= 65535
@@ -108,12 +108,12 @@
           - not (wf_https | bool) or wf_listen_host == '127.0.0.1'
           - not (wf_https | bool) or not (wf_allow_remote_http | bool)
           - not (wf_https | bool) or wf_secure_cookie | bool
-          - not (wf_https | bool) or wf_https_domain is match('^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:[.][a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$')
+          - not (wf_https | bool) or (wf_https_domain | default('')) is match('^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:[.][a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$')
           - wf_acme_webroot == '/var/www/html/wandering-fist-acme'
           - wf_user is match('^[a-z_][a-z0-9_-]*$')
           - wf_root == '/opt/wandering-fist'
           - wf_state == '/var/lib/wandering-fist'
-        fail_msg: Use a systemd-based Fedora, Debian or Ubuntu host. HTTPS requires a loopback-only Go listener, secure cookies and a valid DNS hostname. Remote HTTP binding requires explicit opt-in with HTTPS disabled.
+        fail_msg: Use a supported systemd-based Debian, Ubuntu, Fedora or RHEL-compatible host. HTTPS requires wf_https_domain in your inventory or extra vars, a loopback-only Go listener and secure cookies. Remote HTTP binding requires explicit opt-in with HTTPS disabled.
   tasks:
     - name: Install compiler (Debian or Ubuntu)
       ansible.builtin.apt:
@@ -124,11 +124,11 @@
         cache_valid_time: 3600
       when: ansible_os_family == 'Debian'
 
-    - name: Install compiler (Fedora)
+    - name: Install compiler (Fedora or RHEL-compatible)
       ansible.builtin.dnf:
         name: golang
         state: present
-      when: ansible_distribution == 'Fedora'
+      when: ansible_os_family == 'RedHat'
 
     - name: Check Go version
       ansible.builtin.command: go version

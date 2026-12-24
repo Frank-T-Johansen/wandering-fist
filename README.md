@@ -1,6 +1,8 @@
-# The Wandering Fist — browser prototype v0.4.23
+# The Wandering Fist — browser prototype v0.4.24
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
+
+**[Play online](https://wander.ymera.com/)** · **[Self-hosting and installation](INSTALL.md)** · **[Testing](TESTING.md)**
 
 ## Title screen
 
@@ -90,7 +92,7 @@ or server-side translation service are required. Translation checks:
 
 ## Guided tutorial
 
-First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tutorial** dismisses the entire tour. The About page has **Reset tutorial**, which restarts the hints without altering the saved journey. Progress is stored in a separate, one-year first-party cookie, not in the game save; when cookies are disabled, hints are remembered for the current page only.
+First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tutorial** dismisses the entire tour. The About page has **Reset tutorial**, which restarts the hints without altering the saved journey. Progress is stored in a separate, one-year first-party cookie, not in the game save; when cookies are disabled, hints are remembered for the current page only. The shop tour points to Leave shop and introduces armor refinement when you have equipment that can be improved at the current shop.
 
 ## Architecture
 
@@ -100,93 +102,14 @@ First-time players receive contextual, one-at-a-time hints pointing to the relev
 - **systemd** service under a non-login, unprivileged account; Ansible installs and builds on the target (no precompiled binary or architecture dependency).
 - The API is deliberately small: `GET /api/catalog`, `GET /api/state`, `POST /api/action`, `GET /healthz`. The backend validates legal moves and costs; the browser calculates previews only. Revision checks reject actions from stale tabs.
 
-## 1. Deploy using Ansible
+## Self-hosting
 
-### Default: deploy from WSL to wander.ymera.com
+See [INSTALL.md](INSTALL.md) for instructions for deploying on Linux with
+Ansible, setting up HTTPS, configuring your own host and account, and operating
+or updating the service. The installer builds and tests Go on the target;
+there is no Go or Node.js requirement on the Ansible controller.
 
-The bundled inventory in `ansible/inventory.remote.ini` targets `ftj@wander.ymera.com` over normal OpenSSH. No key filename, passwords or GitHub credentials are embedded; use your existing WSL SSH configuration/agent. Host key verification remains enabled.
-
-Prerequisites:
-
-- A maintained systemd-based Fedora, Debian 12+ or Ubuntu 24.04+ VM with SSH, Python 3 and a user with sudo privileges.
-- DNS for `wander.ymera.com` must resolve to the VM's public IP. If an AAAA record exists, it must resolve to working public IPv6 on this VM.
-- Allow inbound TCP ports 80 (Let's Encrypt HTTP-01 challenge and HTTPS redirect) and 443 (HTTPS). Close the old public port 8080 rule; it is no longer needed. SSH access must remain available.
-- Egress HTTPS and DNS must work for package installation and ACME.
-- Ports 80/443 must be available to Nginx. The installer does not provision your DNS or modify host/cloud firewall rules; it does not replace existing unrelated virtual hosts.
-
-Keep the project in your WSL Linux home directory and install Ansible there if not already present. From the repository root:
-
-```bash
-ssh ftj@wander.ymera.com
-# Exit the SSH session; continue on WSL:
-ansible wandering_fist -m ping
-ansible-playbook ansible/install.yml
-```
-
-Use `-K` if remote sudo requires a password or `-k` if SSH actually requires a login password. There is no need to manually copy the source tree or use GitHub from the target server. The playbook transfers source files, runs Go tests, validates the embedded catalog, builds and starts the service, installs Nginx and Certbot, requests/reuses a public Let's Encrypt certificate, and verifies the HTTPS endpoint locally with full certificate/hostname validation. Re-running preserves saves and avoids unnecessary issuance.
-
-Open **https://wander.ymera.com/** from a browser. The Go application listens exclusively on 127.0.0.1:8080; the Nginx virtual host listens on 80/443. The HTTP virtual host exposes only ACME challenge files and an HTTPS redirect; before the certificate exists, ordinary HTTP requests receive 503. The application sets Secure, HttpOnly and SameSite cookies and HSTS in HTTPS mode. Nginx uses TLS 1.2/1.3, per-IP rate and concurrent-request limits, size and timeout limits. On Fedora with SELinux enabled, the playbook enables the documented web-server network-connect boolean for proxying and restores the webroot's standard labels; it does not disable SELinux.
-
-Certbot generates and stores the private key on the VM under `/etc/letsencrypt`; it never transfers the key to your workstation. By default registration uses Certbot's no-email option because no contact address is specified. To register with a contact email on initial issuance, supply:
-
-```bash
-ansible-playbook ansible/install.yml -e wf_acme_email=YOUR_EMAIL
-```
-
-The renewer uses the installed distribution Certbot systemd timer, or a dedicated twice-daily timer if no packaged timer exists. An executable deploy hook validates and reloads Nginx after this site's certificate renews. Keep port 80 open and verify renewal after initial deployment:
-
-```bash
-ssh ftj@wander.ymera.com
-sudo certbot certificates
-sudo certbot renew --cert-name wander.ymera.com --dry-run
-systemctl list-timers --all | grep certbot
-```
-
-Check the external service from WSL with `curl -fsS https://wander.ymera.com/healthz`. If the initial issuance fails, check DNS, the cloud and host firewalls, Nginx logs and any existing port-80 service. Correct the issue before rerunning; repeated failed requests can hit ACME rate limits.
-
-### Optional: install on another remote host
-
-Copy `ansible/inventory.ini.example` to `ansible/inventory.ini`, edit host/user, and run with an explicit inventory and the desired public DNS name:
-
-```bash
-ansible-playbook -i ansible/inventory.ini ansible/install.yml \
-  -e wf_https_domain=game.example.org -e wf_acme_email=YOUR_EMAIL
-```
-
-### Optional: local-only test deployment
-
-For a **separate, fresh test VM**, explicitly select the original localhost inventory and disable automated HTTPS:
-
-```bash
-ansible-playbook -i ansible/inventory.local.ini ansible/install.yml \
-  -e wf_https=false
-```
-
-This reverts to loopback cleartext HTTP for local testing. A trusted LAN test can additionally use `-e wf_listen_host=0.0.0.0 -e wf_allow_remote_http=true`. Do not use cleartext public hosting. Disabling HTTPS on a previously deployed public server will not uninstall its existing Nginx configuration or renewal timer; this option is for fresh test environments or separately managed proxies. An existing HTTPS proxy can use `-e wf_https=false -e wf_secure_cookie=true` with the loopback backend.
-
-**Security boundary:** the game is still an anonymous prototype, without user authentication or saved-game quotas. HTTPS protects traffic; it does not constitute an application security audit. Rate limiting helps against basic abuse but does not guarantee availability. Monitor disk use, keep packages patched and back up saves.
-
-## 2. Operating the service
-
-```bash
-sudo systemctl status wandering-fist
-sudo journalctl -u wandering-fist -n 100 --no-pager
-sudo journalctl -u wandering-fist -f
-curl -fsS http://127.0.0.1:8080/healthz
-```
-
-| Path | Purpose |
-|---|---|
-| `/opt/wandering-fist/wandering-fist` | Standalone executable |
-| `/opt/wandering-fist/src/` | Deployed source and embedded data inputs |
-| `/var/lib/wandering-fist/` | Private server-side JSON saves |
-| `/etc/systemd/system/wandering-fist.service` | Service configuration |
-
-Back up `/var/lib/wandering-fist` securely if you want to preserve journeys. Its filenames are bearer session identifiers; do not publish them. The game uses atomic file replacement, so an individual saved file is normally consistent; stop the service for a point-in-time backup of all saves. The source is root-owned and the service account has write access only to state and private temporary storage. No save cleanup job is installed; if many people test the game, implement a retention policy and monitor disk space. Cookies expire after 90 days of inactivity (successful actions refresh them); old files remain until manually deleted. Deleting the cookie or using another browser profile starts a different anonymous session. There is no login or cross-device recovery in this prototype. After deploying v0.3.9, refresh previously open browser tabs once (Ctrl+F5) to load the new client; do not delete session cookies. The client then checks the catalogue fingerprint on API responses and reloads updated content when necessary. If loading fails after a saved action, use Reload saved journey to recover with read-only requests, without replaying the action.
-
-To update the application, edit the archive's source or `data/*.csv`, then re-run the playbook. Catalog changes require rebuilding because the CSVs are embedded. Existing saves reference ability/encounter IDs, so avoid removing or renaming IDs or changing fundamental schemas mid-run. Version 0.3.0 migrates v1 saves to the new equipment format, preserving the journey and completed rounds. Any unresolved combat round is reset (played cards return to the hand). A backup is required if you want to roll back to an earlier binary. Back up before changing data. To stop the game without removing saves, `sudo systemctl disable --now wandering-fist`.
-
-## 3. Playing the prototype
+## Playing the prototype
 
 - Start a journey with an optional numeric seed. Travel presents three choices. Sixteen encounters are resolved per chapter, then one final challenge (49 total). Three chapter-specific decks contain 30, 31 and 33 encounters; a shared 19-card deck supplies one road on approximately 35% of draws. Unchosen roads are recycled only when their source pile empties; completed encounters never repeat. Three final challenges are offered separately. Existing pre-v0.2.3 saves retain the original four encounters per chapter.
 - In combat, the enemy's scripted sequence, total attack and defense are visible. Select cards from your normally six-card hand (plus equipped hand-size bonuses). All stance copies appear in the opening hand, occupying ordinary hand slots; if there are more stances than the normal hand size, take all of them. Later rounds draw normally. The green cost circle indicates a discounted card, and an outlined affinity cell identifies each matching zone. A zero-cost card can still be played with no energy left.
@@ -206,7 +129,7 @@ Basic Guard, Parry and Straight Punch now cost two energy and have stronger effe
 
 See `data/design.md` for the detailed rules, data format and balance questions. It is the original design document, not an updated deployment manual. The prototype implements the documented zero-cost rule, distinct-square discount, same-cell defense, synergy history, simultaneous combat, non-win effects and chapter recovery.
 
-## 4. Developer workflow and testing
+## Developer workflow and testing
 
 ### Git and source ZIP releases
 
@@ -245,7 +168,7 @@ This smoke test uses actual HTTP requests and the frontend rendering functions i
 5. Complete a run through all 49 encounters. Verify the final summary and start another run.
 6. Test a mobile-width browser and any accessibility requirements before wider release.
 
-## 5. Security and production boundary
+## Security and production boundary
 
 The service uses HTTP request/body limits and timeouts, same-origin action checks with a custom request header, no CORS, strict session cookies, a Content Security Policy, output escaping, an unprivileged service account, root-owned code, private save storage and systemd restrictions. It never executes card text as code. These are baseline security measures, not an independent security audit. Keep the OS/compiler patched and redeploy after toolchain security updates. The runtime is single-instance; running multiple replicas against one save directory is not supported. The default installer now uses an HTTPS reverse proxy and loopback-only Go listener. For restricted playtests, add proxy authentication or put the site behind a VPN. The default public site remains anonymous. The browser has access to the public card catalog and current visible solo-run state, but not the order of future draws or roads. This is not a comprehensive competitive or multiplayer anti-cheat design.
 
@@ -316,11 +239,8 @@ This protects against client-submitted scores and malformed initials, but it
 is not a competitive anti-cheat system: browser clients can inspect solo-run
 state and scripts can play the game through legitimate actions.
 
-Run `ansible-playbook ansible/install.yml` from WSL; the installer copies the
-sources and runs `go test -count=1 ./...` on the target before replacing the
-live application. Go is not needed on the controller. Artwork is transferred
-in one tar archive rather than hundreds of individual file-copy operations.
-
+The installer runs the Go tests before replacing the live application. See
+[INSTALL.md](INSTALL.md) for setup and upgrade instructions.
 
 ### v0.3.23 — ranked journeys and audit logging
 
@@ -346,31 +266,8 @@ equipment, deck changes and scores as relevant). Score submissions include
 the public leaderboard entry ID. They do not record the raw session cookie,
 IP address, seed, raw request body or future draws.
 
-On the server:
-
-```bash
-# Follow the application's log.
-sudo journalctl -u wandering-fist -f -o cat
-
-# Only game action audit records, as newline-delimited JSON.
-sudo journalctl -u wandering-fist --since today -o cat | sed -n 's/^WF_AUDIT //p'
-
-# If jq is installed, inspect rejected actions or submitted scores.
-sudo journalctl -u wandering-fist --since today -o cat |
-  sed -n 's/^WF_AUDIT //p' | jq -c 'select(.status >= 400 or .action == "submit_score")'
-
-# Check journal size and retained boots.
-sudo journalctl --disk-usage
-sudo journalctl --list-boots
-```
-
-This is a best-effort investigation trail, not an immutable audit store or
-proof of human play. Journal retention, persistence across reboots and rate
-limits follow the server's existing journald configuration. Review those
-settings and disk space as traffic grows. Nginx access logs remain separate
-and can be used for connection/IP investigations. Keep the journal and private
-save backups restricted to administrators.
-
+See [INSTALL.md](INSTALL.md#investigate-game-actions) for audit log commands,
+retention and access considerations.
 
 ### v0.4.0 — choices and consequences
 

@@ -285,6 +285,36 @@ const server=http.createServer(async(req,res)=>{
         await mobile.waitForFunction(()=>document.querySelector('.combat-plan [aria-label="Incoming damage grid"] .cell:nth-child(5)').textContent==='5');
         assert.equal(await activeSynergy.textContent(),'·');assert.equal(posts.length,5,'one play and one undo');
         await phone.close();
+        // New topics remain compatible with old cookies. The leave reminder is
+        // independent of ownership; refinement appears only at a suitable shop.
+        const shopping=await browser.newContext({locale:'en-US',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+        await shopping.addCookies([{name:'wf_tutorial',value:'v1.resources.shop',url}]);
+        const shopper=await shopping.newPage();
+        shopper.on('pageerror',e=>errors.push(e.message));
+        state={...travel,phase:'shop',encounter:'shop',shop:{profile:'roadside',item:'',offers:[],used:[]}};
+        async function visitShop(){
+            await shopper.goto(url);await shopper.locator('[data-action="resume_journey"]').tap();
+            await shopper.locator('.services').waitFor();
+        }
+        async function shopHint(title,selector){
+            const modal=shopper.locator('#tutorial-dialog');
+            await modal.waitFor({state:'visible'});
+            assert.equal(await shopper.locator('#tutorial-title').textContent(),title);
+            assert.equal(await shopper.locator(selector+'.tutorial-focus').count(),1);
+            await shopper.locator('#tutorial-ok').tap();
+            await modal.waitFor({state:'hidden'});
+        }
+        await visitShop();
+        assert.equal(await shopper.locator('[data-tutorial-refine]').count(),0);
+        await shopHint('Continue your journey','[data-action="shop"][data-choice="leave"]');
+        state={...state,gold:0,shop:{...state.shop,profile:'town'}};
+        await visitShop();
+        await shopHint('Refine your armor','[data-tutorial-refine]');
+        assert.equal(await shopper.locator('[data-tutorial-refine]').isDisabled(),true);
+        await visitShop();
+        assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0);
+        assert.equal(posts.length,5,'new tutorial hints do not post actions');
+        await shopping.close();
         assert.deepEqual(errors,[]);
         console.log('Tutorial browser tests passed: one-at-a-time, persisted acknowledgements, skip/reset, no extra game actions, native dialogs, responsive placement, blocked cookies and CSP.');
     }finally{await browser.close();}

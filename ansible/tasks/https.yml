@@ -8,14 +8,14 @@
     cache_valid_time: 3600
   when: ansible_os_family == 'Debian'
 
-- name: Install Nginx and Certbot (Fedora)
+- name: Install Nginx and Certbot (Fedora or RHEL-compatible)
   ansible.builtin.dnf:
-    name: [nginx, certbot, ca-certificates, curl, policycoreutils]
+    name: [nginx, certbot, ca-certificates, /usr/bin/curl, policycoreutils, libselinux-utils]
     state: present
-  when: ansible_distribution == 'Fedora'
+  when: ansible_os_family == 'RedHat'
 
-- name: Allow Fedora's SELinux web-server policy to connect to the upstream
-  when: ansible_distribution == 'Fedora' and ansible_selinux.status | default('disabled') == 'enabled'
+- name: Allow SELinux web-server policy to connect to the upstream
+  when: ansible_os_family == 'RedHat' and ansible_selinux.status | default('disabled') == 'enabled'
   block:
     - name: Inspect current SELinux reverse proxy setting
       ansible.builtin.command: getsebool httpd_can_network_connect
@@ -38,11 +38,11 @@
     - "{{ wf_acme_webroot }}/.well-known"
     - "{{ wf_acme_webroot }}/.well-known/acme-challenge"
 
-- name: Restore default Fedora SELinux web-content labels
+- name: Restore default SELinux web-content labels
   ansible.builtin.command:
     argv: [restorecon, -R, "{{ wf_acme_webroot }}"]
   changed_when: false
-  when: ansible_distribution == 'Fedora' and ansible_selinux.status | default('disabled') == 'enabled'
+  when: ansible_os_family == 'RedHat' and ansible_selinux.status | default('disabled') == 'enabled'
 
 - name: Inspect existing certificate
   ansible.builtin.stat:

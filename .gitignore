@@ -3,6 +3,7 @@
 /wandering-fist.new
 /saves/
 /ansible/inventory.ini
+/ansible/inventory.remote.ini
 *.retry
 .env
 .env.*

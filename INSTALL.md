@@ -1,0 +1,239 @@
+# Installing and operating The Wandering Fist
+
+The public game can be played without installing anything. Use this guide to
+host your own instance. The server is a standalone Go executable containing
+the frontend and game data; no database or Node.js runtime is required.
+
+## 1. Requirements
+
+**Controller:** a Linux machine with Ansible, SSH, Python and GNU tar. Use
+your distribution's Ansible package (or a maintained Ansible installation
+following the [official installation guide](https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html)).
+For example, with an appropriate package repository enabled:
+
+| Controller distribution | Example command |
+| --- | --- |
+| Debian / Ubuntu | `sudo apt install ansible` |
+| Fedora / RHEL-compatible | `sudo dnf install ansible-core` |
+| Other Linux distributions | Install a maintained Ansible release using your distribution's package manager or the official guide. |
+
+Go is not required on the controller. The playbook transfers the source
+and assets using SSH and compiles on the target.
+
+**Target:** a maintained systemd-based Debian (12+), Ubuntu (24.04+), Fedora
+or RHEL-compatible host (RHEL, Rocky Linux, AlmaLinux or CentOS Stream).
+It needs SSH, Python 3, a sudo-capable login and enabled distribution repositories
+providing Go 1.19 or newer. Debian/Ubuntu use APT; Fedora and the RHEL family
+use DNF. For public HTTPS on an Enterprise Linux host, enable the repositories
+needed for Certbot (normally [EPEL](https://docs.fedoraproject.org/en-US/epel/))
+before running the playbook. Repository registration, subscriptions and firewall
+policy remain the administrator's responsibility. The playbook does not enable
+third-party package repositories automatically.
+
+The expanded RHEL-family path has offline configuration coverage but still
+needs a live installation test on each supported distribution.
+
+For public HTTPS:
+
+- A DNS hostname pointing to the server's public address, for example
+  `game.example.org` (replace it throughout this guide). Configure AAAA only
+  if public IPv6 connectivity works. If CAA records restrict issuance, they
+  must allow Let's Encrypt.
+- Allow inbound TCP 80 (ACME HTTP-01 and redirect), 443 (HTTPS), and your
+  configured SSH port. The Go backend port 8080 should not be publicly exposed.
+- Allow DNS and package/ACME HTTPS egress. Ports 80 and 443 must be available
+  to Nginx. Existing unrelated virtual hosts are not removed by the installer.
+
+## 2. Configure the host and deploy
+
+Clone the repository or extract a complete source release. From its root:
+
+```bash
+cp ansible/inventory.ini.example ansible/inventory.ini
+```
+
+Edit **`ansible/inventory.ini`** and enter your own host, SSH user and HTTPS
+domain. The following is an example, not a real deployment:
+
+```ini
+[wandering_fist]
+game01 ansible_host=game.example.org ansible_user=your_ssh_user wf_https_domain=game.example.org
+```
+
+The SSH hostname may differ from the public HTTPS domain. Use your regular
+SSH configuration, keys or agent; host key verification remains enabled.
+Do not commit the private inventory, credentials, or keys. The local inventory
+is ignored by Git and is selected by `ansible.cfg`. You can instead use
+`-i /path/to/your/inventory.ini` to select a different inventory. The public
+domain must be provided in the inventory or with `-e wf_https_domain=game.example.org`.
+
+If upgrading from a release that used a committed `ansible/inventory.remote.ini`,
+copy its host and user to the new ignored inventory **before applying the update**,
+and add the public hostname as `wf_https_domain`. This keeps your original
+deployment settings while removing site-specific configuration from the repository.
+
+Verify SSH access and inventory before deployment:
+
+```bash
+ansible wandering_fist --list-hosts
+ansible wandering_fist -m ping
+ansible-playbook ansible/install.yml --syntax-check
+ansible-playbook ansible/install.yml
+```
+
+Use `-K` if sudo needs a password, or `-k` if SSH password authentication
+is necessary. A contact email for the initial ACME registration is recommended
+and can be supplied as an extra variable:
+
+```bash
+ansible-playbook ansible/install.yml -e wf_acme_email=admin@example.org
+```
+
+Without an email, the installer uses Certbot's no-email registration option.
+The target does not need GitHub access or your GitHub credentials. The playbook
+copies source, transfers artwork as an archive, runs Go unit and HTTP integration
+tests plus the embedded catalog check, and builds on the target before replacing
+the application. It creates an unprivileged non-login service account and
+configures systemd, Nginx, Certbot and a public certificate. Reruns preserve
+the saved journeys and reuse existing certificates.
+
+The Go service listens on `127.0.0.1:8080` by default. Nginx listens on
+80/443, exposes ACME challenge files over HTTP, redirects ordinary HTTP to
+HTTPS after issuance, and returns 503 before the certificate is ready.
+HTTPS mode uses Secure, HttpOnly and SameSite cookies, HSTS, TLS 1.2/1.3
+and basic proxy request limits. On supported SELinux-enabled RPM-based hosts
+the installer enables the web-server network-connect boolean and restores
+standard webroot labels rather than disabling SELinux.
+
+Open your configured HTTPS URL in a browser. Verify health from another machine:
+
+```bash
+curl -fsS https://game.example.org/healthz
+```
+
+## 3. Certificates and renewal
+
+Certbot creates the private key on the target under `/etc/letsencrypt`.
+It is never copied to the controller. The installed distribution renewal timer
+(or the playbook's twice-daily fallback) renews certificates automatically.
+A deployment hook validates and reloads Nginx after renewal.
+
+On the server:
+
+```bash
+sudo certbot certificates
+sudo certbot renew --cert-name game.example.org --dry-run
+systemctl list-timers --all | grep certbot
+```
+
+Keep port 80 available for HTTP-01 renewals. If issuance fails, check DNS,
+CAA, host/cloud firewalls, Nginx logs, package repositories and port conflicts.
+Correct the cause before retrying; repeated failures may trigger ACME rate limits.
+
+## 4. Local-only deployment or an existing reverse proxy
+
+For a separate, fresh systemd test host, run locally with HTTPS disabled:
+
+```bash
+ansible-playbook -i ansible/inventory.local.ini ansible/install.yml -e wf_https=false
+```
+
+Open `http://127.0.0.1:8080/` on the host. For a trusted LAN test only,
+explicitly add `-e wf_listen_host=0.0.0.0 -e wf_allow_remote_http=true`.
+Do not use public cleartext hosting. For an independently managed HTTPS
+reverse proxy, use `-e wf_https=false -e wf_secure_cookie=true` and keep the
+backend loopback-only. Disabling automatic HTTPS does not remove an existing
+Nginx site or renewal timers; this mode is intended for fresh test
+environments or separately managed proxies.
+
+For a lightweight local developer run without systemd or Ansible, follow
+the build commands in [README.md](README.md#developer-workflow-and-testing).
+
+## 5. Operating, updating and backing up the service
+
+Run on the server:
+
+```bash
+sudo systemctl status wandering-fist
+sudo journalctl -u wandering-fist -n 100 --no-pager
+sudo journalctl -u wandering-fist -f
+curl -fsS http://127.0.0.1:8080/healthz
+```
+
+| Path | Purpose |
+|---|---|
+| `/opt/wandering-fist/wandering-fist` | Standalone executable |
+| `/opt/wandering-fist/src/` | Deployed source and embedded inputs |
+| `/var/lib/wandering-fist/` | Private JSON saves and high scores |
+| `/etc/systemd/system/wandering-fist.service` | systemd service |
+| `/etc/nginx/conf.d/wandering-fist.conf` | HTTPS virtual host, when enabled |
+
+Back up the state directory securely, including `highscores.json`. Save
+filenames contain sensitive session identifiers; do not publish them. The
+application replaces saves atomically. For a consistent point-in-time backup
+of all files, stop the service briefly. The source is root-owned and the
+service account can write only to its private state and temporary storage.
+
+To upgrade, update the source on the controller and rerun the same playbook
+with your private inventory. Catalog changes require a rebuild. Existing saves
+reference stable technique and encounter IDs: avoid removing or renaming those
+IDs mid-journey. Back up before gameplay data changes or a version upgrade,
+especially if you might need to roll back. Refresh open browser tabs after
+deployment, but **do not delete session cookies**. Use Reload saved journey if
+a saved action succeeded but the page could not load its result.
+
+To stop the service without removing saves:
+
+```bash
+sudo systemctl disable --now wandering-fist
+```
+
+Session cookies expire after 90 days of inactivity; successful actions refresh
+them. Old files are not automatically cleaned up. Define a retention policy
+and monitor disk and journal space. There is no login or cross-device save
+recovery, and multiple application replicas sharing a save directory are not
+supported.
+
+## Investigate game actions
+
+The service logs structured audit records with the marker `WF_AUDIT`.
+On the server:
+
+```bash
+# Follow the application's log.
+sudo journalctl -u wandering-fist -f -o cat
+
+# Only game action audit records, as newline-delimited JSON.
+sudo journalctl -u wandering-fist --since today -o cat | sed -n 's/^WF_AUDIT //p'
+
+# If jq is installed, inspect rejected actions or submitted scores.
+sudo journalctl -u wandering-fist --since today -o cat |
+  sed -n 's/^WF_AUDIT //p' | jq -c 'select(.status >= 400 or .action == "submit_score")'
+
+# Check journal size and retained boots.
+sudo journalctl --disk-usage
+sudo journalctl --list-boots
+```
+
+This is a best-effort investigation trail, not an immutable audit store or
+proof of human play. Journal retention, persistence across reboots and rate
+limits follow the server's existing journald configuration. Review those
+settings and disk space as traffic grows. Nginx access logs remain separate
+and can be used for connection/IP investigations. Keep the journal and private
+save backups restricted to administrators.
+
+## 6. Security and independent public instances
+
+The application is an anonymous single-player prototype. Baseline controls
+include server-authoritative actions, request limits, strict cookies,
+same-origin checks, revision checks, input validation, private saves and
+systemd restrictions. The public installer additionally sets up HTTPS and
+proxy rate limiting. These measures are not an independent security audit
+or a guarantee against abuse. Keep packages patched and monitor requests,
+resource usage and backups. Use a trusted proxy authentication mechanism or
+a VPN for a restricted playtest.
+
+For an independent public fork, update the absolute Open Graph and social
+image URLs in `web/index.html` to your own public domain before deploying,
+and update the associated sharing metadata tests. The upstream public game
+URL is intentionally retained in the project's public-facing metadata.

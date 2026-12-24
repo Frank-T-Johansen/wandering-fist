@@ -39,7 +39,7 @@ globalThis.test={tutorialSteps,detailsVisible,setCombatDetails,maybeTutorial,ack
    mockRender(fn){render=fn;},about};
 `,ctx);
 const t=ctx.test,steps=t.tutorialSteps,byID=id=>steps.find(s=>s.id===id);
-assert.equal(steps.length,21);assert.equal(new Set(steps.map(s=>s.id)).size,21);
+assert.equal(steps.length,23);assert.equal(new Set(steps.map(s=>s.id)).size,23);
 assert.match(t.about(),/data-action="reset_tutorial"/);
 t.mockRender(()=>{renderCount++;t.maybeTutorial();});
 function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
@@ -68,12 +68,20 @@ see('stance','armor');t.maybeTutorial();ok('stance');ok('armor');active(undefine
 for(const [kind,id] of [['learn','learn'],['upgrade','upgrade'],['remove','forget']]){
   t.setPhase('reward',kind);see(id);t.maybeTutorial();ok(id);active(undefined);
 }
-t.setPhase('shop');see('shop');t.maybeTutorial();ok('shop');active(undefined);
+// An ordinary shop does not offer armor refinement. The reminder always
+// points to Leave shop, and an absent refinement target does not mark it seen.
+t.setPhase('shop');see('shop','shop-leave');t.maybeTutorial();ok('shop');ok('shop-leave');active(undefined);
+assert(!t.readTutorialCookie().seen.has('shop-refine'));
+t.reload();see('shop','shop-leave');t.maybeTutorial();active(undefined);
+// If refinable equipment becomes available later, even in the same visit,
+// show the new hint once. Previously seen topics and the journey are preserved.
+see('shop','shop-refine','shop-leave');t.maybeTutorial();ok('shop-refine');active(undefined);
+t.reload();t.maybeTutorial();active(undefined);
 t.setView('deck');see('deck');t.maybeTutorial();ok('deck');active(undefined);
 t.setView('gear');see('equipment');t.maybeTutorial();ok('equipment');active(undefined);
 t.setPhase('finished',null,'practice');see('score');t.maybeTutorial();active(undefined);
 t.setPhase('finished');t.maybeTutorial();ok('score');active(undefined);
-assert.equal(t.readTutorialCookie().seen.size,21);
+assert.equal(t.readTutorialCookie().seen.size,23);
 // Reset clears only tutorial progress; it doesn't send actions or change the journey.
 t.setPhase('travel');const before=t.getState();t.setView('about');see('resources','roads');
 t.resetTutorial();assert.equal(renderCount,1);assert.equal(t.getView(),'game');assert.equal(t.getState(),before);
@@ -96,7 +104,7 @@ blocked=true;t.reload();t.setPhase('travel');see('welcome');t.maybeTutorial();ok
 t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
 blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
-console.log('Tutorial unit checks passed: 21 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
+console.log('Tutorial unit checks passed: 23 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
 
 
 // A portrait combat tutorial may show the complete overview, but must

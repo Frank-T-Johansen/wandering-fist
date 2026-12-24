@@ -1,5 +1,6 @@
+# Copy to inventory.ini and replace the example values. The local file is ignored by Git.
 [wandering_fist]
-game01 ansible_host=192.168.1.50 ansible_user=your_ssh_user
+game01 ansible_host=game.example.org ansible_user=your_ssh_user wf_https_domain=game.example.org
 
-# For a different SSH port or key:
-# game01 ansible_host=192.168.1.50 ansible_user=your_ssh_user ansible_port=22 ansible_ssh_private_key_file=~/.ssh/id_ed25519
+# Set ansible_port or ansible_ssh_private_key_file only if needed.
+# Normal SSH configuration, keys and ssh-agent are used by default.

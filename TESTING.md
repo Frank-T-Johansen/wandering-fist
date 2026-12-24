@@ -46,9 +46,9 @@ New regression tests cover combat-long attack and defense masks, conditional att
 
 Independent CSV checks validated all 127 abilities, 91 encounters and 144 opponent patterns, including energy and dynamic targeting, and JavaScript syntax and offline frontend-unit checks passed. The Go compiler is not available in this update environment; run `go test ./...` and the optional live frontend smoke test on the deployment host. Long-run difficulty and stance balance are not yet playtested.
 
-## v0.2.5 — Automated HTTPS and remote WSL deployment
+## v0.2.5 — Automated HTTPS and remote deployment
 
-The game rules and save schema are unchanged. The deployment configuration now defaults to `ftj@wander.ymera.com` and TLS through Nginx, with Certbot HTTP-01 challenge handling and automatic renewal. Validate the playbook on WSL with `ansible-playbook ansible/install.yml --syntax-check` and `ansible wandering_fist -m ping`. On the target, the playbook runs `go test ./...`, the catalog check, `nginx -t`, an HTTPS health probe that validates the hostname and public CA chain, and the HTTP redirect check. After installation run `sudo certbot renew --cert-name wander.ymera.com --dry-run` and verify TCP 8080 is loopback-only. The offline deployment check (`python3 tests/deploy-config.py`, requires PyYAML and Jinja2) passed for YAML, inventory, IPv4/IPv6 bootstrap and TLS templates, secure-cookie unit settings and the renewal hook shell syntax. It does not request live certificates or modify a machine. Ansible and Nginx are not installed in the update environment, so execute the actual playbook on your controller.
+The game rules and save schema are unchanged. The deployment configuration supports remote installation and TLS through Nginx, with Certbot HTTP-01 challenge handling and automatic renewal. Validate the playbook on the Ansible controller with `ansible-playbook ansible/install.yml --syntax-check` and `ansible wandering_fist -m ping`. On the target, the playbook runs `go test ./...`, the catalog check, `nginx -t`, an HTTPS health probe that validates the hostname and public CA chain, and the HTTP redirect check. After installation run `sudo certbot renew --cert-name game.example.org --dry-run` and verify TCP 8080 is loopback-only. The offline deployment check (`python3 tests/deploy-config.py`, requires PyYAML and Jinja2) passed for YAML, inventory, IPv4/IPv6 bootstrap and TLS templates, secure-cookie unit settings and the renewal hook shell syntax. It does not request live certificates or modify a machine. Ansible and Nginx are not installed in the update environment, so execute the actual playbook on your controller.
 
 
 ## v0.3.0 equipment and energy regression checks
@@ -493,7 +493,7 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
 - Added a dedicated 1200 × 630 JPEG social cover (adapted from the title
   landscape), Open Graph metadata, large-image social card metadata and
   image alt text in the initial HTML. Metadata points to the public
-  wander.ymera.com domain, with no dependence on JavaScript, cookies or
+  game domain, with no dependence on JavaScript, cookies or
   user-provided Host headers. English is used for the shared public preview.
 - Only the explicitly embedded JPEG route is exposed; GET and HEAD are
   accepted, POST rejected. Existing hash-cached WebP artwork is unchanged.
@@ -619,3 +619,29 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   behavior in Brave and other Android browsers remains to be verified.
   Some browser-specific forced-darkening features may disregard the
   page's opt-out; disable website darkening for this site if necessary.
+
+## v0.4.24 — shop hints and portable self-hosting documentation
+
+- Added one-time Leave shop and armor refinement tutorial topics (23 topics
+  total). Refinement targets only owned, unrefined pieces with armor when the
+  shop offers the service and it has not been used. A price-locked button can
+  still explain what the player could improve. The hint explains the +1 armor
+  preview without performing a purchase. Existing tutorial cookies, skip and
+  reset remain compatible. Four new text keys cover all nine languages.
+- Unit tests cover the shop-specific selectors, absent and later-available
+  targets, disabled prices, used services, previous acknowledgements and
+  cookie reload. Frontend, tutorial, locale, catalog, music and mobile checks
+  passed. Added an optional browser test for both shop topics and an old
+  cookie; Chromium is unavailable in this build environment.
+- Moved deployment, renewal, maintenance and log review to INSTALL.md,
+  removed personal deployment details and require an operator-provided
+  inventory and HTTPS domain. The private inventory is ignored by Git.
+  Public game sharing URLs are intentionally unchanged.
+- APT and DNF package selection and SELinux configuration now include the
+  RHEL-compatible distribution family. Offline YAML, supported distribution
+  routing, explicit domain validation and TLS template checks passed.
+  The new target families need live tests; HTTPS on Enterprise Linux requires
+  appropriate package repositories. Ansible itself, Go and the browser
+  binaries are not available here for live provisioning or full integration
+  tests. No Go game logic or save schema was changed; deployment still runs
+  its Go test gate before replacing the service.

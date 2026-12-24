@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.13
+# The Wandering Fist — browser prototype v0.4.14
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -313,7 +313,7 @@ Duel knockout recovery is min(6, entry vitality); normal damage persists.
 Lethal encounters are normally knockout-only: at zero vitality the journey ends, even
 on a simultaneous knockout. Surviving the round limit without a knockout is
 a defeat, not death, except for opponents marked as capable of surrender (see v0.4.8). A player with at least 2 Face may surrender any fight
-before committing another round; surrender costs 2 Face, forfeits rewards
+after completing the first round, before committing another round; surrender costs 2 Face, forfeits rewards
 and earns zero points. There is no additional loss penalty. Death and
 surrender are recorded explicitly in the journey.
 

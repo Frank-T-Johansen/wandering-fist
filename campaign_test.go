@@ -99,13 +99,21 @@ func TestCampaignFightTypesAndSurrender(t *testing.T) {
 		if tc.kind!="lethal" && s.Phase=="finished" { t.Fatal("safe fight ended campaign") }
 	}
 	s:=c.newRun(9);e:=c.Encounters["roadside_cutpurse"]
-	s.Encounter=e.ID;s.Face=1
+	s.Encounter=e.ID;s.Face=2
 	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
 	before:=undoSnapshot(t,s)
+	if err:=c.act(s,Action{Type:"surrender"});err==nil || undoSnapshot(t,s)!=before { t.Fatal("first-round surrender accepted or run changed") }
+	// Resolve an actual first round before testing the existing Face restriction.
+	s.Combat.Player=Turn{}
+	s.Combat.Enemy=Turn{Attack:Grid{2}}
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	if s.Combat==nil || s.Combat.Round!=2 || s.Vitality!=18 { t.Fatal("first round did not resolve",s) }
+	s.Face=1
+	before=undoSnapshot(t,s)
 	if c.surrender(s)==nil || undoSnapshot(t,s)!=before { t.Fatal("insufficient Face surrender") }
 	s.Face=2;s.Combat.Enemy.Attack=Grid{100}
 	if err:=c.surrender(s);err!=nil { t.Fatal(err) }
-	if s.Face!=0 || s.Phase!="aftermath" || s.Vitality!=20 || s.EntryPoints[0]!=0 || s.Stats.Surrenders!=1 || s.Stats.DamageReceived!=0 { t.Fatal("surrender did not avoid exchange",s) }
+	if s.Face!=0 || s.Phase!="aftermath" || s.Vitality!=18 || s.EntryPoints[0]!=0 || s.Stats.Surrenders!=1 || s.Stats.DamageReceived!=2 || s.LastFight==nil || s.LastFight.Round!=1 { t.Fatal("surrender did not preserve first round or avoid further exchange",s) }
 	if c.surrender(s)==nil { t.Fatal("second surrender accepted") }
 }
 

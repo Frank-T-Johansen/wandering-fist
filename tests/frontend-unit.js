@@ -725,10 +725,17 @@ function testCampaignUI(){
     assert.match(t.roadCard(evt,true),/Victory points: 1/);
     assert.match(t.roadCard(evt,true),/Victory points: 3/);
     const fight={encounter:'watch',round:1,enemyVitality:13,player:{energy:3,attack:zero(),defense:zero(),played:[]},enemy:{attack:zero(),defense:zero(),played:[]},hand:[],drawCount:6,discardCount:0};
-    t.set(c,{...s,face:1,combat:{...fight,fightType:'lethal'},phase:'combat'});
-    assert.match(t.combat(),/data-action="surrender_prompt"[^>]*disabled/);
-    t.set(c,{...s,face:2,combat:{...fight,fightType:'duel'},phase:'combat'});
-    assert.doesNotMatch(t.combat(),/data-action="surrender_prompt"[^>]*disabled/);
+    for(const kind of ['practice','duel','lethal']){
+        for(const face of [1,2,10]){
+            t.set(c,{...s,face,combat:{...fight,fightType:kind},phase:'combat'});
+            assert.doesNotMatch(t.combat(),/data-action="surrender_prompt"/);
+        }
+        t.set(c,{...s,face:1,combat:{...fight,round:2,fightType:kind},phase:'combat'});
+        assert.match(t.combat(),/data-action="surrender_prompt"[^>]*disabled/);
+        t.set(c,{...s,face:2,combat:{...fight,round:2,fightType:kind},phase:'combat'});
+        assert.match(t.combat(),/data-action="surrender_prompt"/);
+        assert.doesNotMatch(t.combat(),/data-action="surrender_prompt"[^>]*disabled/);
+    }
     const guard={...road,aPoints:2,mercy:true};
     t.set({...c,encounters:{...c.encounters,watch:guard}},{...s,encounter:'watch',phase:'mercy'});
     assert.match(t.mercy(),/Spare the guards/);

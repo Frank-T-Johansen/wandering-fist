@@ -411,3 +411,14 @@ changed; Go tests will run in the existing Ansible deployment.
 
 Technique flavour text and detailed reference prose retain an English fallback.
 Translations should be reviewed by native speakers.
+
+## v0.4.14 — first-round surrender restriction
+
+Frontend regression tests confirm that surrender is hidden in round one,
+regardless of Face or fight type, and visible from round two with the existing
+2-Face requirement. The Go campaign test rejects a first-round surrender
+without modifying the run, resolves an actual first round, and checks that
+surrender thereafter retains the damage already taken and discards further
+uncommitted damage. The frontend, tutorial and localization tests passed;
+the Go test is included in the deployment's existing test step (a Go compiler
+is not available in the current build environment).

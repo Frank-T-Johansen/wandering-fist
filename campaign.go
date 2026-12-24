@@ -167,14 +167,14 @@ func withoutHealing(fx string) string {
 
 func (c *Catalog) surrender(s *Run) error {
 	if s.Phase!="combat" || s.Combat==nil { return errors.New("No active fight to surrender.") }
+	if s.Combat.Round<2 { return errors.New("You must complete at least one round before surrendering.") }
 	if s.Face<surrenderCost { return errors.New("Surrender requires at least 2 Face.") }
 	f:=s.Combat;e:=c.Encounters[f.Encounter]
 	s.adjustFace(-surrenderCost)
 	// Uncommitted moves are discarded; no further exchange or reward.
 	s.Stats.Surrenders++;s.Stats.Losses++
 	if f.FightType=="practice" { s.Vitality=min(max(f.StartVitality,s.Vitality),c.gear(s).MaxVitality) }
-	// Do not invent a resolved round: retain the last committed exchange,
-	// or no round summary if the player surrenders immediately.
+	// Retain the last committed exchange; surrender resolves no additional damage.
 	s.LastFight=f.Last
 	s.record(e.Name,"Surrender",0,"Lost 2 Face")
 	s.Combat=nil;s.Pending=nil;s.Reward=nil;s.Shop=nil

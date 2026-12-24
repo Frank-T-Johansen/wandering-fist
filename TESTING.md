@@ -507,3 +507,16 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   rejection. The Go compiler is unavailable here; Ansible runs these
   tests before updating the application. Actual messaging-app previews
   need to be checked after deployment.
+
+## v0.4.19 — French terminology
+
+- Use “Jeu de deckbuilding d’arts martiaux” in the header and
+  “Un jeu de deckbuilding roguelike” on the title screen; the About
+  description uses the same genre name.
+- Use masculine “seed” consistently in practice journey labels, forms,
+  validation, instructions, rules and score submission text. The full
+  rules explain the seed as the initial value of random generation.
+- Only French translations are changed, plus frontend asset/release
+  version markers. No game rules, save data or score eligibility change.
+- French regression tests, all nine-language coverage checks, offline
+  frontend and tutorial tests, and JavaScript syntax checks passed.

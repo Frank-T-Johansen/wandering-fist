@@ -140,3 +140,18 @@ console.log('Localized title screen and navigation checks passed.');
 // Use the established Chinese genre name, consistent with About.
 i18n.set('zh-CN');
 assert.equal(t('A rogue-like deck-builder game'),'肉鸽牌组构筑游戏');
+
+// French uses familiar gaming terminology throughout the UI and rules.
+i18n.set('fr');
+assert.equal(t('A martial arts deckbuilder'),'Jeu de deckbuilding d’arts martiaux');
+assert.equal(t('A rogue-like deck-builder game'),'Un jeu de deckbuilding roguelike');
+assert.equal(t('Practice seed (optional)'),'Seed d’entraînement (facultatif)');
+assert.equal(t('Practice journey (custom seed)'),'Voyage d’entraînement (seed personnalisé)');
+assert.equal(t('Leave blank for a ranked journey. A custom seed is for practice only.'),'Laissez le champ vide pour un voyage classé. Un seed personnalisé est réservé à l’entraînement.');
+assert.equal(t('Seed must be a nonnegative safe integer.'),'Le seed doit être un entier positif ou nul représentable exactement.');
+for(const line of data.split('\n')){
+    if(!line.includes('|'))continue;
+    const french=line.split('|').at(-1);
+    assert.doesNotMatch(french,/\bgraines?\b|construction de paquet/i);
+}
+console.log('French deckbuilding and random seed terminology checks passed.');

@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.21
+# The Wandering Fist — browser prototype v0.4.22
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -19,12 +19,18 @@ landscape. Manual selections persist in this browser and override Auto.
 Standard retains the earlier responsive desktop layout. The portrait mode can
 also be previewed on a desktop without changing your journey.
 
-Portrait uses two readable fighter panels, three immediately visible synergy
-grids, expandable damage/history/stance/armor details, horizontally scrolling
-technique cards (roughly two per view), and a sticky round toolbar with energy,
-live damage preview, Undo and End round. Give up retains its original availability.
-The toolbar becomes static at very short viewport heights. The Info button
-still opens the full-size card. The game menu keeps Journey and My deck visible;
+Portrait combat uses a sticky, compact planning board above the horizontally
+scrolling hand, with four readable 3×3 grids: enemy attack, enemy defense,
+incoming damage after your current defense, and active synergy (immediate or
+round/combat-long; history is not an energy discount). The current health of
+both fighters stays visible. Details expands the complete fighter panels,
+sequences, individual synergy/stance/armor grids and regeneration/draw details
+without permanently occupying space by default. A shortened sticky round
+toolbar keeps energy, live damage totals, Undo and End round accessible; Give
+up retains its original availability. Playing or undoing a card preserves the
+hand's vertical position when possible, and the original same-round horizontal
+scroll behavior is unchanged. Both sticky bars become static at very short
+viewport heights. The Info button still opens the full-size card. The game menu keeps Journey and My deck visible;
 encounter choices stack vertically and collections use two columns. Tap a
 resource icon, fight type or underlined zone abbreviation to see its meaning,
 or use a keyboard to activate the same hint. No game data or API action changes.

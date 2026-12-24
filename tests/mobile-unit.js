@@ -30,7 +30,7 @@ function load(width,height,saved,blocked=false){
         setItem(k,v){if(blocked)throw Error('storage blocked');values.set(k,v);}},
         fetch(...args){requests.push(args);throw Error('layout must not access the game API');}});
     vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
-       globalThis.test={applyLayout,readLayout,setLayoutPreference,isPortrait,setMenu,setCombatDetails,touchHint,
+       globalThis.test={applyLayout,readLayout,setLayoutPreference,isPortrait,setMenu,setCombatDetails,touchHint,combatPlan,damage,effectiveAttack,effectiveDefense,captureHandPosition,restoreHandPosition,
         getPref:()=>layoutPreference, getView:()=>view, getState:()=>state, setPractice(){state={revision:9,phase:'combat'};view='game';},
         resize(){applyLayout();}, lock(){busy=true;recovering=true;}};`,context);
     const t=context.test;t.applyLayout();
@@ -79,5 +79,55 @@ assert.match(css,/html\[data-layout="portrait"\] \.combat-screen \.combat-toolba
 assert.match(css,/html\[data-layout="portrait"\] \.combat-screen \.hand \.combat-card\{[^}]*min-width:154px/);
 assert.match(source,/type:'hit',extra:true/);
 assert.match(source,/grid\('Gear armor',\{values:p.armor,type:'def',extra:true\}\)/);
-assert.match(source,/step.id==='armor'&&target&&isPortrait\(\)&&!combatDetailsOpen/);
+assert.match(source,/target&&isPortrait\(\)&&target.closest\?\.\('\.combat-overview'\)&&!combatDetailsOpen/);
 console.log('Portrait layout preference, orientation changes, saved overrides, local-only controls, combat DOM order, disclosure, touch hints, fallback and blocked storage passed.');
+
+
+// The planning strip uses exactly the existing resolution and cost inputs.
+m=load(375,667);
+const e={opponent:'Test rival',vitality:25},f={enemyVitality:19};
+const enemy={attack:[2,3,0,0,5,0,0,0,1],defense:[0,1,0,0,2,0,0,0,0],
+    armor:[1,0,0,0,1,0,0,0,0],stanceAttack:2,stanceDefense:16};
+const player={defense:[1,1,0,0,1,0,0,0,0],armor:[0,1,0,0,1,0,0,0,1],stanceDefense:2,
+    immediate:17,persistent:16|128,stanceSynergy:256,history:4};
+function plan(){
+    const hits=m.t.damage(m.t.effectiveAttack(enemy),m.t.effectiveDefense(player));
+    return m.t.combatPlan(f,e,player,enemy,hits,15,20);
+}
+function cells(markup,label){
+    const part=markup.split('aria-label="'+label+' grid">')[1].split('</div>')[0];
+    return Array.from(part.matchAll(/<span class="cell[^"]*"[^>]+>(.*?)<\/span>/g),x=>x[1]);
+}
+let board=plan();
+assert.equal((board.match(/class="matrix"/g)||[]).length,4);
+assert.deepEqual(cells(board,'Enemy attack'),['2','4','·','·','5','·','·','·','1']);
+assert.deepEqual(cells(board,'Enemy defense'),['1','1','·','·','4','·','·','·','·']);
+assert.deepEqual(cells(board,'Incoming damage'),['1','1','·','·','3','·','·','·','·']);
+assert.deepEqual(cells(board,'Active synergy'),['●','·','·','·','<u>●</u>','·','·','<u>●</u>','<u>●</u>']);
+assert.match(board,/15\/20/);assert.match(board,/19\/25/);
+assert.equal((board.match(/id="combat-detail-toggle"/g)||[]).length,1);
+// A subsequent guard eliminates central damage; a new synergy replaces the
+// previous immediate mark. History still does not contribute discounts.
+player.defense[4]+=4;player.immediate=64;
+board=plan();
+assert.deepEqual(cells(board,'Incoming damage'),['1','1','·','·','·','·','·','·','·']);
+assert.deepEqual(cells(board,'Active synergy'),['·','·','·','·','<u>●</u>','·','●','<u>●</u>','<u>●</u>']);
+assert.equal((board.match(/class="matrix"/g)||[]).length,4);
+assert.match(css,/html\[data-layout="portrait"\] \.combat-screen \.combat-plan\{[^}]*position:sticky;top:/);
+assert.match(css,/html\[data-layout="portrait"\] \.combat-screen\[data-combat-details="closed"\] \.combat-overview\{display:none\}/);
+assert.match(css,/html\[data-layout="portrait"\] \.combat-screen \.plan-grids\{[^}]*grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+// Re-render must keep the cards at their previous viewport position.
+let scrollDelta=0;
+m.win.scrollY=180;m.win.scrollBy=(x,y)=>{assert.equal(x,0);scrollDelta+=y;};
+const old={dataset:{encounter:'watch'},getBoundingClientRect:()=>({top:132,bottom:400})};
+const anchor=m.t.captureHandPosition(old);
+assert.equal(anchor.top,132);
+m.t.restoreHandPosition(anchor,{dataset:{encounter:'watch'},getBoundingClientRect:()=>({top:160,bottom:430})});
+assert.equal(scrollDelta,28);
+m.t.restoreHandPosition(anchor,{dataset:{encounter:'other'},getBoundingClientRect:()=>({top:230,bottom:400})});
+assert.equal(scrollDelta,28);
+assert.equal(m.t.captureHandPosition({dataset:{encounter:'watch'},getBoundingClientRect:()=>({top:700,bottom:900})}),null);
+m.t.setLayoutPreference('standard');
+assert.equal(m.t.captureHandPosition(old),null);
+assert.deepEqual(m.requests,[]);
+console.log('Compact four-grid plan: enemy stance/armor, projected hits by zone, distinct active synergy, and same-fight vertical scroll restoration passed.');

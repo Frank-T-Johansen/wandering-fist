@@ -535,3 +535,44 @@ html[data-layout="portrait"] #combat-detail-toggle{margin-top:0}
 html[data-layout="portrait"] .combat-help>summary{min-height:44px}
 html[data-layout="portrait"] #main-nav> :is(#layout-select,#language-select){grid-column:1/-1}
 html[data-layout="portrait"] #hint-content{margin:.2rem 0 .75rem;font-size:1rem}
+
+/* Portrait combat planning strip. The desktop keeps its complete overview.
+   Keep the exact enemy attack/defense, unblocked hits and available synergy
+   together immediately above the horizontal hand. */
+.combat-plan,.portrait-round-info{display:none}
+.combat-readout{display:flex;flex:1 1 auto;min-width:0;align-items:center;justify-content:space-between;gap:.5rem}
+.combat-readout .status-live{font-size:.76rem;text-align:right}
+html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]){grid-template-columns:minmax(0,1fr) auto auto}
+html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]) #menu-toggle{grid-column:3;grid-row:1}
+html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]) #main-nav{grid-column:2;grid-row:1;display:block}
+html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]) #main-nav>[data-view="game"]{display:none}
+html[data-layout="portrait"] .combat-view #stats .stat:nth-child(n+5){flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:.15rem .3rem;background:none;border:0;padding:.08rem .15rem}
+html[data-layout="portrait"] .combat-view #stats .stat:nth-child(n+5) strong{font-size:.76rem}
+html[data-layout="portrait"] .combat-view #stats .stat:nth-child(n+5) small{font-size:.65rem}
+html[data-layout="portrait"] .combat-screen{gap:.3rem}
+html[data-layout="portrait"] .combat-screen .combat-plan{display:grid;position:sticky;top:env(safe-area-inset-top,0px);z-index:6;grid-template-columns:minmax(0,1fr);gap:.25rem;padding:.25rem .4rem .4rem;background:var(--panel);box-shadow:var(--shadow);align-self:stretch}
+html[data-layout="portrait"] .plan-header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:.3rem}
+html[data-layout="portrait"] .plan-health{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .28rem;line-height:1.15;min-width:0;overflow-wrap:anywhere}
+html[data-layout="portrait"] .plan-health span{font-size:.78rem;color:var(--muted)}
+html[data-layout="portrait"] .plan-health strong{font-size:1rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+html[data-layout="portrait"] .combat-plan #combat-detail-toggle{width:auto;min-width:44px;min-height:44px;margin:0;padding:.25rem .45rem;font-size:.8rem;max-width:8rem}
+html[data-layout="portrait"] .combat-screen .plan-grids{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:.3rem}
+html[data-layout="portrait"] .combat-screen .plan-grids .matrix{max-width:80px}
+html[data-layout="portrait"] .combat-screen .plan-grids .grid-label{font-size:.71rem;line-height:1.1;min-height:2.2em;display:flex;align-items:end;justify-content:center;text-align:center;margin-bottom:.12rem;overflow-wrap:anywhere}
+html[data-layout="portrait"] .combat-screen .plan-grids .cell{font-size:clamp(.76rem,3.4vw,.95rem)}
+html[data-layout="portrait"] .combat-screen[data-combat-details="closed"] .combat-overview{display:none}
+html[data-layout="portrait"] .combat-screen .combat-status{grid-template-columns:minmax(0,1fr)}
+html[data-layout="portrait"] .portrait-round-info{display:block;margin:.05rem 0;font-size:.78rem}
+html[data-layout="portrait"] .combat-screen .hand .combat-card{gap:.28rem;padding:.43rem}
+html[data-layout="portrait"] .combat-card .card-grids{gap:.3rem .35rem}
+html[data-layout="portrait"] .combat-screen .combat-toolbar{padding:.32rem .45rem max(.35rem,env(safe-area-inset-bottom));gap:.25rem}
+html[data-layout="portrait"] .combat-readout{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.4rem}
+html[data-layout="portrait"] .combat-readout .status-live{font-size:.8rem;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+html[data-layout="portrait"] .combat-readout .energy{font-size:.9rem;line-height:1.2}
+html[data-layout="portrait"] .combat-readout .pip,html[data-layout="portrait"] .combat-readout .energy-status>.muted{display:none}
+html[data-layout="portrait"]:has(.combat-view){scroll-padding-top:9rem;scroll-padding-bottom:6rem}
+html[data-layout="portrait"] .combat-screen :is(.hand,.fighter,.combat-status){scroll-margin-block: .35rem}
+@media(max-height:440px){
+  html[data-layout="portrait"] .combat-screen .combat-plan{position:static}
+  html[data-layout="portrait"]:has(.combat-view){scroll-padding-block:0}
+}

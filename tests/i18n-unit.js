@@ -174,3 +174,12 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized mobile layout controls passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Combat plan','Opponent','Enemy attack','Enemy defense','Incoming damage','Active synergy','Hide details']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+}
+i18n.set('en');
+console.log('Localized compact combat planning controls passed.');

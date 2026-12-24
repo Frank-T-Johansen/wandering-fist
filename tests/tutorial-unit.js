@@ -30,7 +30,7 @@ const document={
 };
 const ctx=vm.createContext({document,console});
 vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
-globalThis.test={tutorialSteps,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,placeTutorial,readTutorialCookie,
+globalThis.test={tutorialSteps,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,placeTutorial,readTutorialCookie,
    setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
    setView(v){view=v;},getView(){return view;},getState(){return state;},
    setBusyFlag(v){busy=v;},setRecovering(v){recovering=v;},
@@ -97,3 +97,15 @@ t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
 blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
 console.log('Tutorial unit checks passed: 21 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
+
+
+// A portrait combat tutorial may show the complete overview, but must
+// restore the player's compact/expanded choice on dismissal.
+document.documentElement={dataset:{layout:'portrait'}};
+const enemyTarget=targetBySelector.get(byID('enemy').target);
+enemyTarget.closest=selector=>selector==='.combat-overview'?{}:null;
+t.setCombatDetails(false);t.setPhase('combat');see('enemy');cookie='';t.resetTutorial();
+active('enemy');assert(t.detailsVisible());ok('enemy');assert(!t.detailsVisible());
+t.setCombatDetails(true);cookie='';t.resetTutorial();active('enemy');ok('enemy');assert(t.detailsVisible());
+t.setCombatDetails(false);
+console.log('Portrait tutorial detail expansion is temporary; manual disclosure choice preserved.');

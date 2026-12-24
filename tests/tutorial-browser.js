@@ -6,18 +6,19 @@ const assert=require('node:assert/strict'),http=require('node:http');
 const fs=require('node:fs'),path=require('node:path');
 const zero=()=>Array(9).fill(0);
 const strike={id:'punch',name:'Straight Punch',category:'strike',rarity:'starter',cost:2,attack:[0,0,0,0,5,0,0,0,0],defense:zero(),affinity:16,next:2,persistent:0,targetRule:'fixed',upgradeKind:'attack',upgradeCell:4,upgradeAmount:1,flavor:'Direct punch.',tags:['fist']};
+const guard={...strike,id:'guard',name:'Basic Guard',category:'guard',attack:zero(),defense:[0,0,0,0,5,0,0,0,0],next:16,affinity:0};
 const stance={...strike,id:'stance',name:'Crane Watch Stance',category:'stance',rarity:'common',attack:zero(),stanceSynergy:2,stanceDefense:2,upgradeKind:'stance_defense',upgradeMask:1};
 const road={id:'watch',name:'Village Watch',kind:'combat',chapter:'1',aLabel:'Fight the watch',aCost:0,aFace:{},aEffects:'gold:3',aPoints:2,loss:'face:-1',description:'Choose wisely.',fightType:'duel',opponent:'Watchman',vitality:14,roundLimit:4,forcedFace:{max:3}};
 const shop={...road,id:'shop',name:'Market',kind:'shop',forcedFace:{},aLabel:'Visit shop',aEffects:'shop:roadside'};
 const gear={id:'boots',name:'Springstep Boots',slot:'boots',rarity:'common',armor:[0,0,0,0,0,0,0,1,0],maxEnergy:1,price:4,description:'Sturdy boots.'};
-const catalog={abilities:{punch:strike,stance},abilityOrder:['punch','stance'],encounters:{watch:road,shop},encounterOrder:['watch','shop'],items:{boots:gear},itemOrder:['boots']};
+const catalog={abilities:{punch:strike,stance,guard},abilityOrder:['punch','stance','guard'],encounters:{watch:road,shop},encounterOrder:['watch','shop'],items:{boots:gear},itemOrder:['boots']};
 const deck=[{id:1,ability:'punch'},{id:2,ability:'stance'}];
 const travel={phase:'travel',mode:'ranked',revision:1,chapter:1,chapterLength:16,step:0,face:3,gold:10,vitality:20,score:0,deck,roads:['watch','shop'],inventory:['boots'],equipped:{boots:'boots'},log:[],messages:[]};
 const turn={energy:3,attack:zero(),defense:zero(),armor:gear.armor,immediate:0,persistent:0,stanceSynergy:0,stanceAttack:0,stanceDefense:0,history:0,played:[]};
 const combat={...travel,phase:'combat',revision:2,encounter:'watch',roads:[],combat:{encounter:'watch',fightType:'duel',round:1,enemyVitality:14,maxEnergy:5,regenEnergy:3,handSize:6,armor:gear.armor,player:turn,enemy:{...turn,attack:strike.attack,armor:zero()},hand:deck,stances:[],drawCount:0,discardCount:0}};
 const reward={...travel,phase:'reward',encounter:'watch',roads:[],revision:3,reward:{kind:'learn',offers:['punch','stance']}};
 const root=path.join(__dirname,'../web');
-let state=null,posts=[];
+let state=null,posts=[],beforeGuard=null;
 const server=http.createServer(async(req,res)=>{
     // The same CSP as the Go server, to catch blocked styles or scripts.
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
@@ -30,6 +31,10 @@ const server=http.createServer(async(req,res)=>{
             if(a.type==='new')state=travel;
             else if(a.type==='encounter')state=combat;
             else if(a.type==='end_round')state=reward;
+            else if(a.type==='play'&&state?.combat?.hand.some(c=>c.id===a.card&&c.ability==='guard')){
+                beforeGuard=state;const f=state.combat,p=f.player;
+                state={...state,revision:state.revision+1,combat:{...f,hand:f.hand.filter(c=>c.id!==a.card),player:{...p,energy:p.energy-guard.cost,defense:guard.defense,immediate:guard.next,played:[{card:{id:a.card,ability:'guard'},cost:guard.cost}]}}};
+            }else if(a.type==='undo'&&beforeGuard){state={...beforeGuard,revision:state.revision+1};beforeGuard=null;}
             else {res.writeHead(400);res.end(JSON.stringify({error:'Unexpected mock POST: '+raw}));return;}
         }
         res.end(JSON.stringify(pathname==='/api/catalog'?catalog:pathname==='/api/scores'?[]:state));return;
@@ -158,7 +163,7 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await blockedPage.locator('#tutorial-dialog[open]').count(),0);
         // Phone portrait geometry, real touch interactions, rotation and persistence.
         // Give the hand six cards so browsing must scroll horizontally at phone widths.
-        const six=Array.from({length:6},(_,i)=>({id:i+1,ability:i===1?'stance':'punch'}));
+        const six=Array.from({length:6},(_,i)=>({id:i+1,ability:i===0?'guard':i===1?'stance':'punch'}));
         state={...combat,deck:six,combat:{...combat.combat,hand:six}};
         const phone=await browser.newContext({locale:'en-US',isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
         await phone.addCookies([{name:'wf_tutorial',value:'v1.skip',url}]);
@@ -174,8 +179,10 @@ const server=http.createServer(async(req,res)=>{
         for(const width of [320,375,390,430]){
             await mobile.setViewportSize({width,height:800});
             assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
-            const [you,enemy]=await mobile.locator('.combat-layout .fighter').evaluateAll(xs=>xs.map(e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width};}));
-            assert.equal(you.y,enemy.y);assert.ok(you.x+you.w<=enemy.x+1);
+            const grids=await mobile.locator('.combat-plan .matrix').evaluateAll(xs=>xs.map(e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width};}));
+            assert.equal(grids.length,4);assert.ok(grids.every(g=>g.y===grids[0].y&&g.w>=58));
+            assert.ok(grids.every((g,i)=>i===0||grids[i-1].x+grids[i-1].w<=g.x+1));
+            assert.equal(await mobile.locator('.combat-overview').isVisible(),false);
             assert.ok(await hand.evaluate(e=>e.scrollWidth>e.clientWidth));
             assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow at '+width);
             assert.ok(await mobile.locator('.combat-card').first().evaluate(e=>e.getBoundingClientRect().width>=154));
@@ -183,8 +190,21 @@ const server=http.createServer(async(req,res)=>{
         }
         assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
         await details.tap();assert.equal(await details.getAttribute('aria-expanded'),'true');
+        assert.equal(await mobile.locator('.combat-overview').isVisible(),true);
         assert.ok(await mobile.locator('.combat-extra:visible').count()>=4);
         await details.tap();assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
+        // Short portrait viewport: after scrolling down to the hand, the four
+        // maps remain completely in the viewport and the round toolbar is visible.
+        await mobile.setViewportSize({width:375,height:600});
+        await mobile.evaluate(()=>{
+            const plan=document.querySelector('.combat-plan'),hand=document.querySelector('.hand');
+            window.scrollTo(0,window.scrollY+hand.getBoundingClientRect().top-plan.getBoundingClientRect().height-8);
+        });
+        const sticky=await mobile.locator('.combat-plan').boundingBox();
+        const bar=await mobile.locator('.combat-toolbar').boundingBox();
+        assert.ok(sticky.y>=-1&&sticky.y+sticky.height<=600,'combat plan stays visible');
+        assert.ok(bar.y>=0&&bar.y+bar.height<=601,'round controls stay visible');
+        assert.ok(sticky.y+sticky.height<bar.y,'sticky controls do not overlap');
         await hand.evaluate(e=>{e.scrollLeft=e.scrollWidth;});
         await hand.locator('[data-action="card_details"]').last().tap();
         await mobile.locator('#dialog[open]').waitFor();await mobile.locator('#cancel-dialog').tap();
@@ -222,6 +242,17 @@ const server=http.createServer(async(req,res)=>{
         const roads=await mobile.locator('.roads>.road').evaluateAll(xs=>xs.map(e=>e.getBoundingClientRect().x));
         assert.ok(roads.length>1&&roads.every(x=>x===roads[0]));
         assert.equal(posts.length,3,'layout, touch hints, scrolling, reference views and rotation never post actions');
+        state={...combat,deck:six,combat:{...combat.combat,hand:six}};
+        await mobile.reload();await mobile.locator('[data-action="resume_journey"]').tap();
+        const incoming=mobile.locator('.combat-plan .matrix[aria-label="Incoming damage grid"] .cell').nth(4);
+        const activeSynergy=mobile.locator('.combat-plan .matrix[aria-label="Active synergy grid"] .cell').nth(4);
+        await incoming.waitFor();assert.equal(await incoming.textContent(),'5');
+        await mobile.locator('.hand [data-action="play"][data-card="1"]').tap();
+        await mobile.waitForFunction(()=>document.querySelector('.combat-plan [aria-label="Incoming damage grid"] .cell:nth-child(5)').textContent==='·');
+        assert.equal(await activeSynergy.textContent(),'●');
+        await mobile.locator('[data-action="undo"]').tap();
+        await mobile.waitForFunction(()=>document.querySelector('.combat-plan [aria-label="Incoming damage grid"] .cell:nth-child(5)').textContent==='5');
+        assert.equal(await activeSynergy.textContent(),'·');assert.equal(posts.length,5,'one play and one undo');
         await phone.close();
         assert.deepEqual(errors,[]);
         console.log('Tutorial browser tests passed: one-at-a-time, persisted acknowledgements, skip/reset, no extra game actions, native dialogs, responsive placement, blocked cookies and CSP.');

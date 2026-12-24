@@ -1519,4 +1519,13 @@ Layout: Standard|布局：标准|表示：標準|화면: 표준|Vista: estándar
 Show combat details|显示战斗详情|戦闘の詳細を表示|전투 상세 보기|Mostrar detalles del combate|Kampfdetails anzeigen|Mostra dettagli del combattimento|Vis kampdetaljer|Afficher les détails du combat
 Hide combat details|隐藏战斗详情|戦闘の詳細を隠す|전투 상세 숨기기|Ocultar detalles del combate|Kampfdetails ausblenden|Nascondi dettagli del combattimento|Skjul kampdetaljer|Masquer les détails du combat
 Close|关闭|閉じる|닫기|Cerrar|Schließen|Chiudi|Lukk|Fermer
+# Compact portrait combat planning board
+Combat plan|战斗计划|戦闘計画|전투 계획|Plan de combate|Kampfplan|Piano di combattimento|Kampplan|Plan de combat
+Opponent|对手|相手|상대|Rival|Gegner|Avversario|Motstander|Adversaire
+Enemy attack|敌方攻击|敵の攻撃|적 공격|Ataque rival|Gegnerangriff|Attacco nemico|Fiendens angrep|Attaque adverse
+Enemy defense|敌方防御|敵の防御|적 방어|Defensa rival|Gegnerabwehr|Difesa nemica|Fiendens forsvar|Défense adverse
+Incoming damage|即将受到伤害|受けるダメージ|예상 피격 피해|Daño previsto|Drohend. Schaden|Danni in arrivo|Innkommende skade|Dégâts à subir
+Active synergy|当前连携|有効な連携|활성 시너지|Sinergia activa|Aktive Synergie|Sinergia attiva|Aktiv synergi|Synergie active
+Details|详情|詳細|상세|Detalles|Details|Dettagli|Detaljer|Détails
+Hide details|隐藏详情|詳細を隠す|상세 숨기기|Ocultar detalles|Details ausblenden|Nascondi dettagli|Skjul detaljer|Masquer les détails
 `;

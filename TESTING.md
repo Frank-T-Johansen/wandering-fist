@@ -572,3 +572,28 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   saves a screenshot. Chromium binary is unavailable in the current workspace:
   real rendering, device text sizes, scrolling and sticky behavior still need
   a browser/device playtest.
+
+
+## v0.4.22 — compact portrait combat planning board
+
+- Sticky top strip in Portrait: enemy effective attack/defense, exact
+  projected incoming damage by zone, active synergy (union of immediate,
+  round and stance masks; persistent wins overlap; no history-only marks).
+  Both vitality totals visible. Full fighter grids, card sequences and
+  synergy/stance/armor information expand with Details. Tutorial targets in
+  the folded overview are temporarily revealed without changing the player's
+  disclosure choice.
+- Less vertical space: combat-only single-row collapsed header, compressed
+  journey metadata, tighter card spacing, numeric energy with preview in one
+  toolbar row. Regeneration/draw details remain in expanded combat information.
+  Round controls retain 44px targets; the two sticky bars become static on
+  very short screens. Desktop retains the original full overview.
+- Anchor the hand's viewport position across same-fight renders when it was
+  visible and the page was scrolled, without changing API calls, damage,
+  synergy, combat actions, saved state or scoring.
+- Dependency-free tests validate the four grids with explicit stance/armor
+  numbers, changing defenses and synergy masks, overlap and history rules,
+  viewport anchoring, localization and temporary tutorial details. Optional
+  Playwright tests cover phone widths, sticky positions, detail expansion,
+  live guard/undo updates and no extra requests. Chromium is not available
+  here, so the real-browser/device geometry tests remain to be run.

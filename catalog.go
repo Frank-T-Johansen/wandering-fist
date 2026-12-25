@@ -431,7 +431,7 @@ func loadCatalog() (c *Catalog, err error) {
 		if e.Kind == "combat" {
 			if !contains([]string{"practice","duel","lethal"},e.FightType) || e.Style=="" { return fmt.Errorf("missing fight type/style") }
 			if e.Objective!="" && !contains([]string{"swift","no_rare","three_rows","chain"},e.Objective) { return fmt.Errorf("unknown objective") }
-			if e.Mercy && (e.FightType!="duel" || e.Chapter=="final") { return fmt.Errorf("mercy requires a regular duel") }
+			if e.Mercy && (e.FightType=="practice" || e.Chapter=="final") { return fmt.Errorf("mercy requires a non-final duel or lethal fight") }
 		} else if e.FightType!="" || e.Mercy || e.Objective!="" { return fmt.Errorf("combat options on event") }
 		e.EnemyEnergy = num(m, "enemy_energy")
 		if e.EnemyEnergy == 0 { e.EnemyEnergy = energy }

@@ -114,6 +114,7 @@ func TestCampaignFightTypesAndSurrender(t *testing.T) {
 	s.Face=2;s.Combat.Enemy.Attack=Grid{100}
 	if err:=c.surrender(s);err!=nil { t.Fatal(err) }
 	if s.Face!=0 || s.Phase!="aftermath" || s.Vitality!=18 || s.EntryPoints[0]!=0 || s.Stats.Surrenders!=1 || s.Stats.DamageReceived!=2 || s.LastFight==nil || s.LastFight.Round!=1 { t.Fatal("surrender did not preserve first round or avoid further exchange",s) }
+	if !contains(s.EncounterMessages,"Your opponent accepts your surrender and lets you live.") { t.Fatal("missing lethal surrender explanation") }
 	if c.surrender(s)==nil { t.Fatal("second surrender accepted") }
 }
 
@@ -146,7 +147,7 @@ func TestMercyAndObjectiveScoring(t *testing.T) {
 	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
 	s.Combat.Round=e.RoundLimit;s.Combat.Enemy=Turn{};s.Combat.Player=Turn{Attack:Grid{1}}
 	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
-	if s.Log[0].Outcome!="Defeat" || s.Vitality!=20 { t.Fatal("lethal timeout was not a loss") }
+	if s.Log[0].Outcome!="Defeat" || s.Vitality!=20 || !s.LastFight.Summary.OpponentWithdrew || s.EntryNotes[0]!="Opponent withdrew; you survived" { t.Fatal("lethal timeout was not a narrated loss") }
 }
 
 func TestCutpurseSurrenderAtRoundLimit(t *testing.T) {
@@ -183,6 +184,7 @@ func TestCutpurseSurrenderAtRoundLimit(t *testing.T) {
 				s.Gold != tc.gold || s.Vitality != tc.hp || s.Face != tc.face || len(entries)!=1 || entries[0].Outcome!=tc.outcome {
 				t.Fatalf("incorrect result: score %d, summary %+v, gold %d, HP %d, Face %d",score,r,s.Gold,s.Vitality,s.Face)
 			}
+			if r.OpponentWithdrew != (tc.rule=="yield" && tc.outcome=="Defeat") { t.Fatal("wrong lethal survivor explanation",r) }
 			surrendered:=tc.rule=="yield" && tc.outcome=="Victory"
 			if strings.Contains(entries[0].Note,"Opponent surrendered") != surrendered { t.Fatal("incorrect surrender note",entries[0]) }
 			if tc.points==4 && !strings.Contains(entries[0].Note,"Flawless victory") { t.Fatal("missing flawless bonus") }
@@ -297,13 +299,14 @@ func TestReputationEncounterAlternatives(t *testing.T) {
 			t.Run(id, func(t *testing.T) {
 				e := c.Encounters[id]
 				for face := 0; face <= 10; face++ {
-					for gold := 0; gold <= 4; gold++ {
+					for gold := 0; gold <= 8; gold++ {
 						s := c.newRun(1)
 						s.Roads = []string{id, "bridge_toll_bully"}
 						s.Face, s.Gold, s.Vitality = face, gold, 19
 						want := face <= 3 && gold >= 3
 						if group.meal {
 							want = face < 7 && gold < 3
+							if id == "bandits_county" { want = face <= 5 && gold <= 5 }
 						}
 						if !c.roadChoiceAllowed(s, id, "a") || c.roadChoiceAllowed(s, id, "b") != want {
 							t.Fatalf("face=%d gold=%d: wrong road eligibility", face, gold)
@@ -516,5 +519,47 @@ func TestEncounterRewardTuning(t *testing.T) {
 			len(s.EntryPoints) != 1 || s.EntryPoints[0] != tc.points || s.Combat != nil {
 			t.Fatal("wrong encounter effects", tc,s)
 		}
+	}
+}
+
+func TestLaterAuthoritiesAreLethal(t *testing.T) {
+	c:=testCatalog(t)
+	for _,id:=range []string{"patrol_county","patrol_provincial"} {
+		e:=c.Encounters[id]
+		if e.FightType!="lethal" || !e.Mercy { t.Fatal("later authorities must be lethal with mercy",id) }
+		for _,win:=range []bool{false,true} {
+			s:=c.newRun(1)
+			s.Roads=[]string{id};s.Face=0;s.Gold=0
+			if !c.hasForcedRoad(s) || c.roadChoiceAllowed(s,id,"b") { t.Fatal("expected forced fight",id) }
+			if err:=c.act(s,Action{Type:"encounter",Encounter:id,Choice:"a"});err!=nil { t.Fatal(err) }
+			if win {
+				s.Combat.Player=Turn{Attack:Grid{100}}
+				s.Combat.Enemy=Turn{}
+			} else {
+				s.Combat.Player=Turn{}
+				s.Combat.Enemy=Turn{Attack:Grid{100}}
+			}
+			if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+			if win {
+				if s.Phase!="mercy" { t.Fatal("knockout must permit mercy",id,s.Phase) }
+				if err:=c.mercy(s,"spare");err!=nil || s.Face!=1 { t.Fatal("failed to spare",err) }
+			} else if s.Phase!="finished" || s.Outcome!="Death" || s.Vitality!=0 || s.LastFight.Summary.OpponentWithdrew {
+				t.Fatal("lethal defeat not fatal",id,s)
+			}
+		}
+	}
+	if c.Encounters["patrol_village"].FightType!="duel" || c.Encounters["roadside_sparrer"].FightType!="duel" { t.Fatal("early/shared watch must stay nonlethal") }
+}
+
+func TestFreeShopHasNoRedundantAlternative(t *testing.T) {
+	c:=testCatalog(t)
+	for _,id:=range []string{"the_traveling_merchant","the_covered_bazaar"} {
+		s:=c.newRun(1);s.Roads=[]string{id};s.Gold=0;s.Face=0
+		if !c.roadChoiceAllowed(s,id,"a") || c.roadChoiceAllowed(s,id,"b") { t.Fatal("incorrect free shop options",id) }
+		before:=undoSnapshot(t,s)
+		if c.act(s,Action{Type:"encounter",Encounter:id,Choice:"b"})==nil || undoSnapshot(t,s)!=before { t.Fatal("redundant choice accepted",id) }
+		if err:=c.act(s,Action{Type:"encounter",Encounter:id,Choice:"a"});err!=nil || s.Phase!="shop" { t.Fatal("free shop not entered",err) }
+		if err:=c.act(s,Action{Type:"shop",Choice:"leave"});err!=nil { t.Fatal("leaving shop without buying failed",err) }
+		if s.Gold!=0 || len(s.Log)!=1 || s.EntryPoints[0]!=2 { t.Fatal("leaving free shop changed cost or points",s) }
 	}
 }

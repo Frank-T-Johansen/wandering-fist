@@ -707,3 +707,30 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   localization, music, mobile and offline deployment checks pass.
   The Go toolchain is unavailable here; Go tests remain part of the
   Ansible deployment gate.
+
+## v0.4.28 — shop choices, upgrade wording, combat risk and ranking
+
+- Removed the two redundant free-shop skip alternatives, preserving other
+  shops' meaningful choices and the free Leave shop action.
+- Red Lantern Ambush uses inclusive max Face 5 and max gold 5 for its
+  free +2 vitality meal. Other bandits retain the prior limits.
+- County Patrol and Provincial Guard are lethal; early/shared watch
+  encounters remain duels. Bribes and mercy after a victory remain
+  available. An already-started fight retains its saved combat type.
+- Lethal timeout defeats with both combatants alive record opponent
+  withdrawal without altering the result, points, rewards or penalties.
+  Voluntary surrender in lethal combat explicitly says the opponent lets
+  the player live. Fatal fights never get a withdrawal flag.
+- Added three independent risk tutorials and badge tooltips, standardized
+  upgrade terminology (old localization keys retained for historical
+  logs), and displayed saved ranking mode on the home screen.
+  Ranking version remains 1; old unranked saves are not reclassified.
+  Audit snapshots include the ranking rules version.
+- Offline frontend, tutorial, locale, gear/catalog, music, mobile and
+  deployment configuration tests pass. Catalog validation covers all
+  168 legal enemy sequences and all 25 tutorial topics in nine languages.
+- Added Go regressions for free shop entry/exit, meal boundary conditions,
+  lethal later-authority outcomes and mercy, survival messaging, and
+  ranked high-score submission after a lethal defeat and server restart.
+  Go and real browser tests could not be executed in this workspace;
+  the Go suite runs during Ansible deployment.

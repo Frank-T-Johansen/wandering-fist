@@ -140,6 +140,7 @@ func (c *Catalog) ability(card Card) Ability {
 // Damage is actual vitality lost; excess damage beyond zero is kept separately.
 type FightSummary struct {
 	Outcome             string `json:"outcome"`
+	OpponentWithdrew     bool   `json:"opponentWithdrew,omitempty"` // surviving a lethal fight at the round limit
 	TimeoutRule         string `json:"timeoutRule,omitempty"` // "points", "yield", or "knockout"; empty on knockout or older save
 	PlayerStartVitality int    `json:"playerStartVitality"`
 	EnemyStartVitality  int    `json:"enemyStartVitality"`
@@ -903,7 +904,7 @@ func (c *Catalog) changeCard(s *Run, kind string, id int) error {
 			return errors.New("Already upgraded.")
 		}
 		s.Deck[i].Upgraded = true
-		s.msg("Refined " + c.Abilities[x.Ability].Name)
+		s.msg("Upgraded " + c.Abilities[x.Ability].Name)
 	case "remove":
 		if len(s.Deck) <= minDeck {
 			return errors.New("Minimum deck size is eight.")

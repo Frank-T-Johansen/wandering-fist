@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.27
+# The Wandering Fist — browser prototype v0.4.28
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -119,7 +119,7 @@ there is no Go or Node.js requirement on the Ansible controller.
 - Separate tracking grids show immediate, round-long and combat-long synergy and history-only target eligibility. Draw and discard counts appear below the hand. Flexible attack cards open a target chooser. The cumulative combat grids and live damage preview update after every action.
 - Undo the last played card any number of times before ending the round. Undo restores its hand position, energy, attack, defense, and all synergy masks. It also survives a reload. Beginning with v0.3.0, a legacy unresolved combat round is restored to its starting hand and energy under the new rules. Older played cards without a stored hand position return at the end of the hand.
 - Play stances for a single combat-long synergy zone and a conditional +1 defense or attack bonus in marked zones, applied once per zone per round only when a technique supplies positive defense or attack there (armor alone does not trigger it). Played stances leave the draw cycle until combat ends; only the latest stance is active; replaced stances remain exhausted until the next fight. Undo restores stance effects before commitment. End the round when ready; damage is simultaneous. If both fighters survive, the next round begins. Practice restores at least entry vitality, preserving net round healing; duels allow survival after defeats; a lethal knockout ends the journey. The fight type, objective and point reward are shown before accepting. Opponents consistently begin with the first of their fixed cyclic patterns. Final challenges have 40–44 vitality, eight enemy energy and eight rounds. As in other duels, a knockout wins and, if both fighters survive the time limit, the greater proportional damage dealt wins.
-- Face limits are inclusive. Authorities can force a fight at Face 0–3, Roadside Bounty Hunters at Face 7–10, and Red Lantern Ambush, Black Banner Gang and Wayside Robbers at 8 or more gold; when multiple forced encounters appear, only those cards are selectable. The four authority encounters allow a bribe (3 gold, -1 Face, minimum 0; +1 vitality; 2 victory points) at Face 0–3. The four conditional bandit encounters offer a free shared meal (+2 vitality, capped at maximum; 1 victory point) at Face 0–6 and 0–2 gold. These alternatives resolve without combat. Other forced encounters still take priority. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
+- Face limits are inclusive. Authorities can force a fight at Face 0–3, Roadside Bounty Hunters at Face 7–10, and Red Lantern Ambush, Black Banner Gang and Wayside Robbers at 8 or more gold; when multiple forced encounters appear, only those cards are selectable. The four authority encounters allow a bribe (3 gold, -1 Face, minimum 0; +1 vitality; 2 victory points) at Face 0–3. The four conditional bandit encounters offer a free shared meal (+2 vitality, capped at maximum; 1 victory point) at Face 0–6 and 0–2 gold, except Red Lantern Ambush, which allows Face 0–5 and 0–5 gold. County Patrol and Provincial Guard are lethal; Village Watch and the shared checkpoint remain duels. These alternatives resolve without combat. Other forced encounters still take priority. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
 - Energy starts at the equipped regeneration amount (3 unarmored), capped at maximum (4 unarmored); each subsequent round adds regenerated energy to unspent energy, capped at maximum. Energy equipment can increase either value. Chapter 2 opponents now use seven energy and Chapter 3 opponents eight, with stronger fixed sequences containing respectively one and two upgraded attacking techniques per round. Chapter 1, shared encounters and final boss scripts are unchanged.
 - Equip up to one item per slot: boots, pants, gloves, chest and helmet. Equipment acquired with no item in that slot auto-equips; other gear remains in inventory until equipped between combats. Armor adds defense by zone. If damage gets through that zone, its ordinary armor wears out for the remainder of combat; renewing rare armor does not. All armor refreshes at the next combat.
 - Five items, including common Cloth Hand Wraps and Woven Headband, each add one card to every draw, instead of an energy bonus. Some items restore vitality while travelling (no bare-character regeneration) or at the start of every combat round, or grant a round-long synergy square in the opening round. The existing four-point chapter recovery remains.
@@ -450,3 +450,21 @@ unrestricted rewards; the existing category-based lessons remain supported.
 A tagged lesson chooses distinct non-starter techniques using the existing
 rarity mixture, and every offer satisfies current Face. Existing offered
 rewards, known techniques, named rewards and shop stock rules are unchanged.
+
+### v0.4.28 — encounter and wording polish
+
+- The Traveling Merchant and Covered Bazaar no longer have redundant skip
+  options. Entering remains free and Leave shop does not require a purchase.
+  Shop alternatives with distinct effects are retained.
+- Upgrade is the consistent player-facing term for improving a technique
+  or armor. The internal action and save identifiers are unchanged.
+- Practice, duel and lethal encounters have independent contextual tutorials
+  and tooltip text. Surviving a lethal timeout without a victory still
+  incurs the usual defeat effects, with an explanation that the opponent
+  withdraws and leaves you alive.
+- County Patrol (Chapter 2) and Provincial Guard (Chapter 3) are now lethal;
+  their bribe and knockout-victory mercy options remain available.
+- The home page identifies the saved journey's ranked, practice or legacy
+  status. Ranking rules version 1 is unchanged. A ranked journey ending in
+  death can submit the points earned; legacy and custom-seed practice
+  journeys cannot be promoted retroactively.

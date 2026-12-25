@@ -10,7 +10,7 @@ const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}
 const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 assert.equal(vm.runInContext("view",ctx),"home");
 vm.runInContext("view='game';",ctx);
@@ -74,6 +74,25 @@ assert.doesNotMatch(t.travel(),/Unavailable during a forced challenge/);
     assert.match(t.roadCard(robbers),/data-choice="b"\s+disabled/);
     assert.match(t.roadCard(robbers,true),/Requires 2 gold or less/);
     assert.doesNotMatch(t.roadCard(robbers,true),/data-action=|Locked ·/);
+    // Red Lantern's free meal has its own inclusive requirements.
+    const lantern={...robbers,id:'lantern',name:'Red Lantern Ambush',bFace:{max:5},bMaxGold:5};
+    const lanternState={...altState,roads:['lantern','shop']};
+    t.set({...altCatalog,encounters:{...altCatalog.encounters,lantern}},lanternState);
+    for(let face=0;face<=10;face++)for(let gold=0;gold<=8;gold++){
+        lanternState.face=face;lanternState.gold=gold;
+        assert.equal(t.roadAvailable(lantern,'b'),face<=5&&gold<=5);
+    }
+    lanternState.face=5;lanternState.gold=5;
+    assert.match(t.roadCard(lantern),/Share a meal with the bandits · Free/);
+    assert.match(t.roadCard(lantern),/Requires Face 5 or below/);
+    assert.match(t.roadCard(lantern),/Requires 5 gold or less/);
+    assert.doesNotMatch(t.roadCard(lantern),/data-choice="b"\s+disabled/);
+    for(const [kind,tip] of [['practice','recover at least your starting vitality'],['duel','injuries carry forward'],['lethal','zero vitality ends your journey']]){
+        const html=t.roadCard({...lantern,fightType:kind},true);
+        assert.ok(html.includes('data-fight-kind="'+kind+'"'));
+        assert.ok(html.includes(tip));
+    }
+    t.set(altCatalog,altState);
     altState.face=0;altState.gold=2;
     assert.match(t.roadCard(bribe),/Not enough gold/);
     altState.roads=['robbers','shop'];
@@ -216,25 +235,25 @@ assert.match(t.shop(),/data-choice="item" data-item="boots"/);
     assert.match(gearCard('headband',html),/Armor upgrade · High center: <strong>1 → 2<\/strong>/);
     assert.match(gearCard('pants',html),/Armor upgrade · Low left: <strong>2 → 3<\/strong>/);
     assert.doesNotMatch(gearCard('pants',html),/Armor upgrade · Low right:/);
-    assert.match(gearCard('vest',html),/data-choice="refine_item" data-item="vest" data-tutorial-refine="true" >Refine armor · 6 gold/);
-    assert.match(gearCard('unarmored',html),/data-choice="refine_item" data-item="unarmored" disabled>No armor to refine/);
+    assert.match(gearCard('vest',html),/data-choice="refine_item" data-item="vest" data-tutorial-refine="true" >Upgrade armor · 6 gold/);
+    assert.match(gearCard('unarmored',html),/data-choice="refine_item" data-item="unarmored" disabled>No armor to upgrade/);
     assert.doesNotMatch(gearCard('unarmored',html),/Armor upgrade|data-tutorial-refine/);
     assert.match(html,/data-action="shop" data-choice="leave"/);
     owned.face=6; owned.gold=5;
-    assert.match(gearCard('vest'),/data-choice="refine_item" data-item="vest" data-tutorial-refine="true" >Refine armor · 5 gold/);
+    assert.match(gearCard('vest'),/data-choice="refine_item" data-item="vest" data-tutorial-refine="true" >Upgrade armor · 5 gold/);
     owned.gold=4;
-    assert.match(gearCard('vest'),/data-choice="refine_item" data-item="vest" data-tutorial-refine="true" disabled>Refine armor · 5 gold/);
+    assert.match(gearCard('vest'),/data-choice="refine_item" data-item="vest" data-tutorial-refine="true" disabled>Upgrade armor · 5 gold/);
     assert.match(gearCard('vest'),/Middle center: <strong>1 → 2/);
     owned.gold=10;owned.refinedItems=['vest'];owned.shop.used=['refine_item'];
     assert.match(gearCard('vest'),/Breathing Vest \+/);
     assert.match(gearCard('vest'),/aria-label="Middle center 2">2/);
-    assert.match(gearCard('vest'),/Refined · Middle center: <strong>1 → 2/);
-    assert.match(gearCard('vest'),/disabled>Armor already refined/);
-    assert.match(gearCard('headband'),/disabled>Refinement used this visit/);
+    assert.match(gearCard('vest'),/Upgraded · Middle center: <strong>1 → 2/);
+    assert.match(gearCard('vest'),/disabled>Armor already upgraded/);
+    assert.match(gearCard('headband'),/disabled>Upgrade used this visit/);
     assert.doesNotMatch(t.shop(),/data-tutorial-refine/);
     assert.deepEqual(vest.armor,[0,0,0,0,1,0,0,0,0]);
     owned.shop.used=[];owned.shop.profile='capital';
-    assert.match(gearCard('headband'),/data-tutorial-refine="true" >Refine armor · 5 gold/);
+    assert.match(gearCard('headband'),/data-tutorial-refine="true" >Upgrade armor · 5 gold/);
     assert.doesNotMatch(gearCard('vest'),/data-tutorial-refine/);
     owned.shop.profile='roadside';
     assert.doesNotMatch(t.shop(),/Armor upgrade|refine_item|data-tutorial-refine/);
@@ -752,6 +771,12 @@ async function testScoreAndVitalityUI(){
     assert.doesNotMatch(t.finished(),/data-action="submit_score"/);
     final.mode='legacy';
     assert.match(t.finished(),/Legacy journey/);
+    assert.match(t.intro(),/Legacy journey/);
+    assert.match(t.finished(),/Start a new journey with the seed left blank/);
+    final.mode='ranked';final.outcome='Death';
+    assert.match(t.finished(),/data-action="submit_score"/);
+    assert.match(t.intro(),/Ranked journey/);
+    final.outcome='Victory';
     final.mode='ranked';
     final.scoreSubmitted=true;
     assert.match(t.finished(),/Your score has been submitted/);
@@ -783,7 +808,7 @@ function testCampaignUI(){
     const evt={...road,id:'event',kind:'event',aLabel:'Take the reward',bLabel:'Decline',bCost:0,bEffects:'',aPoints:1,bPoints:3,forcedFace:{}};
     t.set(c,{...s,roads:[],face:1,phase:'travel'});
     assert.match(t.roadCard(e,true),/Lethal/);
-    assert.match(t.roadCard(e,true),/Zero vitality ends the journey/);
+    assert.match(t.roadCard(e,true),/zero vitality ends your journey/);
     assert.match(t.roadCard(e,true),/Victory points on victory: 3/);
     assert.doesNotMatch(t.roadCard(e,true),/Objectiv[e]|without taking damage|Flawless victory/);
     assert.match(t.roadCard({...e,objective:'swift'},true),/Bonus: Win within 3 rounds/);
@@ -883,8 +908,9 @@ function testCutpurseSurrenderUI(){
     t.set(catalogue,resolved); t.render();
     assert.match(appElement.innerHTML,/Victory by opponent surrender after 3 rounds/);
     assert.match(appElement.innerHTML,/Points earned: 3/);
-    t.set(catalogue,{...resolved,lastFight:{...r,summary:{...r.summary,outcome:'Defeat'}},log:[{name:cutpurse.name,outcome:'Defeat'}],entryPoints:[0]});t.render();
+    t.set(catalogue,{...resolved,lastFight:{...r,summary:{...r.summary,outcome:'Defeat',opponentWithdrew:true}},log:[{name:cutpurse.name,outcome:'Defeat'}],entryPoints:[0]});t.render();
     assert.match(appElement.innerHTML,/opponent did not surrender/);
+    assert.match(appElement.innerHTML,/Your opponent respects your resolve and withdraws, leaving you alive/);
     assert.match(appElement.innerHTML,/No points earned/);
     // A saved defeat before this rule change remains a defeat.
     t.set(catalogue,{...resolved,lastFight:{...r,summary:{...r.summary,outcome:'Defeat',timeoutRule:'knockout'}},log:[{name:cutpurse.name,outcome:'Defeat'}],entryPoints:[0]});t.render();

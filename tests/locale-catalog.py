@@ -37,7 +37,7 @@ for filename, fields in (
 app = (root / "web/app.js").read_text()
 steps = app.split("const tutorialSteps=[", 1)[1].split("const tutorialIDs=", 1)[0]
 pairs = re.findall(r"title:'([^']+)',text:'([^']+)'", steps)
-assert len(pairs) == 23
+assert len(pairs) == 25
 for title, message in pairs:
     assert title in rows and message in rows, title
 print(f"{len(rows)} translation keys with eight translations and all {len(pairs)} tutorial topics covered")

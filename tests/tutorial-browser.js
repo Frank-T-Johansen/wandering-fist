@@ -110,7 +110,7 @@ const server=http.createServer(async(req,res)=>{
         const tab=await context.newPage();await tab.goto(url);await tab.locator('[data-action="new"]').waitFor();
         assert.equal(await tab.locator('#tutorial-dialog[open]').count(),0);await tab.close();
         await page.locator('[data-action="new"]').click();
-        for(const name of ['Begin your journey','Your resources','Choose your road','Know the risk','Forced challenge'])await acknowledge(name);
+        for(const name of ['Begin your journey','Your resources','Choose your road','Duels','Forced challenge'])await acknowledge(name);
         await none();assert.equal(posts.length,1);
         await page.locator('[data-action="encounter"][data-encounter="watch"]').click();
         for(const name of ['Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
@@ -309,7 +309,7 @@ const server=http.createServer(async(req,res)=>{
         await shopHint('Continue your journey','[data-action="shop"][data-choice="leave"]');
         state={...state,gold:0,shop:{...state.shop,profile:'town'}};
         await visitShop();
-        await shopHint('Refine your armor','[data-tutorial-refine]');
+        await shopHint('Upgrade your armor','[data-tutorial-refine]');
         assert.equal(await shopper.locator('[data-tutorial-refine]').isDisabled(),true);
         await visitShop();
         assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0);

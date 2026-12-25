@@ -155,7 +155,7 @@ for row in encounters.values():
         assert row["option_b_label"] and int(row["option_b_max_gold"]) >= int(row["option_b_cost"]) >= 0
     if row["id"] in bandits:
         assert (row["option_b_max_face"], row["option_b_max_gold"], row["option_b_cost"],
-                row["option_b_effects"], row["option_b_points"]) == ("6", "2", "0", "heal:2", "1")
+                row["option_b_effects"], row["option_b_points"]) == (("5", "5", "0", "heal:2", "1") if row["id"] == "bandits_county" else ("6", "2", "0", "heal:2", "1"))
         assert not row["option_b_min_face"]
     elif row["id"] in officials:
         assert (row["option_b_max_face"], row["option_b_max_gold"], row["option_b_cost"],
@@ -183,6 +183,16 @@ def maximum_points(row):
 maximum_regular = sum(sorted((maximum_points(r) for r in encounters.values() if r["chapter"] != "final"), reverse=True)[:48])
 assert maximum_regular < 150 and maximum_regular + 151 <= 294, maximum_regular
 
+# A free shop with no alternative reward should open directly; meaningful
+# noncombat alternatives (perform, proofread, exchange stories) remain.
+for id in ("the_traveling_merchant", "the_covered_bazaar"):
+    row=encounters[id]
+    assert row["kind"]=="shop" and row["option_a_cost"]=="0"
+    assert not row["option_a_min_face"] and not row["option_a_max_face"]
+    assert not row["option_b_label"] and not row["option_b_effects"]
+for id in ("market_day","the_careful_scribe","the_imperial_market","the_jade_pavilion"):
+    assert encounters[id]["option_b_label"] and encounters[id]["option_b_effects"]
+
 gifts = fights = patterns = 0
 types = {"practice":0,"duel":0,"lethal":0}
 mercy = 0
@@ -194,7 +204,7 @@ for row in encounters.values():
         assert row["fight_type"] in types and row["style"]
         types[row["fight_type"]] += 1
         if row["mercy"]:
-            assert row["fight_type"] == "duel" and row["forced_max_face"] == "3"
+            assert row["fight_type"] == ("lethal" if row["id"] in {"patrol_county","patrol_provincial"} else "duel") and row["forced_max_face"] == "3"
             mercy += 1
         assert row["objective"] in ("","swift","no_rare","three_rows","chain")
     else:
@@ -224,7 +234,7 @@ print(f"Validated {len(abilities)} abilities, {len(items)} items, "
       f"{len(encounters)} encounters, {gifts} costly fixed gifts, "
       f"{fights} fights and {patterns} legal enemy patterns.")
 
-assert types == {"practice":10,"duel":40,"lethal":5} and mercy==4
+assert types == {"practice":10,"duel":38,"lethal":7} and mercy==4
 print("Fight categories:",types,"mercy encounters:",mercy)
 
 # Also check artwork on development machines without a Go toolchain. Keep the

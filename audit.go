@@ -50,7 +50,7 @@ func auditActionType(kind string) string {
 }
 func auditPosition(run *Run) map[string]interface{} {
 	pos:=map[string]interface{}{
-		"mode":run.Mode,"revision":run.Revision,"phase":run.Phase,"chapter":run.Chapter,"step":run.Step,
+		"mode":run.Mode,"rulesVersion":run.RulesVersion,"revision":run.Revision,"phase":run.Phase,"chapter":run.Chapter,"step":run.Step,
 		"encounter":run.Encounter,"vitality":run.Vitality,"gold":run.Gold,"face":run.Face,
 		"score":run.Score,"deckSize":len(run.Deck),"resolved":len(run.Log),
 	}

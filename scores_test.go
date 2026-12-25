@@ -61,3 +61,31 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 	entry:=scores[0]
 	if !entry.Ranked || entry.Initials!="ABC" || entry.Score!=151 || len(entry.Journey)!=2 || entry.Journey[1].Points!=150 || strings.Contains(w.Body.String(),id) { t.Fatal(entry) }
 }
+
+func TestRankedDeathScoreAfterReload(t *testing.T) {
+	c:=testCatalog(t)
+	server:=&Server{catalog:c,dir:t.TempDir()}
+	id,err:=newSessionID();if err!=nil { t.Fatal(err) }
+	run:=c.newRunWithMode(modeRanked,0)
+	run.Revision=7
+	run.record("First road","Victory",2,"")
+	run.Chapter=2
+	e:=c.Encounters["patrol_county"]
+	run.Encounter=e.ID
+	if err=c.startCombat(run,e);err!=nil { t.Fatal(err) }
+	run.Combat.Player=Turn{};run.Combat.Enemy=Turn{Attack:Grid{100}}
+	if err=c.endRound(run);err!=nil { t.Fatal(err) }
+	if run.Outcome!="Death" || run.Phase!="finished" || run.Mode!=modeRanked { t.Fatal("ranked lethal death",run) }
+	if err=server.save(id,run);err!=nil { t.Fatal(err) }
+	restarted:=&Server{catalog:c,dir:server.dir}
+	loaded,err:=restarted.read(id)
+	if err!=nil || loaded.Mode!=modeRanked || loaded.RulesVersion!=campaignRulesVersion { t.Fatal("rank lost on restart",err) }
+	req:=httptest.NewRequest("POST","http://localhost/api/action",strings.NewReader(`{"type":"submit_score","revision":7,"initials":"ABC"}`))
+	req.AddCookie(&http.Cookie{Name:cookieName,Value:id})
+	req.Header.Set("Content-Type","application/json")
+	req.Header.Set("X-WF-Action","1")
+	w:=httptest.NewRecorder();restarted.handler().ServeHTTP(w,req)
+	if w.Code!=200 { t.Fatal(w.Code,w.Body.String()) }
+	scores,err:=restarted.readScores()
+	if err!=nil || len(scores)!=1 || !scores[0].Ranked || scores[0].Outcome!="Death" || scores[0].Score!=2 { t.Fatal("ranked death did not retain score",scores,err) }
+}

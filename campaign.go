@@ -127,6 +127,13 @@ func (c *Catalog) resolveFight(s *Run,e Encounter,f *Combat,outcome string) erro
 		note += "Opponent surrendered"
 		s.msg(e.Opponent+" surrenders.")
 	}
+	// The round limit can end a lethal encounter without either fighter
+	// dying. A surviving player still suffers the usual non-win effects.
+	if !win && f.FightType=="lethal" && r!=nil && r.PlayerVitality>0 && r.EnemyVitality>0 &&
+		r.Summary!=nil && r.Summary.TimeoutRule!="" {
+		r.Summary.OpponentWithdrew=true
+		note="Opponent withdrew; you survived"
+	}
 	// Check actual damage before any practice recovery or encounter healing.
 	// This is a global bonus, independent of the optional objective or
 	// the usual three-point cap (including the final challenge).
@@ -181,6 +188,7 @@ func (c *Catalog) surrender(s *Run) error {
 	s.Phase="aftermath"
 	if s.Chapter==4 { s.FinalResult="Defeat" }
 	s.msg("You concede the fight and lose 2 Face.")
+	if f.FightType=="lethal" { s.msg("Your opponent accepts your surrender and lets you live.") }
 	return nil
 }
 
@@ -245,10 +253,10 @@ func (c *Catalog) gearService(s *Run,a Action) error {
 	if sh.Profile=="roadside" && a.Choice!="trade_item" { return errors.New("Find a town or capital merchant for this service.") }
 	switch a.Choice {
 	case "refine_item":
-		if contains(s.RefinedItems,i.ID) || i.Armor==(Grid{}) { return errors.New("This item cannot be refined.") }
+		if contains(s.RefinedItems,i.ID) || i.Armor==(Grid{}) { return errors.New("This item cannot be upgraded.") }
 		cost:=s.price(6)
 		if s.Gold<cost { return errors.New("Not enough gold.") }
-		s.adjustGold(-cost);s.RefinedItems=append(s.RefinedItems,i.ID);s.msg("Refined "+i.Name)
+		s.adjustGold(-cost);s.RefinedItems=append(s.RefinedItems,i.ID);s.msg("Upgraded "+i.Name)
 	case "trade_item":
 		next,ok:=c.Items[sh.Item]
 		if !ok || contains(s.Inventory,next.ID) || contains(sh.Used,"item:"+next.ID) { return errors.New("No equipment available to exchange.") }
@@ -258,7 +266,7 @@ func (c *Catalog) gearService(s *Run,a Action) error {
 		c.removeItem(s,i);s.adjustGold(-cost);c.acquire(s,next.ID);sh.Used=append(sh.Used,"item:"+next.ID)
 	case "trade_training":
 		if s.Equipped[i.Slot]==i.ID { return errors.New("Equip other gear before trading this item.") }
-		if !s.upgradable() { return errors.New("No technique available to refine.") }
+		if !s.upgradable() { return errors.New("No technique available to upgrade.") }
 		// Complete the service before returning to the same shop.
 		c.removeItem(s,i);sh.Used=append(sh.Used,a.Choice)
 		s.Reward=&Reward{Kind:"upgrade",Count:1};s.Phase="reward"

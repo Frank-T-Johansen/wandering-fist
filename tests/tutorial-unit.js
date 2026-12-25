@@ -39,7 +39,7 @@ globalThis.test={tutorialSteps,detailsVisible,setCombatDetails,maybeTutorial,ack
    mockRender(fn){render=fn;},about};
 `,ctx);
 const t=ctx.test,steps=t.tutorialSteps,byID=id=>steps.find(s=>s.id===id);
-assert.equal(steps.length,23);assert.equal(new Set(steps.map(s=>s.id)).size,23);
+assert.equal(steps.length,25);assert.equal(new Set(steps.map(s=>s.id)).size,25);
 assert.match(t.about(),/data-action="reset_tutorial"/);
 t.mockRender(()=>{renderCount++;t.maybeTutorial();});
 function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
@@ -54,9 +54,12 @@ t.setPhase('travel');see('welcome');t.maybeTutorial();active('welcome');
 t.maybeTutorial();active('welcome');ok('welcome');active(undefined);
 assert.equal(cookie,'wf_tutorial=v1.welcome');assert.match(lastWrite,/Max-Age=31536000; Path=\/; SameSite=Lax; Secure$/);
 t.reload();t.maybeTutorial();active(undefined);
-t.setPhase('travel');see('resources','roads','fight-types','forced');t.maybeTutorial();
-for(const id of ['resources','roads','fight-types','forced'])ok(id);
+t.setPhase('travel');see('resources','roads','fight-duel','forced');t.maybeTutorial();
+for(const id of ['resources','roads','fight-duel','forced'])ok(id);
 active(undefined);
+see('fight-practice');t.maybeTutorial();ok('fight-practice');active(undefined);
+see('fight-lethal');t.maybeTutorial();ok('fight-lethal');active(undefined);
+see('fight-practice','fight-duel','fight-lethal');t.maybeTutorial();active(undefined);
 t.setPhase('combat');see('enemy','card','zones','synergy','energy','piles','resolve');
 t.setBusyFlag(true);t.maybeTutorial();active(undefined);t.setBusyFlag(false);
 normalDialog.open=true;t.maybeTutorial();active(undefined);normalDialog.open=false;
@@ -81,7 +84,7 @@ t.setView('deck');see('deck');t.maybeTutorial();ok('deck');active(undefined);
 t.setView('gear');see('equipment');t.maybeTutorial();ok('equipment');active(undefined);
 t.setPhase('finished',null,'practice');see('score');t.maybeTutorial();active(undefined);
 t.setPhase('finished');t.maybeTutorial();ok('score');active(undefined);
-assert.equal(t.readTutorialCookie().seen.size,23);
+assert.equal(t.readTutorialCookie().seen.size,25);
 // Reset clears only tutorial progress; it doesn't send actions or change the journey.
 t.setPhase('travel');const before=t.getState();t.setView('about');see('resources','roads');
 t.resetTutorial();assert.equal(renderCount,1);assert.equal(t.getView(),'game');assert.equal(t.getState(),before);
@@ -104,7 +107,7 @@ blocked=true;t.reload();t.setPhase('travel');see('welcome');t.maybeTutorial();ok
 t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
 blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
-console.log('Tutorial unit checks passed: 23 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
+console.log('Tutorial unit checks passed: 25 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
 
 
 // A portrait combat tutorial may show the complete overview, but must

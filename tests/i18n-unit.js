@@ -65,7 +65,7 @@ const regressions=[
   'Choose 1 of 3 common techniques · Footwork or Kicks & knees or Sweeps',
   'Encounter 8 of 16 in this chapter. Choose a destination; unchosen roads may return later.',
   'Raise the forearm over the brow.',
-  'Individual copies can be refined or forgotten at encounters and shops.',
+  'Individual copies can be upgraded or forgotten at encounters and shops.',
   'Choose your road, build your repertoire and defeat the final master.',
   'Select initials to read the full journey.',
   'Roadside shop',

@@ -384,8 +384,8 @@ func TestGlobalFlawlessVictory(t *testing.T) {
 		{"bridge_toll_bully", 1, 0, 1, 1, 1, ""},
 		{"bridge_toll_bully", 0, 0, 3, 4, 1, ""},
 		{"roadside_cutpurse", 0, 0, 2, 3, 1, ""},
-		{"the_master_of_the_nine_gates", 0, 0, 3, 151, 4, ""},
-		{"the_master_of_the_nine_gates", 1, 0, 3, 150, 4, ""},
+		{"the_master_of_the_nine_gates", 0, 0, finalVictoryPoints, finalVictoryPoints+1, 4, ""},
+		{"the_master_of_the_nine_gates", 1, 0, finalVictoryPoints, finalVictoryPoints, 4, ""},
 		{"patrol_village", 0, 0, 2, 4, 1, "spare"},
 		{"patrol_village", 0, 1, 2, 3, 1, "spare"},
 		{"patrol_village", 0, 0, 2, 3, 1, "loot"},
@@ -508,6 +508,13 @@ func TestEncounterRewardTuning(t *testing.T) {
 		points, vitality, face int
 	}{
 		{"the_disputed_challenge","a",3,10,8},
+		{"mountain_spring","a",1,16,5},
+		{"stone_steps","b",1,14,5},
+		{"the_flooded_ford","a",2,10,7},
+		{"the_flooded_ford","b",1,13,4},
+		{"roadside_clinic","a",2,18,5},
+		{"gift_pilgrim_boots","b",1,10,5},
+		{"hungry_pilgrims","b",1,10,4},
 		{"the_disputed_challenge","b",1,13,4},
 		{"gift_jacket","b",1,11,5},
 	} {
@@ -560,6 +567,31 @@ func TestFreeShopHasNoRedundantAlternative(t *testing.T) {
 		if c.act(s,Action{Type:"encounter",Encounter:id,Choice:"b"})==nil || undoSnapshot(t,s)!=before { t.Fatal("redundant choice accepted",id) }
 		if err:=c.act(s,Action{Type:"encounter",Encounter:id,Choice:"a"});err!=nil || s.Phase!="shop" { t.Fatal("free shop not entered",err) }
 		if err:=c.act(s,Action{Type:"shop",Choice:"leave"});err!=nil { t.Fatal("leaving shop without buying failed",err) }
-		if s.Gold!=0 || len(s.Log)!=1 || s.EntryPoints[0]!=2 { t.Fatal("leaving free shop changed cost or points",s) }
+		if s.Gold!=0 || len(s.Log)!=1 || s.EntryPoints[0]!=1 { t.Fatal("leaving free shop changed cost or points",s) }
+	}
+}
+
+// Use the actual catalogue's new values, not synthetic test overrides.
+func TestRiskRewardVictoryPoints(t *testing.T) {
+	c := testCatalog(t)
+	for _,tc := range []struct{id string; points int}{
+		{"village_sparring_ring",2},
+		{"bridge_toll_bully",3},
+		{"rain_on_the_stone_road",3},
+		{"bandits_county",3},
+	} {
+		for _,damage := range []int{0,1} {
+			e := c.Encounters[tc.id]
+			s := c.newRun(1)
+			s.Encounter = e.ID
+			if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+			s.Combat.Player,s.Combat.Enemy = Turn{Attack:Grid{100}},Turn{Attack:Grid{damage}}
+			if err := c.endRound(s); err != nil { t.Fatal(err) }
+			want := tc.points
+			if damage == 0 { want++ }
+			if len(s.EntryPoints)!=1 || s.EntryPoints[0]!=want || s.Log[0].Outcome!="Victory" {
+				t.Fatalf("%s, damage %d: got points %v, want %d",tc.id,damage,s.EntryPoints,want)
+			}
+		}
 	}
 }

@@ -5,7 +5,10 @@ import (
 	"fmt"
 )
 
-const campaignRulesVersion = 1
+// Version 2 rebalances encounter scores; older scores are archived, not rewritten.
+const campaignRulesVersion = 2
+const finalVictoryPoints = 200
+const legacyFinalVictoryPoints = 150
 const surrenderCost = 2
 
 // Totals include only committed rounds: Undo cannot increase statistics.
@@ -114,7 +117,6 @@ func (c *Catalog) resolveFight(s *Run,e Encounter,f *Combat,outcome string) erro
 	}
 	if s.Chapter==4 {
 		s.FinalResult=outcome
-		if win { points=150 }
 	}
 	bonus:=win && f.FightType!="" && s.Chapter!=4 && r!=nil && objectiveMet(e,f)
 	if bonus {

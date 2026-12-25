@@ -425,8 +425,12 @@ func loadCatalog() (c *Catalog, err error) {
 		e.FightType, e.Style, e.Objective = m["fight_type"], m["style"], m["objective"]
 		e.APoints, e.BPoints = num(m,"option_a_points"), num(m,"option_b_points")
 		e.Mercy = m["mercy"] == "true"
-		if e.APoints < 1 || e.APoints > 3 || (e.BLabel != "" && (e.BPoints < 1 || e.BPoints > 3)) {
-			return fmt.Errorf("encounter points must be 1–3")
+		if e.Chapter == "final" {
+			if e.Kind != "combat" || e.APoints != finalVictoryPoints {
+				return fmt.Errorf("final challenge must award %d base points", finalVictoryPoints)
+			}
+		} else if e.APoints < 1 || e.APoints > 3 || (e.BLabel != "" && (e.BPoints < 1 || e.BPoints > 3)) {
+			return fmt.Errorf("regular encounter points must be 1–3")
 		}
 		if e.Kind == "combat" {
 			if !contains([]string{"practice","duel","lethal"},e.FightType) || e.Style=="" { return fmt.Errorf("missing fight type/style") }

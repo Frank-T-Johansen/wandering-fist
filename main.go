@@ -63,10 +63,12 @@ func (s *Server) read(id string) (*Run, error) {
 	}
 	if run.Version == 1 { s.catalog.migrateRun(&run) }
 	if run.Mode == "" { run.Mode = modeLegacy }
-	// Scoring and survivability changed; older ranked runs remain playable,
+	// Ranking rules changed; older ranked runs remain playable,
 	// but are not comparable to runs that started under the new rules.
 	if run.RulesVersion!=campaignRulesVersion && run.Mode==modeRanked { run.Mode=modeLegacy }
-	if run.RulesVersion!=campaignRulesVersion { run.Stats.Partial=true }
+	// Statistics were introduced in rules version 1. A scoring-only change
+	// must not label complete historical statistics as partial.
+	if run.RulesVersion<1 { run.Stats.Partial=true }
 	if run.Version != 2 {
 		return nil, errors.New("unsupported save version")
 	}

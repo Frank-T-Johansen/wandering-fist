@@ -15,6 +15,9 @@ func TestJourneyScoring(t *testing.T) {
 	run.Log=append(run.Log,Entry{"Final", "Victory"})
 	score,entries:=journeyScore(run)
 	if score!=294 || entries[48].Points!=150 || 2*entries[48].Points<score { t.Fatal(score,entries[48]) }
+	run.RulesVersion=campaignRulesVersion
+	score,entries=journeyScore(run)
+	if score!=48*3+finalVictoryPoints || entries[48].Points!=finalVictoryPoints || 2*entries[48].Points<score { t.Fatal(score,entries[48]) }
 	run.Chapter=3
 	run.Log=[]Entry{{"Shop","Visit shop"},{"Fight","Defeat"},{"Fight","Draw"},{"Fight","Victory"}}
 	score,entries=journeyScore(run)
@@ -59,7 +62,7 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 	var scores []HighScore
 	if w.Code!=200 || json.Unmarshal(w.Body.Bytes(),&scores)!=nil || len(scores)!=1 { t.Fatal(w.Code,w.Body.String()) }
 	entry:=scores[0]
-	if !entry.Ranked || entry.Initials!="ABC" || entry.Score!=151 || len(entry.Journey)!=2 || entry.Journey[1].Points!=150 || strings.Contains(w.Body.String(),id) { t.Fatal(entry) }
+	if !entry.Ranked || entry.Initials!="ABC" || entry.Score!=finalVictoryPoints+1 || len(entry.Journey)!=2 || entry.Journey[1].Points!=finalVictoryPoints || strings.Contains(w.Body.String(),id) { t.Fatal(entry) }
 }
 
 func TestRankedDeathScoreAfterReload(t *testing.T) {
@@ -88,4 +91,36 @@ func TestRankedDeathScoreAfterReload(t *testing.T) {
 	if w.Code!=200 { t.Fatal(w.Code,w.Body.String()) }
 	scores,err:=restarted.readScores()
 	if err!=nil || len(scores)!=1 || !scores[0].Ranked || scores[0].Outcome!="Death" || scores[0].Score!=2 { t.Fatal("ranked death did not retain score",scores,err) }
+}
+
+// The rebalance separates comparable ranked scores from older results without
+// erasing saved progress, historical points, or fully collected statistics.
+func TestScoringRebalancePreservesVersionOneRecords(t *testing.T) {
+	c := testCatalog(t)
+	server := &Server{catalog:c,dir:t.TempDir()}
+	id, err := newSessionID()
+	if err != nil { t.Fatal(err) }
+	old := c.newRunWithMode(modeRanked,0)
+	old.RulesVersion = 1
+	old.record("Bridge Toll Bully","Victory",1,"")
+	old.Stats.Wins = 1
+	if err := server.save(id,old); err != nil { t.Fatal(err) }
+	loaded, err := server.read(id)
+	if err != nil { t.Fatal(err) }
+	if loaded.Mode != modeLegacy || loaded.Score != 1 || loaded.EntryPoints[0] != 1 ||
+		loaded.Stats.Partial || loaded.Stats.Wins != 1 {
+		t.Fatal("previously recorded progress changed",loaded)
+	}
+	// A journey that already finished keeps its stored boss points.
+	old.Chapter,old.FinalResult,old.Outcome,old.Phase = 4,"Victory","Victory","finished"
+	old.record("The Master of the Nine Gates","Victory",legacyFinalVictoryPoints,"")
+	if err := server.save(id,old); err != nil { t.Fatal(err) }
+	loaded,err = server.read(id)
+	if err != nil || loaded.Mode != modeLegacy || loaded.Score != 151 ||
+		loaded.EntryPoints[1] != legacyFinalVictoryPoints { t.Fatal("old final victory re-scored",loaded,err) }
+	if err := server.saveScores([]HighScore{{ID:"v1",Ranked:true,RulesVersion:1,Score:151,Journey:[]ScoredEntry{{Name:"Final",Outcome:"Victory",Points:150}}}}); err != nil { t.Fatal(err) }
+	entries,err := server.readScores()
+	if err != nil || len(entries)!=1 || entries[0].Ranked || entries[0].Score!=151 || entries[0].Journey[0].Points!=150 {
+		t.Fatal("archived score changed",entries,err)
+	}
 }

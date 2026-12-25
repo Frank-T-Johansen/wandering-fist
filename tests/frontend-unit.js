@@ -813,13 +813,18 @@ async function testScoreAndVitalityUI(){
 }
 function testCampaignUI(){
     const e={...road,fightType:'lethal',style:'Bandit',aPoints:3,objective:'flawless'};
-    const evt={...road,id:'event',kind:'event',aLabel:'Take the reward',bLabel:'Decline',bCost:0,bEffects:'',aPoints:1,bPoints:3,forcedFace:{}};
+    const evt={...road,id:'event',kind:'event',aLabel:'Claim the find',bLabel:'Return the purse',bCost:0,bEffects:'face:2',aPoints:1,bPoints:3,forcedFace:{}};
     t.set(c,{...s,roads:[],face:1,phase:'travel'});
     assert.match(t.roadCard(e,true),/Lethal/);
     assert.match(t.roadCard(e,true),/zero vitality ends your journey/);
     assert.match(t.roadCard(e,true),/Victory points on victory: 3/);
     assert.doesNotMatch(t.roadCard(e,true),/Objectiv[e]|without taking damage|Flawless victory/);
-    assert.match(t.roadCard({...e,objective:'swift'},true),/Bonus: Win within 3 rounds/);
+    assert.match(t.roadCard({...e,objective:'swift'},true),/Bonus: Win within 3 rounds · \+1 Face/);
+    const practice={...e,fightType:'practice',aPoints:2,objective:'swift'};
+    assert.match(t.roadCard(practice,true),/Victory points on victory: 2/);
+    assert.match(t.roadCard(practice,true),/Bonus: Win within 3 rounds · \+1 victory point/);
+    const rest={...e,kind:'rest',fightType:'',objective:'',aPoints:1,aLabel:'Rest',aEffects:'heal:6'};
+    assert.match(t.roadCard(rest,true),/Victory points: 1/);
     assert.match(t.roadCard(evt,true),/Victory points: 1/);
     assert.match(t.roadCard(evt,true),/Victory points: 3/);
     const fight={encounter:'watch',round:1,enemyVitality:13,player:{energy:3,attack:zero(),defense:zero(),played:[]},enemy:{attack:zero(),defense:zero(),played:[]},hand:[],drawCount:6,discardCount:0};
@@ -851,24 +856,31 @@ function testCampaignUI(){
     console.log('Campaign fight categories, laurels, surrender, mercy and death statistics UI checks passed.');
 }
 function testFinalTimeoutUI(){
-    const boss={...road,id:'boss',name:'The Master of the Nine Gates',chapter:'final',knockoutOnly:false,fightType:'duel',vitality:44,roundLimit:8};
+    const boss={...road,id:'boss',name:'The Master of the Nine Gates',chapter:'final',aPoints:200,knockoutOnly:false,fightType:'duel',vitality:44,roundLimit:8};
     const catalogue={...c,encounters:{...c.encounters,boss}};
     const r={round:8,playerVitality:13,enemyVitality:7,enemyDamage:4,playerDamage:1,summary:{outcome:'Victory',timeoutRule:'points',playerStartVitality:19,enemyStartVitality:44,playerVitalityLost:6,enemyVitalityLost:37}};
-    const final={...s,chapter:4,step:0,phase:'aftermath',mode:'ranked',encounter:'boss',vitality:13,score:223,finalResult:'Victory',deck:[card],log:[{name:'Earlier duel',outcome:'Victory'},{name:boss.name,outcome:'Victory'}],entryPoints:[3,150],lastFight:r,messages:[]};
+    const final={...s,chapter:4,step:0,phase:'aftermath',mode:'ranked',rulesVersion:2,encounter:'boss',vitality:13,score:273,finalResult:'Victory',deck:[card],log:[{name:'Earlier duel',outcome:'Victory'},{name:boss.name,outcome:'Victory'}],entryPoints:[3,200],lastFight:r,messages:[]};
     t.set(catalogue,final);
     const cardHTML=t.roadCard(boss,true);
     assert.match(cardHTML,/Win by knockout or by inflicting the greater proportion/);
-    assert.match(cardHTML,/Victory points on victory: 150/);
+    assert.match(cardHTML,/Victory points on victory: 200/);
     assert.doesNotMatch(cardHTML,/Knockout required|Leading on damage is not enough/);
     t.render();
     assert.match(appElement.innerHTML,/Victory on points after 8 rounds/);
-    assert.match(appElement.innerHTML,/Points earned: 150/);
+    assert.match(appElement.innerHTML,/Points earned: 200/);
     assert.doesNotMatch(appElement.innerHTML,/Defeat by timeout/);
     t.set(catalogue,{...final,phase:'finished',encounter:'',outcome:'Victory',step:1});
     let html=t.finished();
-    assert.match(html,/Final result: <strong>Victory<\/strong> · 223 victory points/);
+    assert.match(html,/Final result: <strong>Victory<\/strong> · 273 victory points/);
     assert.match(html,/Victory on points after 8 rounds/);
     assert.match(html,/Submit score/);
+    t.set(catalogue,{...final,mode:'legacy',rulesVersion:1,entryPoints:[3,150],score:153,phase:'finished',encounter:'',outcome:'Victory'});
+    assert.match(t.finished(),/153 victory points/);
+    assert.match(t.finished(),/>150<\/td>/);
+    t.set(catalogue,{...final,mode:'legacy',rulesVersion:1,entryPoints:[],score:153,phase:'finished',encounter:'',outcome:'Victory'});
+    assert.match(t.finished(),/>150<\/td>/);
+    t.set(catalogue,{...final,entryPoints:[],phase:'finished',encounter:'',outcome:'Victory'});
+    assert.match(t.finished(),/>200<\/td>/);
     // A defeat on points must not be described as a failed knockout.
     const defeat={...final,phase:'finished',encounter:'',outcome:'Defeat',finalResult:'Defeat',score:73,lastFight:{...r,summary:{...r.summary,outcome:'Defeat',enemyVitalityLost:12,playerVitalityLost:7}}};
     t.set(catalogue,defeat);

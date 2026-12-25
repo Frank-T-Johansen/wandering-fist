@@ -615,3 +615,22 @@ Stance bonuses both require positive technique attack/defense in a
 marked zone. For example, with a low-center defense stance and two
 defensive moves providing 2 plus 1 defense, effective technique defense
 is 4, plus any armor. With only armor there is no stance bonus.
+
+
+### v0.4.33 — scoring by risk and sacrifice
+
+The point economy should encourage actual combat and honorable choices,
+rather than maximize safe, passive progress. Rest/healing without payment,
+free shops, free instruction, and other harmless free actions normally
+earn 1 point. Positive Face effects or a gold cost normally earn 2.
+Existing notable exceptions reward returning the purse, mediating the
+dispute, unpaid village service, restitution and particularly costly
+master instruction or patronage (3), or a large Face sacrifice to obtain
+equipment (2). Practice victories are 2, duels and lethal victories 3,
+with the authority loot/mercy choices retaining the 2/3 split. The
+optional objective cap and flawless victory bonus are unchanged.
+
+The final victory reward is now 200 base points, more than the theoretical
+maximum 192 pre-final points, and stored directly in the encounter data.
+Ranked score version 2 separates the old score economy from the new one
+while preserving historical entries, recorded points and complete stats.

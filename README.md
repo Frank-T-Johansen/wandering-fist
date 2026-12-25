@@ -529,3 +529,30 @@ pausing. A once-per-second local focus check while music is enabled can catch
 missed events. Music also pauses while the browser address bar or another
 window has focus. No permissions beyond optional screen-lock detection,
 server changes, or journey changes. Detection remains browser-dependent.
+
+
+### v0.4.33 — risk-based encounter scoring
+
+All 116 encounters and 183 selectable options were reviewed. Free rest,
+shop entry, learning, upgrades, forgetting a technique, work for wages and
+declining an offer normally score 1. Choices granting Face or spending
+gold normally score 2 (including paid treatment and bribes). Exceptional
+choices already rewarding altruism or costly patronage keep 3; public
+humiliation or disgrace in exchange for equipment earns 2, as a substantial
+Face sacrifice rather than an ordinary safe action. Practice combat wins
+earn 2; duel and lethal wins earn 3, except the four guard encounters,
+where the loot choice remains 2 and mercy remains 3.
+
+A surviving draw still earns 1, defeat/death/surrender 0, optional combat
+objectives award +1 point up to 3 or +1 Face, and the global flawless
+victory bonus remains an additional point. The three final challenges
+now award 200 base points (201 if flawless), preserving their share of
+the maximum total score: at most 48 × 4 = 192 points before the finale.
+The catalogue stores the actual final reward so the card and server agree.
+
+Rules version 2 starts a new ranked scoring era. Previous saved journeys
+remain playable as legacy journeys; previously earned points and all
+published scores are preserved. Previous ranked scores are moved to
+the legacy section of the high-score table. New random journeys qualify
+for the updated rankings. No changes to encounter rewards, combat difficulty,
+availability requirements, or journey length.

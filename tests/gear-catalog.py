@@ -225,7 +225,37 @@ def maximum_points(row):
             a = max(a, 4)
     return max(a, int(row["option_b_points"] or 0))
 maximum_regular = sum(sorted((maximum_points(r) for r in encounters.values() if r["chapter"] != "final"), reverse=True)[:48])
-assert maximum_regular < 150 and maximum_regular + 151 <= 294, maximum_regular
+boss_points = {int(r["option_a_points"]) for r in encounters.values() if r["chapter"] == "final"}
+assert boss_points == {200}
+# At most 4 points per non-final encounter including a flawless bonus,
+# even without assuming that selected encounters never repeat.
+assert maximum_regular <= 48 * 4 < min(boss_points), maximum_regular
+
+# Risk/reward policy audited for every selectable option. Deliberate exceptions
+# reward giving up income, public sacrifice, costly training or patronage.
+score_exceptions = {
+    ("the_unclaimed_purse", "a"): 3, ("the_disputed_challenge", "a"): 3,
+    ("village_service", "a"): 3, ("redemption_road", "a"): 3,
+    ("the_forgotten_master", "a"): 3, ("the_scroll_of_nine_gates", "a"): 3,
+    ("gift_thunderstep", "a"): 3, ("gift_phoenix", "a"): 3,
+    ("gift_of_breath", "a"): 2, ("gift_circlet", "a"): 2,
+    ("gift_river_dragon", "a"): 2,
+}
+for row in encounters.values():
+    for option in ("a", "b"):
+        if not row[f"option_{option}_label"]:
+            continue
+        actual = int(row[f"option_{option}_points"])
+        if row["kind"] == "combat" and option == "a":
+            expected = 200 if row["chapter"] == "final" else (
+                2 if row["fight_type"] == "practice" or row["mercy"] == "true" else 3)
+        else:
+            effects = row["win_or_a_effects" if option == "a" else "option_b_effects"]
+            face = sum(int(fx.split(":")[1]) for fx in effects.split(";") if fx.startswith("face:"))
+            cost = int(row[f"option_{option}_cost"] or 0)
+            expected = score_exceptions.get((row["id"], option), 2 if cost > 0 or face > 0 else 1)
+        assert actual == expected, (row["id"], option, actual, expected)
+print("Risk/reward VP policy validated for every encounter choice, including the final challenge.")
 
 # A free shop with no alternative reward should open directly; meaningful
 # noncombat alternatives (perform, proofread, exchange stories) remain.
@@ -241,7 +271,7 @@ gifts = fights = patterns = 0
 types = {"practice":0,"duel":0,"lethal":0}
 mercy = 0
 for row in encounters.values():
-    assert 1 <= int(row["option_a_points"]) <= 3
+    assert (int(row["option_a_points"]) == 200 if row["chapter"] == "final" else 1 <= int(row["option_a_points"]) <= 3)
     if row["option_b_label"]:
         assert 1 <= int(row["option_b_points"]) <= 3
     if row["kind"] == "combat":

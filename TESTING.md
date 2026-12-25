@@ -793,3 +793,17 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   locking the screen. Verify silence, then return and check that the same
   soundtrack resumes. Repeat with the device locked, a different browser tab,
   and music manually disabled. Browser behavior must be verified on-device.
+
+
+## v0.4.33 — encounter VP rebalance
+
+- Independent catalogue validation checks the risk/reward scoring policy
+  for all 183 options, including the intentional exceptions, and proves
+  that the 200-point final reward exceeds the 192-point conservative
+  pre-final bound (4 points × 48 regular encounters).
+- Go regressions cover actual catalogue practice/duel/lethal win points,
+  flawless bonuses, free shop entry, paid/free rest, honor and avoidance,
+  score submission, and archival of earlier rules version 1 scores and
+  journeys without losing earned points or complete statistics.
+- Frontend regressions check updated displayed base and objective points,
+  the new 200-point final reward, and unchanged historical results.

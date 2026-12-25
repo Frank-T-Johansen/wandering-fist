@@ -580,7 +580,7 @@ func TestJourneys(t *testing.T) {
 		}
 		score,_:=journeyScore(s)
 		if s.Phase != "finished" || s.Outcome=="" || len(s.Log)>49 || (s.Outcome!="Death" && len(s.Log)!=49) ||
-			(s.Outcome=="Death" && (s.Vitality!=0 || s.Stats.CauseOfDeath=="")) || len(s.EntryPoints)!=len(s.Log) || score>294 {
+			(s.Outcome=="Death" && (s.Vitality!=0 || s.Stats.CauseOfDeath=="")) || len(s.EntryPoints)!=len(s.Log) || score>3*encountersPerChapter*4+finalVictoryPoints+1 {
 			t.Fatalf("incomplete journey %d %s %d", seed, s.Phase, len(s.Log))
 		}
 	}
@@ -1022,12 +1022,12 @@ func TestFixedEnemyOpeningAndFinalDuel(t *testing.T) {
 			outcome, rule string
 		}{
 			// Nine Gates: the player's exact reported 37 vs 6 damage.
-			{"clear lead", e.Vitality-7, 6, 150, "Victory", "points"},
+			{"clear lead", e.Vitality-7, 6, finalVictoryPoints, "Victory", "points"},
 			// More raw damage but a smaller proportion of maximum vitality.
 			{"proportional loss", 12, 7, 0, "Defeat", "points"},
 			{"equal proportions", e.Vitality/2, 10, 1, "Draw", "points"},
-			{"flawless points", 1, 0, 151, "Victory", "points"},
-			{"last round knockout", e.Vitality, 1, 150, "Victory", ""},
+			{"flawless points", 1, 0, finalVictoryPoints+1, "Victory", "points"},
+			{"last round knockout", e.Vitality, 1, finalVictoryPoints, "Victory", ""},
 			{"double knockout", e.Vitality, 19, 1, "Draw", ""},
 			{"player knockout", 0, 19, 0, "Defeat", ""},
 		} {

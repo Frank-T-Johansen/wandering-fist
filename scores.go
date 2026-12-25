@@ -48,7 +48,10 @@ func journeyScore(run *Run) (int, []ScoredEntry) {
 			p = 3
 			if i == len(run.Log)-1 && run.Chapter == 4 && run.FinalResult == "Victory" {
 				// More than every possible non-final encounter combined.
-				p = 150
+				// This fallback is only for logs without explicit EntryPoints.
+				// Pre-rebalance victories must keep their historical value.
+				p = legacyFinalVictoryPoints
+				if run.RulesVersion >= 2 { p = finalVictoryPoints }
 			}
 		}
 		if i<len(run.EntryPoints) { p=run.EntryPoints[i] }

@@ -16,7 +16,7 @@ const catalog={abilities:{punch:strike,stance,guard},abilityOrder:['punch','stan
 const deck=[{id:1,ability:'punch'},{id:2,ability:'stance'}];
 const travel={phase:'travel',mode:'ranked',revision:1,chapter:1,chapterLength:16,step:0,face:3,gold:10,vitality:20,score:0,deck,roads:['watch','shop'],inventory:['boots'],equipped:{boots:'boots'},log:[],messages:[]};
 const turn={energy:3,attack:zero(),defense:zero(),armor:gear.armor,immediate:0,persistent:0,stanceSynergy:0,stanceAttack:0,stanceDefense:0,history:0,played:[]};
-const combat={...travel,phase:'combat',revision:2,encounter:'watch',roads:[],combat:{encounter:'watch',fightType:'duel',round:1,enemyVitality:14,maxEnergy:5,regenEnergy:3,handSize:6,armor:gear.armor,player:turn,enemy:{...turn,attack:strike.attack,armor:zero()},hand:deck,stances:[],drawCount:0,discardCount:0}};
+const combat={...travel,phase:'combat',revision:2,encounter:'watch',roads:[],combat:{encounter:'watch',fightType:'duel',round:1,enemyVitality:14,maxEnergy:5,regenEnergy:3,handSize:6,armor:gear.armor,player:turn,enemy:{...turn,attack:strike.attack,armor:zero()},hand:deck,stances:[],drawCount:3,discardCount:1,drawContents:[{ability:'guard',upgraded:false,count:2},{ability:'punch',upgraded:true,count:1}],discardContents:[{ability:'punch',upgraded:false,count:1}]}};
 const reward={...travel,phase:'reward',encounter:'watch',roads:[],revision:3,reward:{kind:'learn',offers:['punch','stance']}};
 const root=path.join(__dirname,'../web');
 let state=null,posts=[],beforeGuard=null;
@@ -39,7 +39,7 @@ const server=http.createServer(async(req,res)=>{
             }
             else if(a.type==='play'&&state?.combat?.hand.some(c=>c.id===a.card&&c.ability==='guard')){
                 beforeGuard=state;const f=state.combat,p=f.player;
-                state={...state,revision:state.revision+1,combat:{...f,hand:f.hand.filter(c=>c.id!==a.card),player:{...p,energy:p.energy-guard.cost,defense:guard.defense,immediate:guard.next,played:[{card:{id:a.card,ability:'guard'},cost:guard.cost}]}}};
+                state={...state,revision:state.revision+1,combat:{...f,hand:f.hand.filter(c=>c.id!==a.card),player:{...p,energy:p.energy-guard.cost,defense:guard.defense,immediate:guard.next,history:p.history|guard.next,played:[{card:{id:a.card,ability:'guard'},cost:guard.cost}]}}};
             }else if(a.type==='undo'&&beforeGuard){state={...beforeGuard,revision:state.revision+1};beforeGuard=null;}
             else {res.writeHead(400);res.end(JSON.stringify({error:'Unexpected mock POST: '+raw}));return;}
         }
@@ -119,7 +119,7 @@ const server=http.createServer(async(req,res)=>{
         for(const name of ['Begin your journey','Your resources','Choose your road','Duels','Forced challenge'])await acknowledge(name);
         await none();assert.equal(posts.length,1);
         await page.locator('[data-action="encounter"][data-encounter="watch"]').click();
-        for(const name of ['Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Preview synergies','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
+        for(const name of ['Read your opponent','Read a technique','Zone abbreviations','Gear armor','Preview synergies','Manage energy','Draw and discard piles','Combat stances','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,2);
         await languages.selectOption('es');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Viaje');
@@ -131,13 +131,30 @@ const server=http.createServer(async(req,res)=>{
         const sourceCard=page.locator('[data-hand-card="1"]'),targetCard=page.locator('[data-hand-card="2"]');
         await sourceCard.locator('h3').hover();
         assert.equal(await targetCard.locator('.preview-cost').textContent(),'2 → 1');
+        assert.match(await page.locator('#synergy-preview-popup').textContent(),/If you play Straight Punch/);
+        assert.ok(await page.locator('#synergy-preview-popup').isVisible());
         assert.equal(await targetCard.locator('.preview-gain').count(),1);
         assert.equal(await targetCard.locator('.cost').textContent(),'2');
         assert.equal(await targetCard.locator('[data-action="play"]').textContent(),'Play · 2E');
         await page.locator('.hand-heading').hover();
         assert.equal(await page.locator('.preview-source').count(),0);
+        assert.equal(await page.locator('#synergy-preview-popup').isVisible(),false);
         await sourceCard.focus();await page.keyboard.press('Escape');
         assert.equal(await page.locator('.preview-source').count(),0);
+        assert.equal(posts.length,2);
+        // Persistent help is available even for empty grids; piles do not post actions.
+        const immediate=page.locator('.combat-overview [data-grid-help="immediate"]');
+        assert.equal(await immediate.getAttribute('data-grid-active'),null);
+        await immediate.hover();await page.locator('#combat-grid-tooltip').waitFor({state:'visible'});
+        assert.match(await page.locator('#combat-grid-tooltip').textContent(),/very next technique/);
+        await immediate.click();await page.locator('#hint-dialog[open]').waitFor();await page.locator('#hint-close').click();
+        await page.locator('[data-pile="draw"]').click();await page.locator('#dialog[open]').waitFor();
+        assert.equal(await page.locator('.pile-entry').count(),2);
+        assert.match(await page.locator('#dialog-content').textContent(),/random display order/);
+        await page.locator('.pile-entry summary').first().click();assert.equal(await page.locator('.pile-entry[open] .ability').isVisible(),true);
+        await page.locator('#cancel-dialog').click();
+        await page.locator('[data-pile="discard"]').click();await page.locator('#dialog[open]').waitFor();
+        assert.equal(await page.locator('.pile-entry').count(),1);await page.locator('#cancel-dialog').click();
         assert.equal(posts.length,2);
         // Tutorial doesn't interfere with the existing technique Info dialog.
         await page.locator('[data-action="card_details"]').first().click();
@@ -169,7 +186,7 @@ const server=http.createServer(async(req,res)=>{
         await page.keyboard.press('Escape');await none();
         await page.locator('#menu-toggle').click();
         await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
-        for(const name of ['Your resources','Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Preview synergies','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
+        for(const name of ['Your resources','Read your opponent','Read a technique','Zone abbreviations','Gear armor','Preview synergies','Manage energy','Draw and discard piles','Combat stances','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,3);
         // Cookie-blocked browsers can still dismiss and skip within one page.
         const blocked=await browser.newContext({locale:'en-US'});
@@ -205,6 +222,10 @@ const server=http.createServer(async(req,res)=>{
         await touchSource.locator('h3').tap();
         assert.equal(await touchTarget.locator('.preview-cost').textContent(),'2 → 1');
         assert.equal(await hand.locator('.preview-benefit').count(),5);
+        assert.ok(await mobile.locator('#synergy-preview-popup').isVisible());
+        const bubble=await mobile.locator('#synergy-preview-popup').boundingBox();
+        assert.ok(bubble.x>=0&&bubble.x+bubble.width<=390&&bubble.y>=0&&bubble.y+bubble.height<=844);
+
         assert.equal(await touchTarget.locator('.cost').textContent(),'2');
         await touchSource.locator('h3').tap();
         assert.equal(await hand.locator('.preview-source').count(),0);
@@ -230,6 +251,11 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
         await details.tap();assert.equal(await details.getAttribute('aria-expanded'),'true');
         assert.equal(await mobile.locator('.combat-overview').isVisible(),true);
+        await mobile.locator('.combat-overview [data-grid-help="history"]').tap();
+        await mobile.locator('#hint-dialog[open]').waitFor();
+        assert.match(await mobile.locator('#hint-content').textContent(),/History does not reduce energy costs/);
+        await mobile.locator('#hint-close').tap();
+
         assert.ok(await mobile.locator('.combat-extra:visible').count()>=4);
         await details.tap();assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
         // Short portrait viewport: after scrolling down to the hand, the four
@@ -251,6 +277,14 @@ const server=http.createServer(async(req,res)=>{
         await mobile.locator('#hint-dialog[open]').waitFor();
         assert.equal(await mobile.locator('#hint-content').textContent(),'Vitality/Health');
         await mobile.locator('#hint-close').tap();
+        await mobile.locator('.combat-plan [data-grid-help="active"]').tap();
+        await mobile.locator('#hint-dialog[open]').waitFor();
+        assert.match(await mobile.locator('#hint-content').textContent(),/Combined active discounts/);
+        await mobile.locator('#hint-close').tap();
+        await mobile.locator('[data-pile="draw"]').tap();
+        await mobile.locator('#dialog[open]').waitFor();
+        assert.equal(await mobile.locator('.pile-entry').count(),2);
+        await mobile.locator('#cancel-dialog').tap();
         assert.ok(await mobile.locator('.combat-screen').evaluate(e=>e.lastElementChild.classList.contains('combat-toolbar')));
         if(process.env.PORTRAIT_SCREENSHOT)await mobile.screenshot({path:process.env.PORTRAIT_SCREENSHOT,fullPage:true});
         await mobile.setViewportSize({width:844,height:390});
@@ -375,6 +409,35 @@ const server=http.createServer(async(req,res)=>{
         await visitShop();
         assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0,'both topics are remembered after the swap and reload');
         await shopping.close();
+        // Only the first filled symbol in each individual grid invokes a tutorial.
+        const learning=await browser.newContext({locale:'en-US',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+        await learning.addCookies([{name:'wf_tutorial',value:'v1.resources.fight-duel.enemy.card.zones.synergy-preview.energy.piles.stance.resolve.grid-armor',url}]);
+        const learner=await learning.newPage();learner.on('pageerror',e=>errors.push(e.message));
+        const lModal=learner.locator('#tutorial-dialog'),lTitle=learner.locator('#tutorial-title');
+        async function gridTopic(title,key){
+            await lModal.waitFor({state:'visible'});
+            assert.equal(await lTitle.textContent(),title);
+            assert.equal(await learner.locator('[data-grid-help="'+key+'"][data-grid-active].tutorial-focus').count(),1);
+            assert.equal(await learner.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'true');
+            await learner.locator('#tutorial-ok').tap();
+        }
+        state={...combat,combat:{...combat.combat,hand:[{id:3,ability:'guard'},{id:1,ability:'punch'}]}};
+        await learner.goto(url);await learner.locator('[data-action="resume_journey"]').tap();
+        await learner.locator('.hand').waitFor();assert.equal(await lModal.isVisible(),false);
+        await learner.locator('[data-action="play"][data-card="3"]').tap();
+        await gridTopic('Immediate','immediate');await gridTopic('History only','history');
+        await lModal.waitFor({state:'hidden'});
+        assert.equal(await learner.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'false');
+        await learner.locator('[data-action="undo"]').tap();
+        await learner.locator('[data-action="play"][data-card="3"]').tap();
+        await learner.locator('[data-action="undo"]:enabled').waitFor();
+        assert.equal(await lModal.isVisible(),false);
+        state={...state,combat:{...state.combat,stances:[{id:2,ability:'stance'}],player:{...state.combat.player,persistent:8,stanceSynergy:2,stanceAttack:4,stanceDefense:2}}};
+        await learner.reload();await learner.locator('[data-action="resume_journey"]').tap();
+        await gridTopic('All round','round');await gridTopic('Combat synergy','combat');await gridTopic('Attack bonus','attack-bonus');await gridTopic('Defense bonus','defense-bonus');
+        await lModal.waitFor({state:'hidden'});
+        assert.equal(await learner.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'false');
+        await learning.close();
         assert.deepEqual(errors,[]);
         console.log('Tutorial browser tests passed: one-at-a-time, persisted acknowledgements, skip/reset, no extra game actions, native dialogs, responsive placement, blocked cookies and CSP.');
     }finally{await browser.close();}

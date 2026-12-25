@@ -37,7 +37,16 @@ for filename, fields in (
 app = (root / "web/app.js").read_text()
 steps = app.split("const tutorialSteps=[", 1)[1].split("const tutorialIDs=", 1)[0]
 pairs = re.findall(r"title:'([^']+)',text:'([^']+)'", steps)
-assert len(pairs) == 30
+# Generated tutorial grid topics share their text with permanent hover help.
+grid_help = app.split("const combatGridHelp={", 1)[1].split("};", 1)[0]
+grids = {key:(title,message) for key,title,message in re.findall(
+    r"  '([^']+)':\['([^']+)','([^']+)'\]", grid_help)}
+grid_keys = re.search(r"\.\.\.\[(.*?)\]\.map\(key=>", steps).group(1)
+pairs += [grids[key] for key in re.findall(r"'([^']+)'", grid_keys)]
+assert len(pairs) == 33
+assert len(grids) == 14
+for title, message in grids.values():
+    assert title in rows and message in rows, title
 for title, message in pairs:
     assert title in rows and message in rows, title
 print(f"{len(rows)} translation keys with eight translations and all {len(pairs)} tutorial topics covered")

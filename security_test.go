@@ -63,6 +63,16 @@ func TestPrivateStateAndRankedModeHTTP(t *testing.T) {
 	if f["drawCount"] != float64(len(run.Combat.Draw)) || f["discardCount"] != float64(len(run.Combat.Discard)) || f["hand"]==nil || f["enemy"]==nil {
 		t.Fatal("public combat view incomplete",f)
 	}
+	for key, pile := range map[string][]Card{"drawContents":run.Combat.Draw, "discardContents":run.Combat.Discard} {
+		var got []publicPileEntry
+		encoded, err := json.Marshal(f[key])
+		if err != nil || json.Unmarshal(encoded, &got) != nil || !reflect.DeepEqual(got, publicPile(pile)) {
+			t.Fatalf("%s: %s",key,encoded)
+		}
+		for _, entry := range f[key].([]interface{}) {
+			if len(entry.(map[string]interface{})) != 3 { t.Fatal("extra pile fields",entry) }
+		}
+	}
 	// Verify the same projection after an accepted combat action.
 	view = decodePublic(t,securityRequest(h,"POST","/api/action",`{"type":"end_round","revision":1}`,cookie))
 	if _,ok := view["seed"];ok { t.Fatal("ranked seed exposed by action") }
@@ -161,5 +171,18 @@ func TestStructuredActionAudit(t *testing.T) {
 		events[1].Reason!="stale_revision" || events[2].Reason!="rule_rejected" || events[3].Action!="unknown" ||
 		events[4].PreviousJourney!=run.AuditID || events[4].Journey==run.AuditID || events[4].After["mode"]!=modeRanked {
 		t.Fatal("audit missing expected details",events)
+	}
+}
+
+func TestPublicPileContentsNeverExposeOrder(t *testing.T) {
+	cards := []Card{{ID: 9, Ability: "b"}, {ID: 7, Ability: "a", Upgraded: true}, {ID: 2, Ability: "a"}, {ID: 6, Ability: "b"}}
+	original := append([]Card(nil), cards...)
+	want := []publicPileEntry{{"a", false, 1}, {"a", true, 1}, {"b", false, 2}}
+	if got := publicPile(cards); !reflect.DeepEqual(got, want) { t.Fatal(got) }
+	if !reflect.DeepEqual(cards, original) { t.Fatal("pile was modified") }
+	for i, j := 0, len(cards)-1; i<j; i,j=i+1,j-1 { cards[i], cards[j] = cards[j], cards[i] }
+	if got := publicPile(cards); !reflect.DeepEqual(got, want) { t.Fatal("ordering leaked", got) }
+	for _, pile := range [][]Card{nil, {}} {
+		if encoded, _ := json.Marshal(publicPile(pile)); string(encoded) != "[]" { t.Fatal(string(encoded)) }
 	}
 }

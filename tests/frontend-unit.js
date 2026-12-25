@@ -10,7 +10,7 @@ const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}
 const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,synergyPreview,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,synergyPreview,pileEntries,pileHTML,grid,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 assert.equal(vm.runInContext("view",ctx),"home");
 vm.runInContext("view='game';",ctx);
@@ -108,6 +108,14 @@ assert.equal(t.effectiveAttack(player).join(','),'0,0,0,3,0,0,0,0,0');
 assert.equal(t.effectiveDefense(player).join(','),'0,0,0,0,0,0,0,0,0');
 s.combat={encounter:'watch',round:2,enemyVitality:13,player,enemy:{attack:zero(),defense:zero(),played:[]},stances:[card],drawCount:1,discardCount:0,hand:[{id:2,ability:'wide'}]};
 const html=t.combat();
+const fullPile=t.pileHTML('draw',{drawCount:3,drawContents:[{ability:'wide',upgraded:false,count:2},{ability:'tiger',upgraded:true,count:1}]});
+assert.match(fullPile,/Wide Attack/);
+assert.match(fullPile,/Tiger Prowl Stance \+/);
+assert.match(fullPile,/×2/);
+assert.match(fullPile,/×1/);
+assert.doesNotMatch(fullPile,/undefined|data-action="play"/);
+assert.match(fullPile,/random display order/);
+
 assert.match(html,/Draw pile<\/span><strong>1/);
 assert.match(html,/Discard pile<\/span><strong>0/);
 assert.match(html,/Active stance/);
@@ -1078,3 +1086,17 @@ console.log('Synergy preview matches the hypothetical turn transition.');
 console.log('Mock DOM mouse, touch, focus, dismissal and immutable cost checks passed.');
 
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+
+// The first nonempty symbol, not merely the rendered grid, gates its tutorial.
+assert.doesNotMatch(t.grid('Immediate',{help:'immediate'}),/data-grid-active/);
+assert.match(t.grid('Immediate',{help:'immediate',mask:1}),/data-grid-help="immediate" data-grid-active/);
+assert.match(t.grid('All round',{help:'round',persistent:8}),/data-grid-active/);
+assert.match(t.grid('Attack bonus',{help:'attack-bonus',values:[1,0,0,0,0,0,0,0,0]}),/data-grid-active/);
+assert.doesNotMatch(t.grid('Gear armor',{help:'armor',values:Array(9).fill(0)}),/data-grid-active/);
+const pileFixture={drawCount:3,drawContents:[{ability:'a',upgraded:false,count:2},{ability:'b',upgraded:true,count:1}],discardCount:0,discardContents:[]};
+assert.deepEqual(Array.from(t.pileEntries(pileFixture,'draw',()=>0),v=>v.ability),['b','a']);
+assert.deepEqual(pileFixture.drawContents.map(v=>v.ability),['a','b'],'presentation shuffle does not mutate public state');
+assert.equal(t.pileEntries({},'draw'),null);
+assert.match(t.pileHTML('discard',pileFixture),/This pile is empty/);
+assert.match(t.pileHTML('draw',{drawCount:3}),/Pile contents are unavailable/);
+console.log('Individual nonempty combat-grid triggers and read-only shuffled pile projection passed.');

@@ -831,3 +831,21 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   and test HTTPS health independently, start/resume a journey in each browser
   tab, and verify distinct high-score lists. Check that only the test service
   restarts on a test-only upgrade and Nginx has distinct log files.
+
+
+## v0.4.36 — combat-grid help and pile inspection
+
+- `node tests/tutorial-unit.js`: 33 topics, separate filled-grid targets,
+  one-time acknowledgment, existing cookies and temporary portrait expansion.
+- `node tests/frontend-unit.js`: active-grid markup, expanded pile card
+  variants, presentation-only shuffle, empty and older-server fallback,
+  immutable actual energy costs and no mutation of the public pile contents.
+- `node tests/mobile-unit.js`, `node tests/i18n-unit.js`,
+  `python3 tests/locale-catalog.py`: responsive board and all nine languages.
+- `go test -count=1 ./...`: unordered grouped HTTP projection, no draw order
+  or IDs, unchanged private state and deterministic projection under reversal.
+- Optional `CHROMIUM_PATH=/usr/bin/chromium node tests/tutorial-browser.js`:
+  first nonempty triggers after play and undo, hover/tap help after dismissal,
+  actual card details in pile dialogs, popup bounds and zero extra action
+  requests. Verify on a real phone, especially when the keyboard or browser
+  bars resize the viewport.

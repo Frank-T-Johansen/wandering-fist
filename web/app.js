@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.35 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.36 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -87,7 +87,7 @@ function applyLayout(){
       target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
     }
   }
-  placeTutorial();
+  hideGridHelp();clearSynergyPreview();placeTutorial();
 }
 function setLayoutPreference(mode,save=true){
   if(!layoutModes.includes(mode))return false;
@@ -173,6 +173,7 @@ function synergyPreview(source,t,other){
 let synergyPreviewCard=null,synergyPreviewMode='';
 function handCard(element){return element?.closest?.('.hand .combat-card[data-hand-card]')||null;}
 function clearSynergyPreview(){
+  const popup=$('#synergy-preview-popup');if(popup){popup.hidden=true;popup.textContent='';}
   if(!synergyPreviewCard)return;
   for(const el of app.querySelectorAll('.hand .combat-card')){
     el.classList.remove('preview-source','preview-benefit','preview-loss','preview-changed');
@@ -190,6 +191,7 @@ function showSynergyPreview(el,mode){
   const a=actual(card);
   if(cost(a,t)>t.energy||(a.targetRule!=='fixed'&&!targets(a,t)))return;
   synergyPreviewCard=el;synergyPreviewMode=mode;el.classList.add('preview-source');
+  const changes=[];
   for(const target of app.querySelectorAll('.hand .combat-card[data-hand-card]')){
     if(target===el)continue;
     const candidate=arr(f.hand).find(c=>String(c.id)===target.dataset.handCard);
@@ -200,6 +202,7 @@ function showSynergyPreview(el,mode){
     cells.forEach((cell,i)=>{if(has(change.gained,i))cell.classList.add('preview-gain');if(has(change.lost,i))cell.classList.add('preview-lost');});
     target.classList.add('preview-changed');
     if(change.after===change.before)continue;
+    changes.push({name:actual(candidate).name+(candidate.upgraded?' +':''),before:change.before,after:change.after});
     target.classList.add(change.after<change.before?'preview-benefit':'preview-loss');
     const badge=target.querySelector('.preview-cost');
     if(badge){
@@ -208,16 +211,86 @@ function showSynergyPreview(el,mode){
       badge.title=label;badge.setAttribute('aria-label',label);badge.hidden=false;
     }
   }
+  const popup=$('#synergy-preview-popup');
+  if(popup){
+    // Keep the compact popup informative without making a giant hand cover the screen.
+    const grouped=new Map();
+    for(const c of changes){const key=JSON.stringify(c);const prior=grouped.get(key);grouped.set(key,{...c,n:(prior?.n||0)+1});}
+    const entries=[...grouped.values()],limit=isPortrait()?3:5;
+    popup.innerHTML=`<strong>${esc(tr('If you play {0}'.replace('{0}',a.name+(card.upgraded?' +':''))))}</strong>`+
+      (entries.length?entries.slice(0,limit).map(c=>`<div class="${c.after<c.before?'preview-cheaper':'preview-costlier'}">${esc(tr(c.name))}${c.n>1?' ×'+c.n:''} · <b>${c.before} → ${c.after} E</b></div>`).join('')+
+        (entries.length>limit?`<div>${esc(tr('{0} more'.replace('{0}',entries.length-limit)))}</div>`:''):`<div>${esc(tr('No other card changes energy cost.'))}</div>`);
+    popup.hidden=false;placeSynergyPreview();
+  }
+}
+function placeSynergyPreview(){
+  const popup=$('#synergy-preview-popup');
+  if(!popup||popup.hidden||!synergyPreviewCard)return;
+  if(isPortrait()){
+    const toolbar=app.querySelector('.combat-toolbar'),r=toolbar?.getBoundingClientRect(),w=document.defaultView;
+    if(!w)return;
+    popup.style.left='8px';popup.style.top=Math.max(8,Math.min(w.innerHeight,r?.top??w.innerHeight)-popup.getBoundingClientRect().height-8)+'px';
+  }else positionCombatPopup(popup,synergyPreviewCard);
 }
 function bonusValues(mask){return zones.map((_,i)=>Number(has(mask,i)));}
 function effectiveAttack(t){return t.attack.map((v,i)=>v+Number(v>0&&has(t.stanceAttack,i)));}
 function effectiveDefense(t){return t.defense.map((v,i)=>v+(t.armor?.[i]||0)+Number(v>0&&has(t.stanceDefense,i)));}
 function action(label,type,attrs={},disabled=false,cls=''){return `<button type="button" class="${esc(cls)}" data-action="${esc(type)}"${type==='score_detail'?' data-no-translate':''} ${Object.entries(attrs).map(([k,v])=>`data-${k}="${esc(v)}"`).join(' ')} ${disabled?'disabled':''}>${esc(label)}</button>`;}
-function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false,extra=false}={}){let cells=zones.map((z,i)=>{const v=values?values[i]:0, on=values?v>0:has(mask|persistent,i), p=has(persistent,i);let text=values?(showZero?v:(v||'·')):on?(affinity?'○':p?(has(mask,i)?'●<u>●</u>':'<u>●</u>'):'●'):'·';let classes=`cell${on?' '+type:''}${has(matched,i)?' match':''}`;return `<span class="${classes}" title="${zoneNames[i]}: ${values?v:on?(p?'persistent'+(has(mask,i)?' and immediate':''):affinity?'affinity':'active'):'none'}" aria-label="${zoneNames[i]} ${values?v:on?'marked':'empty'}">${text}</span>`;}).join('');return `<div class="grid-unit${extra?' combat-extra':''}"><div class="grid-label">${esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''}${affinity?' data-affinity-grid':''} aria-label="${esc(label)} grid">${cells}</div></div>`;}
+const combatGridHelp={
+  'player-attack':['Attack','Your planned attack in each zone. The opponent’s defense in that same zone subtracts from it.'],
+  'player-defense':['Defense','Your planned defense, including armor and applicable stance bonuses. It blocks enemy attack only in the same zone.'],
+  'player-damage':['Damage received','Your predicted damage if you end the round now: enemy attack minus your defense in each zone, never below zero.'],
+  'enemy-attack':['Enemy attack','The opponent’s planned attack in each zone. Defend the matching zones to prevent damage.'],
+  'enemy-defense':['Enemy defense','The opponent’s planned defense in each zone. Only attack exceeding it in that zone deals damage.'],
+  'enemy-damage':['Damage received','The opponent’s predicted damage if you end the round now: your attack minus their defense in each zone, never below zero.'],
+  'active':['Active synergy','Combined active discounts: each matching affinity circle saves 1 energy, once per zone. Open Details to inspect the individual synergy grids.'],
+  'immediate':['Immediate','A filled dot discounts the very next technique by 1 energy for each matching affinity circle. It is replaced when you play that technique.'],
+  'round':['All round','An underlined synergy dot stays active for the rest of this round. Every later technique with a matching affinity can use it.'],
+  'combat':['Combat synergy','Matching affinity circles save 1 energy per zone for the rest of the fight, until you replace the active stance.'],
+  'history':['History only','Some techniques can target only squares where synergy has been offered this round, even if that synergy has expired. History does not reduce energy costs.'],
+  'attack-bonus':['Attack bonus','Your stance adds 1 attack in each marked zone only if a technique contributes attack there. The bonus applies once per zone each round.'],
+  'defense-bonus':['Defense bonus','Your stance adds 1 defense in each marked zone only if a technique contributes defense there. Armor alone does not activate it. The bonus applies once per zone each round.'],
+  'armor':['Gear armor','Equipped armor is already included in your defense. Normal armor in a square wears out for the rest of this fight if damage gets through there. Renewing armor returns each round.'],
+};
+function gridHelpText(key){return combatGridHelp[key]?.[1]||'';}
+function gridHelpElement(target){return target?.closest?.('[data-grid-help]')||null;}
+let gridHelpTarget=null;
+function hideGridHelp(){
+  const tip=$('#combat-grid-tooltip');if(tip)tip.hidden=true;
+  gridHelpTarget?.removeAttribute?.('aria-describedby');gridHelpTarget=null;
+}
+// Fixed, non-interactive help outside clipping/scroll containers.
+function positionCombatPopup(popup,anchor){
+  if(!popup||popup.hidden||!anchor?.getBoundingClientRect)return;
+  const w=document.defaultView;if(!w)return;
+  const a=anchor.getBoundingClientRect(),b=popup.getBoundingClientRect(),edge=8,gap=8;
+  if(a.bottom<=0||a.top>=w.innerHeight||a.right<=0||a.left>=w.innerWidth){
+    if(anchor===gridHelpTarget)hideGridHelp();else clearSynergyPreview();return;
+  }
+  const clamp=(v,min,max)=>Math.max(min,Math.min(v,Math.max(min,max)));
+  popup.style.left=clamp((a.left+a.right-b.width)/2,edge,w.innerWidth-b.width-edge)+'px';
+  const above=a.top-b.height-gap,below=a.bottom+gap;
+  popup.style.top=clamp(above>=edge||below+b.height>w.innerHeight-edge?above:below,edge,w.innerHeight-b.height-edge)+'px';
+}
+function showGridHelp(element){
+  if(!element||tutorialActive||dlg.open||$('#hint-dialog')?.open)return;
+  const tip=$('#combat-grid-tooltip'),help=gridHelpText(element.dataset.gridHelp);
+  if(!tip||!help)return;
+  hideGridHelp();gridHelpTarget=element;tip.textContent=tr(help);tip.hidden=false;
+  element.setAttribute('aria-describedby',tip.id);
+  positionCombatPopup(tip,element);
+}
+function openGridHelp(element){
+  const help=gridHelpText(element?.dataset?.gridHelp),hint=$('#hint-dialog'),content=$('#hint-content');
+  if(!help||!hint||!content||hint.open||tutorialActive)return false;
+  hideGridHelp();content.textContent=tr(help);hint.showModal();return true;
+}
+function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false,extra=false,help=''}={}){let cells=zones.map((z,i)=>{const v=values?values[i]:0, on=values?v>0:has(mask|persistent,i), p=has(persistent,i);let text=values?(showZero?v:(v||'·')):on?(affinity?'○':p?(has(mask,i)?'●<u>●</u>':'<u>●</u>'):'●'):'·';let classes=`cell${on?' '+type:''}${has(matched,i)?' match':''}`;return `<span class="${classes}" title="${zoneNames[i]}: ${values?v:on?(p?'persistent'+(has(mask,i)?' and immediate':''):affinity?'affinity':'active'):'none'}" aria-label="${zoneNames[i]} ${values?v:on?'marked':'empty'}">${text}</span>`;}).join('');const info=help&&combatGridHelp[help]? ` data-grid-help="${esc(help)}"${(values?values.some(v=>v>0):mask|persistent)?' data-grid-active':''} tabindex="0" role="button" aria-haspopup="dialog" aria-label="${esc(label)}"`:'';
+return `<div class="grid-unit${extra?' combat-extra':''}"${info}><div class="grid-label">${esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''}${affinity?' data-affinity-grid':''} aria-label="${esc(label)} grid">${cells}</div></div>`;}
 // Artwork is optional; only same-origin, versioned card assets are accepted.
 function artwork(group,id,cls){const url=catalog?.artwork?.[group]?.[id];if(typeof url!=='string'||!/^\/art\/(abilities|items|encounters)\/[a-z0-9_-]+\.webp\?v=[a-f0-9]{64}$/.test(url))return '';return `<img class="${cls}" src="${esc(url)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;}
 function tagLabel(tag){return ({'hand-form':'Hand shapes',arm:'Arms & elbows',kick:'Kicks & knees',grapple:'Grappling',body:'Body structure',sweep:'Sweeps'})[tag]||cap(tag);}
-function cardHTML(a,{card=null,turn=null,button='',dim=false,showUpgrade=true,compact=false}={}){const effective=turn?cost(a,turn):a.cost, matches=turn?a.affinity&(turn.immediate|turn.persistent|turn.stanceSynergy):0;let rule=a.category==='stance'?'Combat-long: always in your opening hand. Replaces your current stance. Leaves the draw cycle once played. Attack/defense bonuses require a technique in that zone; once per zone per round.':a.targetRule==='choose_mask'?`Choose one of ${maskText(a.targetMask)}: +${a.targetAmount} attack.`:a.targetRule==='synergy_history'?`Choose any previously offered synergy this round: +${a.targetAmount} attack.`:'';if(compact&&a.category==='stance')rule='Opening hand · Replaces stance · combat-long.';if(compact&&a.targetRule==='synergy_history')rule=`Prior synergy target: +${a.targetAmount} attack.`;const art=artwork('abilities',a.id,'ability-art');return `<article class="ability ${compact?'combat-card ':''}${esc(a.rarity)} ${card?.upgraded?'upgraded':''} ${dim?'unavailable':''}${art?' has-art':''}"${a.category==='stance'?' data-tutorial-stance':''}${compact&&card?` data-hand-card="${esc(card.id)}" tabindex="0" aria-label="${esc('Preview synergies for '+a.name)}"${a.persistent?' data-tutorial-round-synergy':''}${a.targetRule==='synergy_history'?' data-tutorial-history':''}`:''}>${art}<div class="card-top"><div><h3>${esc(a.name)}${card?.upgraded?' +':''}</h3><div class="card-type">${esc(a.rarity)} · ${esc(a.category)}${card&&!compact?' · #'+card.id:''}</div></div><div class="card-costs"><div class="cost ${effective<a.cost?'discount':''}" title="${effective} energy (${a.cost} base)">${effective}</div>${effective<a.cost?`<div class="base-cost">of ${a.cost}</div>`:''}${compact?'<span class="preview-cost" hidden></span>':''}</div></div>${!compact&&arr(a.tags).length?`<div class="card-type technique-tags" aria-label="Technique tags">${arr(a.tags).map(x=>esc(tagLabel(x))).join(' · ')}</div>`:''}${compact?'':card?(faceLabel(a.learnFace)?`<p class="face-req owned">Learned · ${esc(faceLabel(a.learnFace))} to acquire</p>`:''):faceMark(a.learnFace,'Learn with ')}<div class="card-grids">${grid(a.category==='stance'?'Attack bonus':'Attack',{values:a.category==='stance'?bonusValues(a.stanceAttack):a.attack,type:'atk'})}${grid(a.category==='stance'?'Defense bonus':'Defense',{values:a.category==='stance'?bonusValues(a.stanceDefense):a.defense,type:'def'})}${grid('Affinity',{mask:a.affinity,matched:matches,affinity:true})}${a.category==='stance'?grid('Combat synergy',{persistent:a.stanceSynergy}):grid('Synergy →',{mask:a.next,persistent:a.persistent})}</div>${rule?`<p class="mechanic">${esc(rule)}</p>`:''}${compact?'':`<p class="flavor">${esc(a.flavor)}</p>`}${showUpgrade&&!compact?`<p class="upgrade-info">${card?.upgraded?'Upgraded':'Upgrade'} · ${esc(upgradeText(a))}</p>`:''}${button}</article>`;}
+function cardHTML(a,{card=null,turn=null,button='',dim=false,showUpgrade=true,compact=false}={}){const effective=turn?cost(a,turn):a.cost, matches=turn?a.affinity&(turn.immediate|turn.persistent|turn.stanceSynergy):0;let rule=a.category==='stance'?'Combat-long: always in your opening hand. Replaces your current stance. Leaves the draw cycle once played. Attack/defense bonuses require a technique in that zone; once per zone per round.':a.targetRule==='choose_mask'?`Choose one of ${maskText(a.targetMask)}: +${a.targetAmount} attack.`:a.targetRule==='synergy_history'?`Choose any previously offered synergy this round: +${a.targetAmount} attack.`:'';if(compact&&a.category==='stance')rule='Opening hand · Replaces stance · combat-long.';if(compact&&a.targetRule==='synergy_history')rule=`Prior synergy target: +${a.targetAmount} attack.`;const art=artwork('abilities',a.id,'ability-art');return `<article class="ability ${compact?'combat-card ':''}${esc(a.rarity)} ${card?.upgraded?'upgraded':''} ${dim?'unavailable':''}${art?' has-art':''}"${a.category==='stance'?' data-tutorial-stance':''}${compact&&card?` data-hand-card="${esc(card.id)}" tabindex="0" aria-label="${esc('Preview synergies for '+a.name)}"${a.persistent?' data-tutorial-round-synergy':''}${a.targetRule==='synergy_history'?' data-tutorial-history':''}`:''}>${art}<div class="card-top"><div><h3>${esc(a.name)}${card?.upgraded?' +':''}</h3><div class="card-type">${esc(a.rarity)} · ${esc(a.category)}${card&&!compact&&card.id!=null?' · #'+card.id:''}</div></div><div class="card-costs"><div class="cost ${effective<a.cost?'discount':''}" title="${effective} energy (${a.cost} base)">${effective}</div>${effective<a.cost?`<div class="base-cost">of ${a.cost}</div>`:''}${compact?'<span class="preview-cost" hidden></span>':''}</div></div>${!compact&&arr(a.tags).length?`<div class="card-type technique-tags" aria-label="Technique tags">${arr(a.tags).map(x=>esc(tagLabel(x))).join(' · ')}</div>`:''}${compact?'':card?(faceLabel(a.learnFace)?`<p class="face-req owned">Learned · ${esc(faceLabel(a.learnFace))} to acquire</p>`:''):faceMark(a.learnFace,'Learn with ')}<div class="card-grids">${grid(a.category==='stance'?'Attack bonus':'Attack',{values:a.category==='stance'?bonusValues(a.stanceAttack):a.attack,type:'atk'})}${grid(a.category==='stance'?'Defense bonus':'Defense',{values:a.category==='stance'?bonusValues(a.stanceDefense):a.defense,type:'def'})}${grid('Affinity',{mask:a.affinity,matched:matches,affinity:true})}${a.category==='stance'?grid('Combat synergy',{persistent:a.stanceSynergy}):grid('Synergy →',{mask:a.next,persistent:a.persistent})}</div>${rule?`<p class="mechanic">${esc(rule)}</p>`:''}${compact?'':`<p class="flavor">${esc(a.flavor)}</p>`}${showUpgrade&&!compact?`<p class="upgrade-info">${card?.upgraded?'Upgraded':'Upgrade'} · ${esc(upgradeText(a))}</p>`:''}${button}</article>`;}
 function heading(kicker,title,sub=''){return `<div class="heading"><div><div class="kicker">${esc(kicker)}</div><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}</div></div>`;}
 function timeline(){let n=journeyProgress(),total=journeyTotal();return `<div class="timeline" aria-label="Journey progress ${n} of ${total}">${Array.from({length:total},(_,i)=>`<span class="${i<n?'done':i===n?'current':''}" title="Encounter ${i+1}"></span>`).join('')}</div>`;}
 function maxHP(){return state?.maxVitality||20;}
@@ -257,19 +330,19 @@ function travel(){return heading('On the road',state.chapter===4?'Choose your fi
 function hp(n,max){return `<div class="hp-track" role="img" aria-label="${n} of ${max} vitality">${Array.from({length:max},(_,i)=>`<span class="${i<n?'filled':''}"></span>`).join('')}</div>`;}
 function damage(a,d){return a.map((v,i)=>Math.max(0,v-d[i]));}const sum=a=>a.reduce((n,v)=>n+v,0);
 function played(t,enemy=false){return arr(t.played).map(p=>`<span class="chip">${esc(ability(p.card.ability).name)}${p.card.upgraded?' +':''}${p.target?' → '+esc(p.target):''} · ${p.cost}E</span>`).join('')||'<span class="muted">No techniques played yet.</span>';}
-function fighter(label,n,max,t,hits,enemy=false){return `<section class="panel fighter"><div class="fighter-top"><h3>${esc(label)}</h3><strong>${n}/${max} vitality</strong></div>${hp(n,max)}<div class="grid-group">${grid('Attack',{values:effectiveAttack(t),type:'atk'})}${grid('Defense',{values:effectiveDefense(t),type:'def'})}${grid('Damage received',{values:hits,type:'hit',extra:true})}</div><div class="${enemy?'intent':'played'}"><div class="kicker">${enemy?'Telegraphed sequence'+(Number.isFinite(t.energy)?` · ${sum(arr(t.played).map(p=>p.cost))}/${sum(arr(t.played).map(p=>p.cost))+t.energy}E`:''):'Your sequence'}</div>${played(t,enemy)}</div></section>`;}
+function fighter(label,n,max,t,hits,enemy=false){return `<section class="panel fighter"><div class="fighter-top"><h3>${esc(label)}</h3><strong>${n}/${max} vitality</strong></div>${hp(n,max)}<div class="grid-group">${grid('Attack',{values:effectiveAttack(t),type:'atk',help:enemy?'enemy-attack':'player-attack'})}${grid('Defense',{values:effectiveDefense(t),type:'def',help:enemy?'enemy-defense':'player-defense'})}${grid('Damage received',{values:hits,type:'hit',extra:true,help:enemy?'enemy-damage':'player-damage'})}</div><div class="${enemy?'intent':'played'}"><div class="kicker">${enemy?'Telegraphed sequence'+(Number.isFinite(t.energy)?` · ${sum(arr(t.played).map(p=>p.cost))}/${sum(arr(t.played).map(p=>p.cost))+t.energy}E`:''):'Your sequence'}</div>${played(t,enemy)}</div></section>`;}
 // Compact portrait planning board. The masks match the cost formula exactly:
 // history is deliberately excluded, and overlapping discounts count once.
 function combatPlan(f,e,p,enemy,toPlayer,vitality,maximum){
   const lasting=p.persistent|p.stanceSynergy,immediate=p.immediate&~lasting,open=detailsVisible();
-  return `<section class="combat-plan panel" aria-label="Combat plan"><div class="plan-header"><div class="plan-health"><span>You</span> <strong>${esc(vitality)}/${esc(maximum)}</strong></div><div class="plan-health" title="${esc(e.opponent)}"><span>Opponent</span> <strong>${esc(f.enemyVitality)}/${esc(e.vitality)}</strong></div><button type="button" class="secondary" id="combat-detail-toggle" aria-controls="combat-overview" aria-expanded="${open}" aria-label="${open?'Hide combat details':'Show combat details'}" title="${open?'Hide combat details':'Show combat details'}">${open?'Hide details':'Details'}</button></div><div class="grid-group plan-grids">${grid('Enemy attack',{values:effectiveAttack(enemy),type:'atk'})}${grid('Enemy defense',{values:effectiveDefense(enemy),type:'def'})}${grid('Incoming damage',{values:toPlayer,type:'hit'})}${grid('Active synergy',{mask:immediate,persistent:lasting})}</div></section>`;
+  return `<section class="combat-plan panel" aria-label="Combat plan"><div class="plan-header"><div class="plan-health"><span>You</span> <strong>${esc(vitality)}/${esc(maximum)}</strong></div><div class="plan-health" title="${esc(e.opponent)}"><span>Opponent</span> <strong>${esc(f.enemyVitality)}/${esc(e.vitality)}</strong></div><button type="button" class="secondary" id="combat-detail-toggle" aria-controls="combat-overview" aria-expanded="${open}" aria-label="${open?'Hide combat details':'Show combat details'}" title="${open?'Hide combat details':'Show combat details'}">${open?'Hide details':'Details'}</button></div><div class="grid-group plan-grids">${grid('Enemy attack',{values:effectiveAttack(enemy),type:'atk',help:'enemy-attack'})}${grid('Enemy defense',{values:effectiveDefense(enemy),type:'def',help:'enemy-defense'})}${grid('Incoming damage',{values:toPlayer,type:'hit',help:'player-damage'})}${grid('Active synergy',{mask:immediate,persistent:lasting,help:'active'})}</div></section>`;
 }
 function combat(){
  let f=state.combat,e=encounter(f.encounter),p=f.player,enemy=f.enemy,toPlayer=damage(effectiveAttack(enemy),effectiveDefense(p)),toEnemy=damage(effectiveAttack(p),effectiveDefense(enemy)),playedStances=arr(p.played).filter(x=>actual(x.card).category==='stance'),activeStances=[...arr(f.stances),...playedStances.map(x=>x.card)].slice(-1),maxEnergy=f.maxEnergy||4,regen=f.regenEnergy||3;
  const hand=arr(f.hand),replaced=arr(f.spentStances).length+Math.max(0,arr(f.stances).length+playedStances.length-1);
  const header=`<div class="combat-heading"><h2>${esc(e.name)} <span class="round-number">Round ${f.round} / ${e.roundLimit}</span></h2>${fightBadge(f.fightType||'duel',e)}${e.opponentYields&&f.fightType==='lethal'?'<span class="notice" title="The opponent yields if you have inflicted a greater proportion of their maximum vitality as damage when the round limit is reached.">Win by knockout or enemy surrender</span>':e.knockoutOnly||f.fightType==='lethal'?'<span class="notice" title="You must knock out the opponent before the final round ends. Leading on damage is not enough.">Knockout required · no win on points</span>':e.chapter==='final'?'<span class="notice" title="If both fighters survive the round limit, the fighter who inflicted the greater proportion of maximum vitality as damage wins.">Win by knockout or on points</span>':''}${f.fightType&&objectiveText(e)?`<span class="combat-objective" title="Optional combat bonus">Bonus: ${esc(objectiveText(e))}</span>`:''}${f.last?`<span class="previous-round" title="Vitality after exchange: ${f.last.playerVitality} yours, ${f.last.enemyVitality} opponent’s.">Last round: dealt ${f.last.enemyDamage} · received ${f.last.playerDamage}</span>`:''}</div>`;
  const roundInfo=`+${regen} energy per round · Next round: ${Math.min(maxEnergy,p.energy+regen)} · Draw ${f.handSize||6}${f.roundHealing?` · +${esc(f.roundHealing)} vitality this round`:''}`;
- const synergy=`<section class="panel combat-status" aria-label="Synergies and bonuses"><div class="grid-group combat-synergy">${grid('Immediate',{mask:p.immediate})}${grid('All round',{persistent:p.persistent})}${grid('Combat synergy',{persistent:p.stanceSynergy})}${grid('History only',{mask:p.history,type:'history',extra:true})}${activeStances.length?grid('Attack bonus',{values:bonusValues(p.stanceAttack),type:'atk',extra:true})+grid('Defense bonus',{values:bonusValues(p.stanceDefense),type:'def',extra:true}):''}${arr(f.armor).some(Boolean)?grid('Gear armor',{values:p.armor,type:'def',extra:true}):''}</div><p class="portrait-round-info muted">${roundInfo}</p><details class="combat-help"><summary>Synergy &amp; armor guide</summary><p class="legend">○ = affinity · ● = next technique · underlined ● = every following technique this round. Gold outline = active match. Combat synergy lasts for this fight. History only enables targeting. Stance attack and defense bonuses apply once per marked zone when techniques contribute attack or defense there. Gear armor alone does not activate stance defense. Gear armor is included in your defense; a non-renewing zone wears out if damage gets through.</p></details>${activeStances.length?`<div class="stance-status" data-tutorial-stance><strong>Active stance:</strong> ${activeStances.map(card=>esc(actual(card).name)+(card.upgraded?' +':'')).join(' · ')}</div>`:''}${f.wornArmor?`<div class="stance-status">Spent armor: ${esc(maskText(f.wornArmor))}</div>`:''}</section>`;
+ const synergy=`<section class="panel combat-status" aria-label="Synergies and bonuses"><div class="grid-group combat-synergy">${grid('Immediate',{mask:p.immediate,help:'immediate'})}${grid('All round',{persistent:p.persistent,help:'round'})}${grid('Combat synergy',{persistent:p.stanceSynergy,help:'combat'})}${grid('History only',{mask:p.history,type:'history',extra:true,help:'history'})}${activeStances.length?grid('Attack bonus',{values:bonusValues(p.stanceAttack),type:'atk',extra:true,help:'attack-bonus'})+grid('Defense bonus',{values:bonusValues(p.stanceDefense),type:'def',extra:true,help:'defense-bonus'}):''}${arr(f.armor).some(Boolean)?grid('Gear armor',{values:p.armor,type:'def',extra:true,help:'armor'}):''}</div><p class="portrait-round-info muted">${roundInfo}</p><details class="combat-help"><summary>Synergy &amp; armor guide</summary><p class="legend">○ = affinity · ● = next technique · underlined ● = every following technique this round. Gold outline = active match. Combat synergy lasts for this fight. History only enables targeting. Stance attack and defense bonuses apply once per marked zone when techniques contribute attack or defense there. Gear armor alone does not activate stance defense. Gear armor is included in your defense; a non-renewing zone wears out if damage gets through.</p></details>${activeStances.length?`<div class="stance-status" data-tutorial-stance><strong>Active stance:</strong> ${activeStances.map(card=>esc(actual(card).name)+(card.upgraded?' +':'')).join(' · ')}</div>`:''}${f.wornArmor?`<div class="stance-status">Spent armor: ${esc(maskText(f.wornArmor))}</div>`:''}</section>`;
  const toolbar=`<div class="combat-toolbar"><div class="combat-readout"><div class="energy-status"><div class="energy">${Array.from({length:maxEnergy},(_,i)=>`<span class="pip ${i<p.energy?'on':''}"></span>`).join('')} ${p.energy}/${maxEnergy} energy</div><div class="muted">${roundInfo}</div></div><div class="status-live">If resolved now: deal ${sum(toEnemy)} · receive ${sum(toPlayer)}</div></div><div class="row combat-actions">${f.round>=2?action('Give up · −2 Face','surrender_prompt',{},state.face<2,'secondary'):''}${action('↶ Undo','undo',{},!arr(p.played).length,'secondary')}${action('End round →','end_round')}</div></div>`;
 
  const cards=hand.map(card=>{
@@ -277,7 +350,7 @@ function combat(){
    let label=c>p.energy?'Need energy':a.targetRule!=='fixed'&&!targets(a,p)?'No target':a.targetRule==='fixed'?`Play · ${c}E`:`Target · ${c}E`;
    return cardHTML(a,{card,turn:p,compact:true,dim:unavailable,button:`<div class="card-actions">${action(label,'play',{card:card.id},unavailable)}<button type="button" class="secondary card-details" data-action="card_details" data-card="${card.id}" aria-label="Details for ${esc(a.name)}">Info</button></div>`});
  }).join('');
- return `<div class="combat-screen" data-combat-details="${detailsVisible()?'open':'closed'}">${header}${combatPlan(f,e,p,enemy,toPlayer,state.vitality,maxHP())}<div class="combat-overview" id="combat-overview"><div class="combat-layout">${fighter('You',state.vitality,maxHP(),p,toPlayer)}${fighter(e.opponent,f.enemyVitality,e.vitality,enemy,toEnemy,true)}</div>${synergy}</div>${toolbar}<div class="hand-heading"><h2>Your hand <span>${hand.length} card${hand.length===1?'':'s'} remaining</span></h2>${hand.length>1?'<span class="hand-hint">Scroll sideways for more cards</span>':''}</div><div class="hand" data-round="${f.round}" role="region" data-encounter="${esc(f.encounter)}" data-hand-size="${Math.max(f.handSize||6,hand.length)}" aria-label="Your hand" tabindex="0">${cards||'<p class="empty">Your hand is empty. End the round when ready.</p>'}</div><div class="piles"><div class="pile"><span>Draw pile</span><strong>${f.drawCount??arr(f.draw).length}</strong></div><div class="muted">${activeStances.length?'1 active stance':'No active stance'} · ${replaced} replaced</div><div class="pile"><span>Discard pile</span><strong>${f.discardCount??arr(f.discard).length}</strong></div></div></div>`;
+ return `<div class="combat-screen" data-combat-details="${detailsVisible()?'open':'closed'}">${header}${combatPlan(f,e,p,enemy,toPlayer,state.vitality,maxHP())}<div class="combat-overview" id="combat-overview"><div class="combat-layout">${fighter('You',state.vitality,maxHP(),p,toPlayer)}${fighter(e.opponent,f.enemyVitality,e.vitality,enemy,toEnemy,true)}</div>${synergy}</div>${toolbar}<div class="hand-heading"><h2>Your hand <span>${hand.length} card${hand.length===1?'':'s'} remaining</span></h2>${hand.length>1?'<span class="hand-hint">Scroll sideways for more cards</span>':''}</div><div class="hand" data-round="${f.round}" role="region" data-encounter="${esc(f.encounter)}" data-hand-size="${Math.max(f.handSize||6,hand.length)}" aria-label="Your hand" tabindex="0">${cards||'<p class="empty">Your hand is empty. End the round when ready.</p>'}</div><div class="piles"><button type="button" class="pile secondary" data-action="view_pile" data-pile="draw" aria-haspopup="dialog"><span>Draw pile</span><strong>${f.drawCount??arr(f.draw).length}</strong></button><div class="muted">${activeStances.length?'1 active stance':'No active stance'} · ${replaced} replaced</div><button type="button" class="pile secondary" data-action="view_pile" data-pile="discard" aria-haspopup="dialog"><span>Discard pile</span><strong>${f.discardCount??arr(f.discard).length}</strong></button></div></div>`;
 }
 // Full exchange summary shared by rewards and resolved encounters.
 function lastRound(r){return r?`<div class="last-round"><strong>Round ${r.round} resolved:</strong> you dealt ${r.enemyDamage} and received ${r.playerDamage} damage. Vitality after exchange: ${r.playerVitality} yours, ${r.enemyVitality} opponent’s.</div>`:'';}
@@ -655,22 +728,19 @@ const tutorialSteps=[
     title:'Read a technique',text:'The circle at the top is its energy cost. Attack and defense grids add to your planned totals. The lower grids show affinity (hollow circles) and the synergies this card offers (filled dots). Press Info for the full technique and upgrade.'},
   {id:'zones',when:()=>tutorialGame('combat'),target:'#app .hand .combat-card .matrix',
     title:'Zone abbreviations',text:'The nine zones form a 3×3 grid: top, middle and bottom, each with left, center and right. Zone abbreviations on cards refer to these squares. Hover over an abbreviation or a grid square to see its full name.'},
-  {id:'synergy',when:()=>tutorialGame('combat'),target:'#app .combat-synergy',
-    title:'Build a sequence',text:'Play a technique with a filled synergy dot, then one with a hollow affinity circle in the same square. Each matching square saves 1 energy. An ordinary filled dot lasts only until the next technique.'},
+  ...['immediate','round','combat','history','attack-bonus','defense-bonus','armor'].map(key=>({
+    id:'grid-'+key,when:()=>tutorialGame('combat'),
+    target:`#app .combat-overview [data-grid-help="${key}"][data-grid-active]`,
+    title:combatGridHelp[key][0],text:combatGridHelp[key][1]
+  })),
   {id:'synergy-preview',when:()=>tutorialGame('combat'),target:'#app .hand',
     title:'Preview synergies',text:'Hover over a technique or tap its card on a phone. Other cards show their predicted energy costs and the affinity squares that change. Dashed outlines are only a preview; the Play button still uses the current cost.'},
-  {id:'synergy-round',when:()=>tutorialGame('combat'),target:'#app .hand [data-tutorial-round-synergy]',
-    title:'Round-long synergy',text:'An underlined synergy dot stays active for the rest of this round. Every later technique with a matching affinity can use it.'},
-  {id:'synergy-history',when:()=>tutorialGame('combat'),target:'#app .hand [data-tutorial-history]',
-    title:'Synergy history',text:'Some techniques can target only squares where synergy has been offered this round, even if that synergy has expired. History does not reduce energy costs.'},
   {id:'energy',when:()=>tutorialGame('combat'),target:'#app .energy-status',
     title:'Manage energy',text:'Techniques spend energy. Unspent energy carries into the next round, plus your regeneration, up to your maximum. Equipment can increase both values or your hand size. Green costs show a synergy discount; some cards become free.'},
   {id:'piles',when:()=>tutorialGame('combat'),target:'#app .piles',
-    title:'Draw and discard piles',text:'Each round you draw a new hand. When the draw pile runs out, the discard pile is shuffled only when another card is needed. Played stances stay out of the draw cycle until the next fight.'},
+    title:'Draw and discard piles',text:'Click either pile to inspect its cards. The draw pile is shown in random display order, not the actual draw order. When you need a card and the draw pile is empty, the discard pile is shuffled.'},
   {id:'stance',when:()=>tutorialGame('combat'),target:'#app .hand [data-tutorial-stance], #app .stance-status[data-tutorial-stance]',
     title:'Combat stances',text:'All your stance cards appear in your first hand. Only one stance is active: playing another replaces it. Its combat synergy discounts matching cards until you replace the stance or the fight ends. Its attack and defense bonuses apply once per marked square per round when a technique contributes there.'},
-  {id:'armor',when:()=>tutorialGame('combat'),target:'#app [data-tutorial-armor]',
-    title:'Gear armor',text:'Equipped armor is already included in your defense. Normal armor in a square wears out for the rest of this fight if damage gets through there. Renewing armor returns each round.'},
   {id:'resolve',when:()=>tutorialGame('combat'),target:'#app .combat-actions',
     title:'Plan, undo, then resolve',text:'The live preview shows damage dealt and received if you end the round now. Play in any order, undo as often as needed, then press End round to commit. After completing the first round, you may give up for 2 Face and forgo victory rewards.'},
   {id:'learn',when:()=>tutorialGame('reward')&&state.reward?.kind==='learn',target:'#app .collection .ability',
@@ -772,6 +842,7 @@ function maybeTutorial(){
     if(target&&isPortrait()&&target.closest?.('.combat-overview')&&!combatDetailsOpen){tutorialDetailsOpen=true;syncCombatDetails();}
     target=tutorialFallbackTarget(step,target);
     if(!target?.getClientRects?.().length){if(tutorialDetailsOpen){tutorialDetailsOpen=false;syncCombatDetails();}continue;}
+    hideGridHelp();clearSynergyPreview();
     tutorialActive={step,target};
     target.classList.add('tutorial-focus');
     target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
@@ -811,7 +882,7 @@ function restoreHandPosition(anchor,hand){
   const r=hand.getBoundingClientRect?.(),w=document.defaultView;
   if(r&&w?.scrollBy&&Math.abs(r.top-anchor.top)>1)w.scrollBy(0,r.top-anchor.top);
 }
-function render(){clearSynergyPreview();if(view==='game'&&!state)view='home';const oldHand=app.querySelector('.combat-screen .hand'),anchor=captureHandPosition(oldHand);closeTutorial();const handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}music?.setScene(view,state,catalog);syncMusicControls();syncLayoutControls();syncCombatOrder();restoreHandPosition(anchor,hand);prepareTouchHints();maybeTutorial();}
+function render(){hideGridHelp();clearSynergyPreview();if(view==='game'&&!state)view='home';const oldHand=app.querySelector('.combat-screen .hand'),anchor=captureHandPosition(oldHand);closeTutorial();const handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}music?.setScene(view,state,catalog);syncMusicControls();syncLayoutControls();syncCombatOrder();restoreHandPosition(anchor,hand);prepareTouchHints();maybeTutorial();}
 function error(msg){let el=$('#error');el.textContent=tr(msg||'');el.hidden=!msg;}
 // A saved state can reference content added by a deployment since this tab
 // loaded. Check IDs as a fallback for servers without the version header.
@@ -831,7 +902,7 @@ function missingCatalogReferences(s,c){
   if(s.combat){
     const f=s.combat;
     check('encounters',f.encounter);
-    for(const pile of [f.hand,f.stances,f.spentStances])cards(pile);
+    for(const pile of [f.hand,f.stances,f.spentStances,f.drawContents,f.discardContents])cards(pile);
     for(const turn of [f.player,f.enemy])cards(arr(turn?.played).map(p=>p.card));
   }
   return [...missing];
@@ -861,7 +932,7 @@ async function syncState(result,force=false){
     return;
   }
 }
-function setBusy(on){if(on)clearSynergyPreview();busy=on;document.body.classList.toggle('busy',on);if(!on)maybeTutorial();}
+function setBusy(on){if(on){hideGridHelp();clearSynergyPreview();}busy=on;document.body.classList.toggle('busy',on);if(!on)maybeTutorial();}
 function recoveryScreen(message){
   recovering=true;
   closeTutorial();
@@ -912,20 +983,26 @@ function prepareTouchHints(){
 }
 document.addEventListener('pointerover',e=>{
   if(e.pointerType!=='mouse')return;
+  const grid=gridHelpElement(e.target);if(grid&&grid!==gridHelpElement(e.relatedTarget))showGridHelp(grid);
   const card=handCard(e.target);
   if(card&&card!==handCard(e.relatedTarget))showSynergyPreview(card,'hover');
 });
 document.addEventListener('pointerout',e=>{
+  if(e.pointerType==='mouse'&&gridHelpElement(e.target)===gridHelpTarget&&gridHelpElement(e.relatedTarget)!==gridHelpTarget)hideGridHelp();
   if(e.pointerType==='mouse'&&synergyPreviewMode==='hover'&&handCard(e.target)===synergyPreviewCard&&handCard(e.relatedTarget)!==synergyPreviewCard)clearSynergyPreview();
 });
 document.addEventListener('focusin',e=>{
+  const grid=gridHelpElement(e.target);if(grid&&e.target.matches?.(':focus-visible'))showGridHelp(grid);
   const card=handCard(e.target);
   if(card&&e.target.matches?.(':focus-visible'))showSynergyPreview(card,'keyboard');
 });
 document.addEventListener('focusout',e=>{
+  if(gridHelpElement(e.target)===gridHelpTarget&&gridHelpElement(e.relatedTarget)!==gridHelpTarget)hideGridHelp();
   if(synergyPreviewMode==='keyboard'&&handCard(e.target)===synergyPreviewCard&&handCard(e.relatedTarget)!==synergyPreviewCard)clearSynergyPreview();
 });
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&gridHelpTarget){hideGridHelp();return;}
+  if((e.key==='Enter'||e.key===' ')&&gridHelpElement(e.target)&&openGridHelp(gridHelpElement(e.target))){e.preventDefault();return;}
   if(e.key==='Escape'&&synergyPreviewCard){clearSynergyPreview();return;}
   if((e.key==='Enter'||e.key===' ')&&e.target===handCard(e.target)){
     e.preventDefault();if(synergyPreviewCard===e.target)clearSynergyPreview();else showSynergyPreview(e.target,'keyboard');return;
@@ -936,20 +1013,42 @@ document.addEventListener('keydown',e=>{
     if(target&&touchHint(target))e.preventDefault();
   }
 });
+function pileEntries(f,kind,random=Math.random){
+  const raw=f?.[kind+'Contents'];if(!Array.isArray(raw))return null;
+  const entries=raw.slice();
+  if(kind==='draw')for(let i=entries.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[entries[i],entries[j]]=[entries[j],entries[i]];}
+  return entries;
+}
+function pileHTML(kind,f){
+  const entries=pileEntries(f,kind),title=kind==='draw'?'Draw pile':'Discard pile';
+  const note=kind==='draw'?'Cards are shown in random display order, not the order you will draw them.':'These cards will be shuffled into the draw pile when it runs out and you need another card.';
+  return `<h3>${esc(title)} · ${f[kind+'Count']??0}</h3><p class="muted">${esc(note)}</p>`+
+    (entries===null?'<p class="muted">Pile contents are unavailable. Reload the page after updating the server.</p>':!entries.length?'<p class="muted">This pile is empty.</p>':`<div class="pile-list">${entries.map(entry=>{
+      const a=actual(entry);
+      return `<details class="pile-entry"><summary><span>${esc(a.name)}${entry.upgraded?' +':''}</span><strong>×${entry.count}</strong><small>${a.cost} E</small></summary>${cardHTML(a,{card:{upgraded:entry.upgraded},showUpgrade:false})}</details>`;
+    }).join('')}</div>`);
+}
+function openPile(kind){
+  if(!['draw','discard'].includes(kind)||state?.phase!=='combat')return;
+  dc.innerHTML=pileHTML(kind,state.combat);localize(dc);prepareTouchHints();dlg.showModal();
+}
 function cardDetailsDialog(card){dc.innerHTML=cardHTML(actual(card),{card,turn:state.combat.player});localize(dc);prepareTouchHints();dlg.showModal();}
 function targetDialog(card){let a=actual(card),t=state.combat.player,m=targets(a,t);dc.innerHTML=`<h3>${esc(a.name)} · Choose a target</h3><p class="muted">Select one eligible zone for ${a.targetAmount} attack.</p><div class="matrix">${zones.map((z,i)=>has(m,i)?action(z,'play_target',{card:card.id,target:z},false,'cell syn'):`<span class="cell" aria-label="${zoneNames[i]} unavailable">·</span>`).join('')}</div>`;localize(dc);dlg.showModal();}
 function serviceDialog(choice){let eligible=state.deck.filter(c=>choice!=='upgrade'||!c.upgraded);dc.innerHTML=`<h3>${choice==='upgrade'?'Upgrade':'Forget'} a technique</h3><p class="muted">Price: ${price(5)} gold.</p><label>Choose a card <select id="service-card">${eligible.map(c=>`<option value="${c.id}">${esc(actual(c).name)}${c.upgraded?' +':''} · #${c.id}${choice==='upgrade'?' · '+esc(upgradeText(actual(c))):''}</option>`).join('')}</select></label><p>${action('Confirm','shop_confirm',{choice})}</p>`;localize(dc);dlg.showModal();}
 function newPrompt(){if(!state){view='home';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. Leave the seed blank for ranked play; custom seeds are practice only.</p>'+seedOptions('new-seed')+'<p>'+action('Replace saved journey','new_confirm')+'</p>';localize(dc);dlg.showModal();}
 function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw!==''){let n=Number(raw);if(!Number.isSafeInteger(n)||n<0){error('Seed must be a nonnegative safe integer.');return;}attrs.seed=n;}send('new',attrs);}
 document.addEventListener('click',e=>{const b=e.target.closest('button');const card=handCard(e.target);
+  if(!b&&gridHelpElement(e.target)){clearSynergyPreview();openGridHelp(gridHelpElement(e.target));return;}
   if(!b&&card){if(e.pointerType!=='mouse'){if(synergyPreviewCard===card&&synergyPreviewMode==='tap')clearSynergyPreview();else showSynergyPreview(card,'tap');}return;}
-  clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
+  hideGridHelp();clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
 case 'gear_service_prompt':{const i=item(attrs.item);dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>This permanently removes the selected equipment from your inventory.</p>'+action('Confirm','shop',attrs);localize(dc);dlg.showModal();break;}
-case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'resume_journey':if(state){view='game';render();}break;case 'new':if(!state)newGame('#seed');else newPrompt();break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
+case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'resume_journey':if(state){view='game';render();}break;case 'new':if(!state)newGame('#seed');else newPrompt();break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'view_pile':openPile(d.pile);break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
 function updateCollection(){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;localize(temp);$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
 document.defaultView?.addEventListener('resize',applyLayout);
 document.defaultView?.addEventListener('resize',placeTutorial);
 document.defaultView?.addEventListener('scroll',placeTutorial,true);
+document.defaultView?.addEventListener('scroll',()=>{if(gridHelpTarget)positionCombatPopup($('#combat-grid-tooltip'),gridHelpTarget);placeSynergyPreview();},true);
+dlg?.addEventListener?.('close',maybeTutorial);
 $('#hint-dialog')?.addEventListener?.('close',maybeTutorial);
 document.addEventListener('cancel',e=>{if(e.target.id==='tutorial-dialog'){e.preventDefault();acknowledgeTutorial(true);}},true);
 document.addEventListener('input',e=>{if(e.target.id==='music-volume'){music?.setVolume(e.target.value);return;}if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(e.target.id==='layout-select'){setLayoutPreference(e.target.value);return;}if(e.target.id==='language-select'){changeLanguage(e.target.value);return;}if(['rarity','category','chapter','tag'].includes(e.target.id)){filter[e.target.id]=e.target.value;updateCollection();}});

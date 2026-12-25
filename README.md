@@ -126,7 +126,7 @@ there is no Go or Node.js requirement on the Ansible controller.
 - Start a journey with an optional numeric seed. Travel presents three choices. Sixteen encounters are resolved per chapter, then one final challenge (49 total). Three chapter-specific decks contain 30, 31 and 33 encounters; a shared 19-card deck supplies one road on approximately 35% of draws. Unchosen roads are recycled only when their source pile empties; completed encounters never repeat. Three final challenges are offered separately. Existing pre-v0.2.3 saves retain the original four encounters per chapter.
 - In combat, the enemy's scripted sequence, total attack and defense are visible. Select cards from your normally six-card hand (plus equipped hand-size bonuses). All stance copies appear in the opening hand, occupying ordinary hand slots; if there are more stances than the normal hand size, take all of them. Later rounds draw normally. The green cost circle indicates a discounted card, and an outlined affinity cell identifies each matching zone. A zero-cost card can still be played with no energy left.
 - The compact combat screen places the fighter panels beside the synergy/armor grids on wider displays. The hand stays on one row and scrolls horizontally when necessary. Each card’s Info button opens the full card (including flavor, learning conditions and upgrades), even if it cannot currently be played. Shops and collections retain full-size cards.
-- Separate tracking grids show immediate, round-long and combat-long synergy and history-only target eligibility. Draw and discard counts appear below the hand. Flexible attack cards open a target chooser. The cumulative combat grids and live damage preview update after every action.
+- Separate tracking grids show immediate, round-long and combat-long synergy and history-only target eligibility. Click the draw or discard count below the hand to inspect pile contents; the draw display is shuffled independently of the hidden draw order. Flexible attack cards open a target chooser. The cumulative combat grids and live damage preview update after every action.
 - Undo the last played card any number of times before ending the round. Undo restores its hand position, energy, attack, defense, and all synergy masks. It also survives a reload. Beginning with v0.3.0, a legacy unresolved combat round is restored to its starting hand and energy under the new rules. Older played cards without a stored hand position return at the end of the hand.
 - Play stances for a single combat-long synergy zone and a conditional +1 defense or attack bonus in marked zones, applied once per zone per round only when a technique supplies positive defense or attack there (armor alone does not trigger it). Played stances leave the draw cycle until combat ends; only the latest stance is active; replaced stances remain exhausted until the next fight. Undo restores stance effects before commitment. End the round when ready; damage is simultaneous. If both fighters survive, the next round begins. Practice restores at least entry vitality, preserving net round healing; duels allow survival after defeats; a lethal knockout ends the journey. The fight type, objective and point reward are shown before accepting. Opponents consistently begin with the first of their fixed cyclic patterns. Final challenges have 40–44 vitality, eight enemy energy and eight rounds. As in other duels, a knockout wins and, if both fighters survive the time limit, the greater proportional damage dealt wins.
 - Face limits are inclusive. Authorities can force a fight at Face 0–3, Roadside Bounty Hunters at Face 7–10, and Red Lantern Ambush, Black Banner Gang and Wayside Robbers at 8 or more gold; when multiple forced encounters appear, only those cards are selectable. The four authority encounters allow a bribe (3 gold, -1 Face, minimum 0; +1 vitality; 2 victory points) at Face 0–3. The four conditional bandit encounters offer a free shared meal (+2 vitality, capped at maximum; 1 victory point) at Face 0–6 and 0–2 gold, except Red Lantern Ambush, which allows Face 0–5 and 0–5 gold. County Patrol and Provincial Guard are lethal; Village Watch and the shared checkpoint remain duels. These alternatives resolve without combat. Other forced encounters still take priority. Some encounter options require a minimum or maximum Face; locked options are shown but cannot be selected. Six techniques require Face only when learning or purchasing; once owned, they can always be played, upgraded or removed regardless of Face. The regular one-gold discount at Face 6+ remains.
@@ -571,3 +571,20 @@ Deploy a test version alongside an existing production HTTPS instance with
 systemd service, account, saves, scores and session/tutorial cookies are
 separate. See [INSTALL.md](INSTALL.md#5-optional-https-test-instance-on-the-same-server).
 The standard production command and combat/ranking rules are unchanged.
+
+
+### v0.4.36 — contextual combat grid help and pile inspection
+
+- Each of the seven synergy, stance and armor grids has its own one-time
+  tutorial, displayed only when that grid first contains a value. On phones
+  the full combat overview is opened temporarily for that topic.
+- Hover or focus any combat-board grid for a permanent explanation, or tap it
+  on a phone. The combined portrait planning strip has the same contextual help.
+- Synergy previews retain the affected affinity highlights and now show a
+  compact summary of predicted next-card energy changes. Tap the same card
+  again to dismiss on a phone; previewing never changes the actual Play cost.
+- Click the draw or discard pile to see grouped card copies, including upgrades,
+  and expand any entry to inspect its technique. The draw display is shuffled
+  independently of gameplay; the server discloses only order-independent
+  ability/upgrade counts, not the actual order or card IDs.
+- No combat, save, scoring or ranking rule changes.

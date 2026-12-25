@@ -78,7 +78,7 @@ assert.match(css,/html\[data-layout="portrait"\] \.combat-screen\[data-combat-de
 assert.match(css,/html\[data-layout="portrait"\] \.combat-screen \.combat-toolbar\{[^}]*position:sticky;bottom:0/);
 assert.match(css,/html\[data-layout="portrait"\] \.combat-screen \.hand \.combat-card\{[^}]*min-width:154px/);
 assert.match(source,/type:'hit',extra:true/);
-assert.match(source,/grid\('Gear armor',\{values:p.armor,type:'def',extra:true\}\)/);
+assert.match(source,/grid\('Gear armor',\{values:p.armor,type:'def',extra:true,help:'armor'\}\)/);
 assert.match(source,/target&&isPortrait\(\)&&target.closest\?\.\('\.combat-overview'\)&&!combatDetailsOpen/);
 console.log('Portrait layout preference, orientation changes, saved overrides, local-only controls, combat DOM order, disclosure, touch hints, fallback and blocked storage passed.');
 

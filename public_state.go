@@ -1,8 +1,41 @@
 package main
 
+import "sort"
+
 // Construct an allowlisted browser view, never marshal the private save to
 // an HTTP response. New internal fields remain private unless explicitly added.
-// A known deck and card counts are intentional; the order of future draws is not.
+// A known deck and unordered pile contents are intentional; future draw order is private.
+type publicPileEntry struct {
+	Ability  string `json:"ability"`
+	Upgraded bool   `json:"upgraded"`
+	Count    int    `json:"count"`
+}
+
+// Group identical copies and sort by ability/upgrade, never by draw order or
+// card ID. The browser can shuffle this presentation list without learning the
+// private sequence, consuming game RNG, or altering the saved combat.
+func publicPile(cards []Card) []publicPileEntry {
+	type key struct {
+		ability  string
+		upgraded bool
+	}
+	counts := make(map[key]int)
+	for _, card := range cards {
+		counts[key{card.Ability, card.Upgraded}]++
+	}
+	entries := make([]publicPileEntry, 0, len(counts))
+	for k, n := range counts {
+		entries = append(entries, publicPileEntry{k.ability, k.upgraded, n})
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].Ability != entries[j].Ability {
+			return entries[i].Ability < entries[j].Ability
+		}
+		return !entries[i].Upgraded && entries[j].Upgraded
+	})
+	return entries
+}
+
 func publicRun(run *Run) interface{} {
 	if run == nil { return nil }
 	view := map[string]interface{}{
@@ -24,6 +57,7 @@ func publicRun(run *Run) interface{} {
 			"encounter": f.Encounter, "round": f.Round, "fightType":f.FightType,
 			"enemyVitality": f.EnemyVitality,
 			"drawCount": len(f.Draw), "discardCount": len(f.Discard),
+			"drawContents": publicPile(f.Draw), "discardContents": publicPile(f.Discard),
 			"hand": f.Hand, "stances": f.Stances, "spentStances": f.SpentStances,
 			"handSize": f.HandSize, "maxEnergy": f.MaxEnergy,
 			"regenEnergy": f.RegenEnergy, "roundHealing": f.LastRoundHealing, "armor": f.Armor, "wornArmor": f.WornArmor,

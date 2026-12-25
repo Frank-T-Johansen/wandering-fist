@@ -597,3 +597,30 @@ html[data-layout="portrait"] .combat-screen :is(.hand,.fighter,.combat-status){s
 .combat-card.preview-changed{opacity:1}
 .combat-card .cell.preview-gain{outline:2px dashed var(--green);outline-offset:-2px}
 .combat-card .cell.preview-lost{outline:2px dashed var(--danger-text);outline-offset:-2px}
+
+/* Persistent board help and readable, non-interactive synergy estimates. */
+.grid-unit[data-grid-help]{cursor:help;border-radius:4px}
+.grid-unit[data-grid-help] .grid-label{text-decoration:underline dotted;text-underline-offset:.18em}
+.grid-unit[data-grid-help]:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.combat-popup{position:fixed;z-index:15;max-width:min(310px,calc(100vw - 16px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:.6rem .75rem;box-shadow:0 4px 20px #0004;font-size:.82rem;line-height:1.35;pointer-events:none;overflow-wrap:anywhere}
+.combat-popup[hidden]{display:none}
+.synergy-popup strong{display:block;margin-bottom:.3rem}
+.synergy-popup .preview-cheaper{color:var(--green)}
+.synergy-popup .preview-costlier{color:var(--danger-text)}
+.combat-card .preview-cost{font-size:.8rem;font-weight:800;padding:.05rem .2rem;border:1px solid currentColor}
+.combat-card.preview-benefit,.combat-card.preview-loss{outline-width:3px}
+button.pile{cursor:pointer;min-height:44px;color:var(--ink);text-align:left}
+button.pile span{text-decoration:underline;text-underline-offset:.15em}
+.pile-list{display:grid;gap:.35rem}
+.pile-entry{border:1px solid var(--line);border-radius:6px;background:var(--wash);padding:.3rem .5rem}
+.pile-entry summary{min-height:42px;display:flex;align-items:center;gap:.6rem;color:var(--ink);font-size:.9rem}
+.pile-entry summary::before{content:'▸';color:var(--gold)}
+.pile-entry[open] summary::before{content:'▾'}
+.pile-entry summary span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pile-entry summary small{color:var(--muted)}
+.pile-entry .ability{margin:0 auto .4rem;max-width:270px}
+.pile-entry .ability .matrix{width:100%;max-width:100px;margin:0 auto}
+.pile-entry .ability .cell{min-width:0;padding:0}
+html[data-layout="portrait"] .synergy-popup{max-width:calc(100vw - 16px);width:max-content;padding:.35rem .55rem;font-size:.76rem}
+html[data-layout="portrait"] .synergy-popup strong{margin-bottom:.15rem}
+html[data-layout="portrait"] button.pile{min-height:44px}

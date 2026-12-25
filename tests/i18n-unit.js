@@ -198,3 +198,15 @@ for(const code of codes.slice(1)){
     assert.notEqual(t('Test instance'),'Test instance',code);
 }
 i18n.set('en');
+
+// Every contextual grid explanation and pile/preview label is translated.
+const gridRows=fs.readFileSync(path.join(__dirname,'../web/locale-data.js'),'utf8').split('# v0.4.36 contextual grid help, synergy preview and piles')[1].split('`')[0].trim().split('\n').filter(Boolean);
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const row of gridRows){
+        const [key]=row.split('|');
+        const display=key.replace('{0}','7');
+        assert.notEqual(t(display),display,code+': '+display);
+    }
+}
+console.log('Localized contextual combat-grid help, preview summaries and pile text passed.');

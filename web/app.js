@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.38 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.39 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -165,7 +165,9 @@ function roadAvailable(e,which){if(forcedActive()&&!isForced(e))return false;ret
 function chapterLength(){return state.chapterLength||4;}
 function journeyTotal(){return state?.mode==='tutorial'?state.tutorialTotal:3*chapterLength()+1;}
 function journeyProgress(){return state?.mode==='tutorial'?Math.min(journeyTotal(),state.step):Math.min(journeyTotal(),state.outcome==='Death'?arr(state.log).length:(state.chapter-1)*chapterLength()+state.step);}
-function actual(card){const a=ability(card.ability);if(!card.upgraded)return a;const b={...a,attack:[...a.attack],defense:[...a.defense]};switch(b.upgradeKind){case 'attack':b.attack[b.upgradeCell]+=b.upgradeAmount;break;case 'defense':b.defense[b.upgradeCell]+=b.upgradeAmount;break;case 'cost':b.cost+=b.upgradeAmount;break;case 'target_amount':b.targetAmount+=b.upgradeAmount;break;case 'next':b.next|=b.upgradeMask;break;case 'round':b.persistent|=b.upgradeMask;break;case 'stance_attack':b.stanceAttack|=b.upgradeMask;break;case 'stance_defense':b.stanceDefense|=b.upgradeMask;break;}return b;}
+function actual(card){const a=ability(card.ability);return card.upgraded?upgradedAbility(a):a;}
+// One display-only implementation, shared by actual cards and previews.
+function upgradedAbility(a){const b={...a,attack:[...a.attack],defense:[...a.defense]};switch(b.upgradeKind){case 'attack':b.attack[b.upgradeCell]+=b.upgradeAmount;break;case 'defense':b.defense[b.upgradeCell]+=b.upgradeAmount;break;case 'cost':b.cost+=b.upgradeAmount;break;case 'target_amount':b.targetAmount+=b.upgradeAmount;break;case 'next':b.next|=b.upgradeMask;break;case 'round':b.persistent|=b.upgradeMask;break;case 'stance_attack':b.stanceAttack|=b.upgradeMask;break;case 'stance_defense':b.stanceDefense|=b.upgradeMask;break;}return b;}
 function upgradeText(a){const amt=a.upgradeAmount>0?'+'+a.upgradeAmount:a.upgradeAmount;switch(a.upgradeKind){case 'attack':return `${amt} attack · ${zones[a.upgradeCell]}`;case 'defense':return `${amt} defense · ${zones[a.upgradeCell]}`;case 'cost':return `${amt} base energy`;case 'target_amount':return `${amt} selected attack`;case 'stance_attack':case 'stance_defense':return 'Extend combat '+(a.upgradeKind==='stance_attack'?'attack':'defense')+' bonus to '+maskText(a.upgradeMask);case 'next':case 'round':return `Add ${zones.filter((_,i)=>has(a.upgradeMask,i)).join(', ')} ${a.upgradeKind==='round'?'persistent':'immediate'} synergy`;default:return '';}}
 function maskText(m){return zones.filter((_,i)=>has(m,i)).join(', ');}
 function targets(a,t){return a.targetRule==='choose_mask'?a.targetMask:a.targetRule==='synergy_history'?t.history:0;}
@@ -299,12 +301,75 @@ function openGridHelp(element){
   if(!help||!hint||!content||hint.open||tutorialActive)return false;
   hideGridHelp();content.textContent=tr(help);hint.showModal();return true;
 }
-function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false,extra=false,help=''}={}){let cells=zones.map((z,i)=>{const v=values?values[i]:0, on=values?v>0:has(mask|persistent,i), p=has(persistent,i);let text=values?(showZero?v:(v||'·')):on?(affinity?'○':p?(has(mask,i)?'●<u>●</u>':'<u>●</u>'):'●'):'·';let classes=`cell${on?' '+type:''}${has(matched,i)?' match':''}`;return `<span class="${classes}" title="${zoneNames[i]}: ${values?v:on?(p?'persistent'+(has(mask,i)?' and immediate':''):affinity?'affinity':'active'):'none'}" aria-label="${zoneNames[i]} ${values?v:on?'marked':'empty'}">${text}</span>`;}).join('');const info=help&&combatGridHelp[help]? ` data-grid-help="${esc(help)}"${(values?values.some(v=>v>0):mask|persistent)?' data-grid-active':''} tabindex="0" role="button" aria-haspopup="dialog" aria-label="${esc(label)}"`:'';
-return `<div class="grid-unit${extra?' combat-extra':''}"${info}><div class="grid-label">${esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''}${affinity?' data-affinity-grid':''} aria-label="${esc(label)} grid">${cells}</div></div>`;}
+function gridCellText({values=null,mask=0,persistent=0,affinity=false,showZero=false},i){
+  const v=values?values[i]:0,on=values?v>0:has(mask|persistent,i),p=has(persistent,i);
+  return values?(showZero?v:(v||'·')):on?(affinity?'○':p?(has(mask,i)?'●<u>●</u>':'<u>●</u>'):'●'):'·';
+}
+// Both versions are rendered locally. CSS reveals only the changed fields;
+// no preview ever replaces the actual ability, card or turn data.
+function upgradeValue(current,improved,changed){
+  return changed?`<span class="upgrade-before">${current}</span><span class="upgrade-after">${improved}</span>`:current;
+}
+function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false,extra=false,help='',preview=null}={}){
+  let cells=zones.map((z,i)=>{
+    const v=values?values[i]:0,on=values?v>0:has(mask|persistent,i),p=has(persistent,i);
+    const text=gridCellText({values,mask,persistent,affinity,showZero},i);
+    const changed=!!preview&&has(preview.changed,i);
+    const improved=changed?gridCellText({...preview,affinity,showZero},i):text;
+    const classes=`cell${on?' '+type:''}${has(matched,i)?' match':''}${changed?' upgrade-change upgrade-'+type:''}`;
+    const valueLabel=values?v:on?(p?'persistent'+(has(mask,i)?' and immediate':''):affinity?'affinity':'active'):'none';
+    return `<span class="${classes}" title="${zoneNames[i]}: ${valueLabel}${changed&&values&&preview.values[i]!==v?' → '+preview.values[i]:''}"${changed?'':' aria-label="'+zoneNames[i]+' '+(values?v:on?'marked':'empty')+'"'}>${upgradeValue(text,improved,changed)}</span>`;
+  }).join('');
+  const info=help&&combatGridHelp[help]? ` data-grid-help="${esc(help)}"${(values?values.some(v=>v>0):mask|persistent)?' data-grid-active':''} tabindex="0" role="button" aria-haspopup="dialog" aria-label="${esc(label)}"`:'';
+  return `<div class="grid-unit${extra?' combat-extra':''}"${info}><div class="grid-label">${esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''}${affinity?' data-affinity-grid':''} aria-label="${esc(label)} grid">${cells}</div></div>`;
+}
 // Artwork is optional; only same-origin, versioned card assets are accepted.
 function artwork(group,id,cls){const url=catalog?.artwork?.[group]?.[id];if(typeof url!=='string'||!/^\/art\/(abilities|items|encounters)\/[a-z0-9_-]+\.webp\?v=[a-f0-9]{64}$/.test(url))return '';return `<img class="${cls}" src="${esc(url)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;}
 function tagLabel(tag){return ({'hand-form':'Hand shapes',arm:'Arms & elbows',kick:'Kicks & knees',grapple:'Grappling',body:'Body structure',sweep:'Sweeps'})[tag]||cap(tag);}
-function cardHTML(a,{card=null,turn=null,button='',dim=false,showUpgrade=true,compact=false}={}){const effective=turn?cost(a,turn):a.cost, matches=turn?a.affinity&(turn.immediate|turn.persistent|turn.stanceSynergy):0;let rule=a.category==='stance'?'Combat-long: always in your opening hand. Replaces your current stance. Leaves the draw cycle once played. Attack/defense bonuses require a technique in that zone; once per zone per round.':a.targetRule==='choose_mask'?`Choose one of ${maskText(a.targetMask)}: +${a.targetAmount} attack.`:a.targetRule==='synergy_history'?`Choose any previously offered synergy this round: +${a.targetAmount} attack.`:'';if(compact&&a.category==='stance')rule='Opening hand · Replaces stance · combat-long.';if(compact&&a.targetRule==='synergy_history')rule=`Prior synergy target: +${a.targetAmount} attack.`;const art=artwork('abilities',a.id,'ability-art');return `<article class="ability ${compact?'combat-card ':''}${esc(a.rarity)} ${card?.upgraded?'upgraded':''} ${dim?'unavailable':''}${art?' has-art':''}"${a.category==='stance'?' data-tutorial-stance':''}${compact&&card?` data-hand-card="${esc(card.id)}" tabindex="0" aria-label="${esc('Preview synergies for '+a.name)}"${a.persistent?' data-tutorial-round-synergy':''}${a.targetRule==='synergy_history'?' data-tutorial-history':''}`:''}>${art}<div class="card-top"><div><h3>${esc(a.name)}${card?.upgraded?' +':''}</h3><div class="card-type">${esc(a.rarity)} · ${esc(a.category)}${card&&!compact&&card.id!=null?' · #'+card.id:''}</div></div><div class="card-costs"><div class="cost ${effective<a.cost?'discount':''}" title="${effective} energy (${a.cost} base)">${effective}</div>${effective<a.cost?`<div class="base-cost">of ${a.cost}</div>`:''}${compact?'<span class="preview-cost" hidden></span>':''}</div></div>${!compact&&arr(a.tags).length?`<div class="card-type technique-tags" aria-label="Technique tags">${arr(a.tags).map(x=>esc(tagLabel(x))).join(' · ')}</div>`:''}${compact?'':card?(faceLabel(a.learnFace)?`<p class="face-req owned">Learned · ${esc(faceLabel(a.learnFace))} to acquire</p>`:''):faceMark(a.learnFace,'Learn with ')}<div class="card-grids">${grid(a.category==='stance'?'Attack bonus':'Attack',{values:a.category==='stance'?bonusValues(a.stanceAttack):a.attack,type:'atk'})}${grid(a.category==='stance'?'Defense bonus':'Defense',{values:a.category==='stance'?bonusValues(a.stanceDefense):a.defense,type:'def'})}${grid('Affinity',{mask:a.affinity,matched:matches,affinity:true})}${a.category==='stance'?grid('Combat synergy',{persistent:a.stanceSynergy}):grid('Synergy →',{mask:a.next,persistent:a.persistent})}</div>${rule?`<p class="mechanic">${esc(rule)}</p>`:''}${compact?'':`<p class="flavor">${esc(a.flavor)}</p>`}${showUpgrade&&!compact?`<p class="upgrade-info">${card?.upgraded?'Upgraded':'Upgrade'} · ${esc(upgradeText(a))}</p>`:''}${button}</article>`;}
+function techniqueRule(a,compact=false){
+  if(a.category==='stance')return compact?'Opening hand · Replaces stance · combat-long.':'Combat-long: always in your opening hand. Replaces your current stance. Leaves the draw cycle once played. Attack/defense bonuses require a technique in that zone; once per zone per round.';
+  if(a.targetRule==='choose_mask')return `Choose one of ${maskText(a.targetMask)}: +${a.targetAmount} attack.`;
+  if(a.targetRule==='synergy_history')return compact?`Prior synergy target: +${a.targetAmount} attack.`:`Choose any previously offered synergy this round: +${a.targetAmount} attack.`;
+  return '';
+}
+function gridDifference(before,after){
+  return zones.reduce((m,_,i)=>m|(before[i]!==after[i]?1<<i:0),0);
+}
+function techniqueUpgradePreview(a,card){
+  const base=card?.upgraded?(catalog?.abilities?.[a.id]||a):a;
+  const upgraded=card?.upgraded?a:upgradedAbility(base);
+  const attacks=x=>x.category==='stance'?bonusValues(x.stanceAttack):x.attack;
+  const defenses=x=>x.category==='stance'?bonusValues(x.stanceDefense):x.defense;
+  return {
+    upgraded,
+    attack:{values:attacks(upgraded),changed:gridDifference(attacks(base),attacks(upgraded))},
+    defense:{values:defenses(upgraded),changed:gridDifference(defenses(base),defenses(upgraded))},
+    synergy:{mask:upgraded.next,persistent:upgraded.persistent,changed:(base.next^upgraded.next)|(base.persistent^upgraded.persistent)},
+    costChanged:base.cost!==upgraded.cost,
+    targetChanged:base.targetAmount!==upgraded.targetAmount
+  };
+}
+function toggleUpgradePreview(button){
+  const card=button.closest?.('.ability');
+  if(!card?.dataset)return;
+  const open=card.dataset.upgradePreviewOpen!=='true';
+  card.dataset.upgradePreviewOpen=String(open);
+  button.setAttribute?.('aria-pressed',String(open));
+}
+function cardHTML(a,{card=null,turn=null,button='',dim=false,showUpgrade=true,compact=false}={}){
+  const effective=turn?cost(a,turn):a.cost,matches=turn?a.affinity&(turn.immediate|turn.persistent|turn.stanceSynergy):0;
+  const preview=showUpgrade&&!compact&&a.upgradeKind?techniqueUpgradePreview(a,card):null;
+  const improved=preview?.upgraded||a,previewEffective=turn?cost(improved,turn):improved.cost;
+  const costChanged=!!preview?.costChanged;
+  const costHTML=upgradeValue(effective,previewEffective,costChanged);
+  const baseCost=effective<a.cost||previewEffective<improved.cost
+    ?`<div class="base-cost${costChanged?' upgrade-change':''}">${upgradeValue('of '+a.cost,'of '+improved.cost,costChanged)}</div>`:'';
+  const rule=techniqueRule(a,compact);
+  const mechanic=rule?`<p class="mechanic${preview?.targetChanged?' upgrade-change':''}">${upgradeValue(esc(rule),esc(techniqueRule(improved,compact)),!!preview?.targetChanged)}</p>`:'';
+  const upgrade=showUpgrade&&!compact?`<p class="upgrade-info"><button type="button" class="upgrade-preview-trigger" data-ui="upgrade-preview" aria-pressed="false" title="Hover or tap to highlight the upgrade.">${card?.upgraded?'Upgraded':'Preview upgrade'} · ${esc(upgradeText(a))}</button></p>`:'';
+  const art=artwork('abilities',a.id,'ability-art');
+  return `<article class="ability ${compact?'combat-card ':''}${esc(a.rarity)} ${card?.upgraded?'upgraded':''} ${dim?'unavailable':''}${art?' has-art':''}"${a.category==='stance'?' data-tutorial-stance':''}${compact&&card?` data-hand-card="${esc(card.id)}" tabindex="0" aria-label="${esc('Preview synergies for '+a.name)}"${a.persistent?' data-tutorial-round-synergy':''}${a.targetRule==='synergy_history'?' data-tutorial-history':''}`:''}>${art}<div class="card-top"><div><h3>${esc(a.name)}${card?.upgraded?' +':''}</h3><div class="card-type">${esc(a.rarity)} · ${esc(a.category)}${card&&!compact&&card.id!=null?' · #'+card.id:''}</div></div><div class="card-costs"><div class="cost ${effective<a.cost?'discount':''}${costChanged?' upgrade-change':''}" title="${effective} energy (${a.cost} base)${costChanged&&a.cost!==improved.cost?' → '+previewEffective+' energy ('+improved.cost+' base)':''}">${costHTML}</div>${baseCost}${compact?'<span class="preview-cost" hidden></span>':''}</div></div>${!compact&&arr(a.tags).length?`<div class="card-type technique-tags" aria-label="Technique tags">${arr(a.tags).map(x=>esc(tagLabel(x))).join(' · ')}</div>`:''}${compact?'':card?(faceLabel(a.learnFace)?`<p class="face-req owned">Learned · ${esc(faceLabel(a.learnFace))} to acquire</p>`:''):faceMark(a.learnFace,'Learn with ')}<div class="card-grids">${grid(a.category==='stance'?'Attack bonus':'Attack',{values:a.category==='stance'?bonusValues(a.stanceAttack):a.attack,type:'atk',preview:preview?.attack})}${grid(a.category==='stance'?'Defense bonus':'Defense',{values:a.category==='stance'?bonusValues(a.stanceDefense):a.defense,type:'def',preview:preview?.defense})}${grid('Affinity',{mask:a.affinity,matched:matches,affinity:true})}${a.category==='stance'?grid('Combat synergy',{persistent:a.stanceSynergy}):grid('Synergy →',{mask:a.next,persistent:a.persistent,preview:preview?.synergy})}</div>${mechanic}${compact?'':`<p class="flavor">${esc(a.flavor)}</p>`}${upgrade}${button}</article>`;
+}
 function heading(kicker,title,sub=''){return `<div class="heading"><div><div class="kicker">${esc(kicker)}</div><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}</div></div>`;}
 function timeline(){let n=journeyProgress(),total=journeyTotal();return `<div class="timeline" aria-label="Journey progress ${n} of ${total}">${Array.from({length:total},(_,i)=>`<span class="${i<n?'done':i===n?'current':''}" title="Encounter ${i+1}"></span>`).join('')}</div>`;}
 function maxHP(){return state?.maxVitality||20;}
@@ -428,7 +493,7 @@ function encounterMessageLine(limit,muted=false){
 // Both encounter rewards and paid shop services use the same detailed
 // technique cards, including the current grids and exact upgrade benefit.
 function deckServiceCards(kind,type,attrs={}){
-  return state.deck.filter(c=>kind!=='upgrade'||!c.upgraded).map(c=>cardHTML(actual(c),{card:c,button:action(kind==='upgrade'?'Upgrade this card':'Forget this card',type,{...attrs,card:c.id})}));
+  return state.deck.filter(c=>kind!=='upgrade'||!c.upgraded).map(c=>cardHTML(actual(c),{card:c,button:action(kind==='upgrade'?'Upgrade this card':'Forget this card',type,{...attrs,card:c.id},false,kind==='upgrade'?'upgrade-confirm':'')}));
 }
 function reward(){let r=state.reward,e=encounter(state.encounter),desc={learn:r.forgetAfter?'Learn a technique and optionally forget an old one.':'Add one technique to your deck, or decline.',upgrade:'Choose a card to upgrade. Each copy may be upgraded once.',remove:'Forget one technique. Your deck must retain at least eight cards.'}[r.kind];let cards=r.kind==='learn'?arr(r.offers).map(id=>cardHTML(ability(id),{button:action(faceAllowed(ability(id).learnFace)?'Learn technique':'Face requirement not met','reward',{ability:id},!faceAllowed(ability(id).learnFace))})):deckServiceCards(r.kind,'reward');return heading(e?.name||'Reward',titleCase(r.kind==='learn'?'Learn a technique':r.kind==='upgrade'?'Upgrade your technique':'Forget a technique'),desc)+fightSummary(state.lastFight,state.vitality)+`<div class="row">${action('Decline reward','reward',{choice:'skip'},false,'secondary')}</div>${encounterMessageLine(3,true)}<div class="collection">${cards.join('')}</div>`;}
 function equipmentServices(sh){
@@ -802,7 +867,7 @@ const tutorialSteps=[
   {id:'shop-leave',when:()=>tutorialGame('shop'),target:'#app [data-action="shop"][data-choice="leave"]',
     title:'Continue your journey',text:'When you are finished shopping, press Leave shop to continue your journey. You do not need to buy anything.'},
   {id:'unequipped-item',when:()=>['game','gear'].includes(view)&&equipmentChangeAllowed()&&!!tutorialUnequippedItem(),target:'#main-nav [data-view="gear"]',fallbackTarget:'#menu-toggle',
-    title:'Equipment not automatically equipped',text:'You have received equipment for an already occupied slot. It stays in your inventory and does not replace what you are wearing. Open Equipment (under Menu on phones) to equip it manually.'},
+    title:'Equipment not automatically equipped',text:'You have received equipment for an already occupied slot. It stays in your inventory and does not replace what you are wearing. Open Equipment to equip it manually.'},
   {id:'deck',when:()=>view==='deck'&&!!state,target:'#app .filters',
     title:'Review your deck',text:'Inspect your techniques, upgrades and tags here. Search or filter without changing your deck. The synergy grids at the bottom show which zones your deck uses and supplies.'},
   {id:'equipment',when:()=>view==='gear'&&!!state,target:'#app .gear-slots',
@@ -1139,7 +1204,7 @@ function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw
 document.addEventListener('click',e=>{const b=e.target.closest('button');const card=handCard(e.target);
   if(!b&&gridHelpElement(e.target)){clearSynergyPreview();openGridHelp(gridHelpElement(e.target));return;}
   if(!b&&card){if(e.pointerType!=='mouse'){if(synergyPreviewCard===card&&synergyPreviewMode==='tap')clearSynergyPreview();else showSynergyPreview(card,'tap');}return;}
-  hideGridHelp();clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
+  hideGridHelp();clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.dataset?.ui==='upgrade-preview'){toggleUpgradePreview(b);return;}if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
 case 'gear_service_prompt':{const i=item(attrs.item);dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>This permanently removes the selected equipment from your inventory.</p>'+action('Confirm','shop',attrs);localize(dc);dlg.showModal();break;}
 case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'regular_journey':switchJourneySlot(false);break;case 'open_tutorial':if(inTutorialSlot&&state){view='game';render();}else switchJourneySlot(true);break;case 'new_tutorial_prompt':tutorialPrompt(true);break;case 'restart_lesson_prompt':tutorialPrompt(false);break;case 'guide_locate':locateGuidedAction();break;case 'resume_journey':if(state){view='game';render();}break;case 'new':if(!state)newGame('#seed');else newPrompt();break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'view_pile':openPile(d.pile);break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;default:send(type,attrs);}});
 function updateCollection(){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;localize(temp);$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}

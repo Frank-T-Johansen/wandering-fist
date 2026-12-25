@@ -210,3 +210,12 @@ for(const code of codes.slice(1)){
     }
 }
 console.log('Localized contextual combat-grid help, preview summaries and pile text passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Preview upgrade','Hover or tap to highlight the upgrade.']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+}
+i18n.set('en');
+console.log('Localized upgrade preview controls passed.');

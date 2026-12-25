@@ -28,7 +28,7 @@ Choose **Layout: Auto / Portrait / Standard** in the header (inside Menu on
 a phone). Auto selects Portrait for portrait-shaped viewports no wider than
 600 CSS pixels and returns to Standard when the viewport becomes wider or
 landscape. Manual selections persist in this browser and override Auto.
-Standard retains the earlier responsive desktop layout. The portrait mode can
+Standard retains the earlier responsive desktop layout. Journey, Equipment and My deck are visible even when the portrait Menu is closed. In compact portrait combat, Equipment remains visible and My deck is in Menu. The portrait mode can
 also be previewed on a desktop without changing your journey.
 
 Portrait combat uses a sticky, compact planning board above the horizontally
@@ -108,7 +108,7 @@ or server-side translation service are required. Translation checks:
 
 ## Guided tutorial
 
-First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tutorial** dismisses the entire tour. The About page has **Reset tutorial**, which restarts the hints without altering the saved journey. Progress is stored in a separate, one-year first-party cookie, not in the game save; when cookies are disabled, hints are remembered for the current page only. The shop tour points to Leave shop and introduces armor upgrades when you have equipment that can be improved at the current shop. If new gear is received for an occupied slot, a one-time hint points to Equipment (or Menu in portrait layout); another points to the Equip button for an unequipped piece on the equipment page.
+First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tutorial** dismisses the entire tour. The About page has **Reset tutorial**, which restarts the hints without altering the saved journey. Progress is stored in a separate, one-year first-party cookie, not in the game save; when cookies are disabled, hints are remembered for the current page only. The shop tour points to Leave shop and introduces armor upgrades when you have equipment that can be improved at the current shop. If new gear is received for an occupied slot, a one-time hint points directly to Equipment; another points to the Equip button for an unequipped piece on the equipment page.
 
 ## Architecture
 
@@ -623,3 +623,9 @@ The standard production command and combat/ranking rules are unchanged.
 - Shop upgrade and forget services now use the same detailed card renderer as
   encounter rewards; prices, eligibility and upgrade rules are unchanged.
 - Authored lessons and labels are localized in all supported languages.
+
+### v0.4.39 — visible upgrade differences and equipment navigation
+
+- Hover over Preview upgrade (or the Upgrade this card action) to see the exact new numbers, energy cost, target bonus or synergy/stance cells highlighted on the card. On touch screens, tap the preview label to turn it on or off. Keyboard users can activate the same button. On an upgraded card, its improved values are highlighted without applying the upgrade again.
+- Full technique cards share the preview in the deck, shop, reward, reference and card-details views; the compact combat hand still shows actual playable values only. A preview never spends gold, changes a card or sends a server action.
+- Equipment is a visible top-level mobile tab between Journey and My deck; the compact combat header prioritizes Equipment over My deck. No game balance or ranking rules change.

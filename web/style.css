@@ -396,7 +396,10 @@ html[data-layout="portrait"] .brand h1{font-size:1.22rem;overflow-wrap:anywhere}
 html[data-layout="portrait"] #menu-toggle{display:block;min-width:60px}
 html[data-layout="portrait"] #main-nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
 html[data-layout="portrait"] #main-nav>*{min-width:0;max-width:100%}
-html[data-layout="portrait"] .masthead:not([data-menu-open="true"]) #main-nav>:not([data-view="game"]):not([data-view="deck"]){display:none}
+html[data-layout="portrait"] .masthead:not([data-menu-open="true"]) #main-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+html[data-layout="portrait"] .masthead:not([data-menu-open="true"]) #main-nav>.nav{font-size:.84rem;padding-inline:.25rem}
+
+html[data-layout="portrait"] .masthead:not([data-menu-open="true"]) #main-nav>:not([data-view="game"]):not([data-view="gear"]):not([data-view="deck"]){display:none}
 html[data-layout="portrait"] :is(button,select){min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 html[data-layout="portrait"] :is(input:not([type="range"]),select){font-size:16px;min-width:0;max-width:100%;min-height:44px}
 html[data-layout="portrait"] .nav{font-size:.87rem;padding:.4rem .55rem}
@@ -549,7 +552,7 @@ html[data-layout="portrait"] #hint-content{margin:.2rem 0 .75rem;font-size:1rem}
 html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]){grid-template-columns:minmax(0,1fr) auto auto}
 html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]) #menu-toggle{grid-column:3;grid-row:1}
 html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]) #main-nav{grid-column:2;grid-row:1;display:block}
-html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]) #main-nav>[data-view="game"]{display:none}
+html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]) #main-nav>:is([data-view="game"],[data-view="deck"]){display:none}
 html[data-layout="portrait"] .combat-view #stats .stat:nth-child(n+5){flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:.15rem .3rem;background:none;border:0;padding:.08rem .15rem}
 html[data-layout="portrait"] .combat-view #stats .stat:nth-child(n+5) strong{font-size:.76rem}
 html[data-layout="portrait"] .combat-view #stats .stat:nth-child(n+5) small{font-size:.65rem}
@@ -639,3 +642,26 @@ button.guided-action{outline:3px solid var(--focus);outline-offset:1px}
 html[data-layout="portrait"] #dialog:has(.service-card-collection){width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
 html[data-layout="portrait"] .guided-lesson{font-size:.86rem;scroll-margin-top:5rem}
 html[data-layout="portrait"] .guided-controls button{min-height:44px}
+
+/* Upgrade preview: gold is distinct from the existing attack, defense and
+   synergy colors. The usual grid and its current values do not change until
+   the player hovers the upgrade control or toggles the local preview. */
+.ability .upgrade-preview-trigger{display:block;width:100%;min-height:0;text-align:left;background:none;color:var(--gold);border:0;border-radius:3px;padding:.15rem 0;font:inherit;font-weight:650;text-decoration:underline dotted;text-underline-offset:2px;overflow-wrap:anywhere}
+.ability .upgrade-preview-trigger:hover:not(:disabled){background:var(--wash-hover);transform:none}
+.ability .upgrade-preview-trigger[aria-pressed="true"]{text-decoration:underline;color:var(--ink)}
+.ability .upgrade-before{display:var(--upgrade-before,inline)}
+.ability .upgrade-after{display:var(--upgrade-after,none);font-weight:800}
+.ability .upgrade-change{outline:var(--upgrade-outline,none);outline-offset:-2px}
+.ability .upgrade-change .upgrade-after{color:var(--button-ink);background:var(--gold-fill);border-radius:2px;padding:0 .12em}
+.ability .cell.upgrade-change .upgrade-after{width:100%;height:100%;display:var(--upgrade-after-cell,none);justify-content:center;align-items:center;line-height:1}
+.ability .cell.upgrade-change .upgrade-after u{display:inline;text-underline-offset:2px}
+.ability .mechanic.upgrade-change,.ability .base-cost.upgrade-change{outline-offset:1px;border-radius:2px}
+.ability[data-upgrade-preview-open="true"]{
+  --upgrade-before:none;--upgrade-after:inline;--upgrade-after-cell:flex;--upgrade-outline:2px solid var(--gold)
+}
+@media(hover:hover) and (pointer:fine){
+  .ability:has(.upgrade-preview-trigger:hover,.upgrade-confirm:hover:not(:disabled)){
+    --upgrade-before:none;--upgrade-after:inline;--upgrade-after-cell:flex;--upgrade-outline:2px solid var(--gold)
+  }
+}
+html[data-layout="portrait"] .ability .upgrade-preview-trigger{min-height:44px;padding:.3rem .15rem}

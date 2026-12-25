@@ -890,3 +890,16 @@ When changing card or encounter balance, rerun the guided replay test. If a
 scripted exercise no longer works, adjust the authored hand and sequence. If
 old tutorial checkpoints are no longer compatible, increment tutorialVersion
 and allow learners to restart the tutorial; do not invalidate ranked saves.
+
+## v0.4.39 — upgrade previews and equipment navigation
+
+- The offline frontend regression covers all eight upgrade kinds, including
+  discounted energy, already upgraded copies, and a local touch toggle that
+  must not send any action or mutate an ability.
+- Mobile tests check that Equipment is available in the collapsed menu, with
+  the compact combat header prioritizing Equipment.
+- Locale tests cover the new preview controls and tutorial instructions.
+- The optional Playwright regression checks mouse hover, tap-to-toggle and
+  the equipment tutorial's target after rotation. Chromium was unavailable
+  in the patch build environment; verify these interactions on the test
+  instance. No server rules or catalogue data changed.

@@ -1171,6 +1171,64 @@ console.log('Synergy preview matches the hypothetical turn transition.');
 }
 console.log('Mock DOM mouse, touch, focus, dismissal and immutable cost checks passed.');
 
+// Every upgrade kind previews only its changed field without changing the
+// actual ability, and already upgraded copies cannot preview a second upgrade.
+{
+    const base={...strike,id:'preview',attack:[0,0,0,0,3,0,0,0,0],
+        defense:zero(),stanceAttack:0,stanceDefense:0,affinity:0,next:0,persistent:0,
+        upgradeCell:4,upgradeAmount:1,upgradeMask:16};
+    const cases=[
+        [{upgradeKind:'attack'},'upgrade-atk','3','4'],
+        [{upgradeKind:'defense'},'upgrade-def','·','1'],
+        [{upgradeKind:'cost',upgradeAmount:-1},'cost','2','1'],
+        [{upgradeKind:'next'},'upgrade-syn','·','●'],
+        [{upgradeKind:'round',next:16},'upgrade-syn','●','●<u>●</u>'],
+        [{category:'stance',upgradeKind:'stance_attack'},'upgrade-atk','·','1'],
+        [{category:'stance',upgradeKind:'stance_defense'},'upgrade-def','·','1'],
+    ];
+    for(const [params,cls,before,after] of cases){
+        const a={...base,...params},original=JSON.stringify(a);
+        t.set({...c,abilities:{preview:a}},s);
+        const html=t.cardHTML(a);
+        assert.match(html,/data-ui="upgrade-preview" aria-pressed="false"/);
+        assert(html.includes(cls)&&html.includes('upgrade-change'),params.upgradeKind);
+        assert(html.includes('<span class="upgrade-before">'+before+'</span><span class="upgrade-after">'+after+'</span>'),params.upgradeKind);
+        assert.equal((html.match(/class="[^"]*upgrade-change[^"]*"/g)||[]).length,1,params.upgradeKind);
+        assert.equal(JSON.stringify(a),original);
+        assert.doesNotMatch(t.cardHTML(a,{compact:true}),/upgrade-change|upgrade-preview-trigger/);
+        assert.doesNotMatch(t.cardHTML(a,{showUpgrade:false}),/upgrade-change|upgrade-preview-trigger/);
+    }
+    const a={...base,upgradeKind:'target_amount',targetRule:'synergy_history',targetAmount:1};
+    const html=t.cardHTML(a);
+    assert.match(html,/class="mechanic upgrade-change"/);
+    assert.match(html,/upgrade-before">Choose any previously offered synergy this round: \+1 attack\.<\/span><span class="upgrade-after">Choose any previously offered synergy this round: \+2 attack\./);
+    const attack={...base,upgradeKind:'attack'};
+    const card={id:1,ability:'preview',upgraded:true};
+    t.set({...c,abilities:{preview:attack}},s);
+    const applied=t.actual(card);
+    assert.equal(applied.attack[4],4);
+    assert.match(t.cardHTML(applied,{card}),/upgrade-before">4<\/span><span class="upgrade-after">4<\/span>/);
+    assert.equal(attack.attack[4],3);
+    const cheap={...base,upgradeKind:'cost',upgradeAmount:-1,affinity:16};
+    const turn={immediate:16,persistent:0,stanceSynergy:0};
+    assert.match(t.cardHTML(cheap,{turn}),/upgrade-before">1<\/span><span class="upgrade-after">0<\/span>/);
+    assert.equal(t.cost(cheap,turn),1);
+    const uiCard={dataset:{}},attrs={};
+    const uiButton={dataset:{ui:'upgrade-preview'},closest:sel=>sel==='.ability'?uiCard:null,setAttribute:(k,v)=>attrs[k]=v};
+    const target={closest:sel=>sel==='button'?uiButton:null};
+    const savedFetch=ctx.fetch;
+    ctx.fetch=()=>{throw Error('upgrade preview must not post an action');};
+    listeners.click({target,pointerType:'touch'});
+    assert.equal(uiCard.dataset.upgradePreviewOpen,'true');
+    assert.equal(attrs['aria-pressed'],'true');
+    listeners.click({target,pointerType:'touch'});
+    assert.equal(uiCard.dataset.upgradePreviewOpen,'false');
+    assert.equal(attrs['aria-pressed'],'false');
+    ctx.fetch=savedFetch;
+    t.set(c,s);
+}
+console.log('All eight upgrade previews, unchanged actual values, already upgraded copies and local touch toggle passed.');
+
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
 
 // The first nonempty symbol, not merely the rendered grid, gates its tutorial.

@@ -131,3 +131,11 @@ m.t.setLayoutPreference('standard');
 assert.equal(m.t.captureHandPosition(old),null);
 assert.deepEqual(m.requests,[]);
 console.log('Compact four-grid plan: enemy stance/armor, projected hits by zone, distinct active synergy, and same-fight vertical scroll restoration passed.');
+
+// Equipment is directly accessible outside the menu. Only the compact combat
+// header moves Journey and My deck back into the expandable menu.
+assert.match(html,/data-view="game"[^>]*>Journey<\/button><button data-view="gear"[^>]*>Equipment<\/button><button data-view="deck"/);
+assert.ok(css.includes('#main-nav{grid-template-columns:repeat(3,minmax(0,1fr))}'));
+assert.ok(css.includes('#main-nav>:not([data-view="game"]):not([data-view="gear"]):not([data-view="deck"]){display:none}'));
+assert.ok(css.includes('#main-nav>:is([data-view="game"],[data-view="deck"]){display:none}'));
+console.log('Equipment navigation visible in the collapsed mobile header.');

@@ -159,7 +159,16 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(posts.length,2);
         // Tutorial doesn't interfere with the existing technique Info dialog.
         await page.locator('[data-action="card_details"]').first().click();
-        await page.locator('#dialog[open]').waitFor();await page.keyboard.press('Escape');await none();
+        await page.locator('#dialog[open]').waitFor();
+        const preview=page.locator('#dialog .upgrade-preview-trigger');
+        const changed=page.locator('#dialog .upgrade-change').first();
+        assert.equal(await changed.locator('.upgrade-after').isVisible(),false);
+        await preview.hover();
+        assert.equal(await changed.locator('.upgrade-after').isVisible(),true);
+        assert.equal(await changed.locator('.upgrade-before').isVisible(),false);
+        await page.locator('#dialog .ability h3').hover();
+        assert.equal(await changed.locator('.upgrade-after').isVisible(),false);
+        await page.keyboard.press('Escape');await none();
         await page.locator('[data-view="home"]').click();
         await page.locator('.home-screen').waitFor();await none();assert.equal(posts.length,2);
         await page.locator('[data-action="new_prompt"]').click();await page.locator('#dialog[open]').waitFor();
@@ -217,6 +226,8 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
         assert.equal(await menu.getAttribute('aria-expanded'),'false');
         assert.equal(await layout.isVisible(),false);
+        assert.equal(await mobile.locator('[data-view="gear"]').isVisible(),true);
+        assert.equal(await mobile.locator('[data-view="deck"]').isVisible(),false);
         // Real touch: tap the card body to preview, tap again to dismiss.
         const touchSource=hand.locator('[data-hand-card="1"]'),touchTarget=hand.locator('[data-hand-card="2"]');
         const beforePreviewPosts=posts.length;
@@ -329,6 +340,18 @@ const server=http.createServer(async(req,res)=>{
             assert.equal(palette.bg,background);
         }
         await checkPalette('light','rgb(22, 71, 96)','rgb(195, 217, 230)');
+        const deckPreview=mobile.locator('.collection>.ability').first();
+        const upgradeToggle=deckPreview.locator('.upgrade-preview-trigger');
+        const upgradeAfter=deckPreview.locator('.upgrade-change .upgrade-after').first();
+        assert.equal(await upgradeAfter.isVisible(),false);
+        await upgradeToggle.tap();
+        assert.equal(await upgradeAfter.isVisible(),true);
+        assert.equal(await upgradeToggle.getAttribute('aria-pressed'),'true');
+        await upgradeToggle.tap();
+        assert.equal(await upgradeAfter.isVisible(),false);
+        assert.equal(await upgradeToggle.getAttribute('aria-pressed'),'false');
+        assert.equal(await mobile.locator('[data-view="gear"]').isVisible(),true);
+        assert.equal(await mobile.locator('[data-view="deck"]').isVisible(),true);
         if(process.env.LIGHT_THEME_SCREENSHOT)await mobile.screenshot({path:process.env.LIGHT_THEME_SCREENSHOT});
         await menu.tap();await mobile.locator('#theme-toggle').tap();
         await checkPalette('dark','rgb(224, 244, 255)','rgb(40, 70, 84)');
@@ -337,7 +360,7 @@ const server=http.createServer(async(req,res)=>{
         await mobile.locator('#theme-toggle').tap();
         await checkPalette('light','rgb(22, 71, 96)','rgb(195, 217, 230)');
         if(await menu.getAttribute('aria-expanded')==='true')await menu.tap();
-        await menu.tap();await mobile.locator('[data-view="gear"]').tap();
+        await mobile.locator('[data-view="gear"]').tap();
         assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         state=travel;await mobile.reload();await mobile.locator('[data-action="resume_journey"]').tap();
         const roads=await mobile.locator('.roads>.road').evaluateAll(xs=>xs.map(e=>e.getBoundingClientRect().x));
@@ -385,21 +408,20 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0);
         assert.equal(posts.length,5,'new tutorial hints do not post actions');
         // Buy a second item in the occupied boots slot. The acquisition hint
-        // appears immediately, pointing at Menu on mobile; rotation reanchors it.
+        // appears immediately, pointing at Equipment; rotation reanchors it.
         state={...state,gold:10,shop:{...state.shop,profile:'roadside',item:spareGear.id,used:[]}};
         await visitShop();
         assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0);
         await shopper.locator('[data-action="shop"][data-choice="item"][data-item="spare_boots"]').tap();
         await shopper.locator('#tutorial-dialog[open]').waitFor();
         assert.equal(await shopper.locator('#tutorial-title').textContent(),'Equipment not automatically equipped');
-        assert.equal(await shopper.locator('#menu-toggle.tutorial-focus').count(),1);
+        assert.equal(await shopper.locator('#main-nav [data-view="gear"].tutorial-focus').count(),1);
         await shopper.setViewportSize({width:844,height:390});
         await shopper.locator('#main-nav [data-view="gear"].tutorial-focus').waitFor();
         await shopper.setViewportSize({width:390,height:844});
-        await shopper.locator('#menu-toggle.tutorial-focus').waitFor();
-        await shopHint('Equipment not automatically equipped','#menu-toggle');
+        await shopper.locator('#main-nav [data-view="gear"].tutorial-focus').waitFor();
+        await shopHint('Equipment not automatically equipped','#main-nav [data-view="gear"]');
         assert.equal(posts.length,6,'the acquisition hint does not post an action');
-        await shopper.locator('#menu-toggle').tap();
         await shopper.locator('[data-view="gear"]').tap();
         await shopper.locator('#tutorial-dialog[open]').waitFor();
         assert.equal(await shopper.locator('#tutorial-title').textContent(),'Wear your equipment');

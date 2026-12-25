@@ -807,3 +807,10 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   journeys without losing earned points or complete statistics.
 - Frontend regressions check updated displayed base and objective points,
   the new 200-point final reward, and unchanged historical results.
+
+## v0.4.34 — synergy preview and tutorial wording
+
+- `node tests/frontend-unit.js`: hypothetical replacement of immediate and stance synergy, accumulated round synergy, duplicate zones, zero-cost clamping, and unchanged actual turn state.
+- `node tests/tutorial-unit.js`: short contextual synergy topics; additional topics appear only when the relevant card is present, and acknowledged topics remain one-time.
+- `CHROMIUM_PATH=/usr/bin/chromium node tests/tutorial-browser.js`: hover/tap preview, actual Play cost unchanged, dismissal and no API request from previews.
+- `node tests/i18n-unit.js` and `python3 tests/locale-catalog.py`: all nine languages, including loss/draw and tutorial strings.

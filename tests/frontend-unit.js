@@ -10,7 +10,7 @@ const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}
 const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,synergyPreview,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 assert.equal(vm.runInContext("view",ctx),"home");
 vm.runInContext("view='game';",ctx);
@@ -62,13 +62,13 @@ assert.doesNotMatch(t.travel(),/Unavailable during a forced challenge/);
     assert.match(bribeHtml,/-1 Face · Recover 1 vitality/);
     assert.match(bribeHtml,/The guards look the other way while you pass by/);
     assert.match(t.roadCard(bribe,true),/The guards look the other way while you pass by/);
-    assert.doesNotMatch(t.roadCard(bribe,true).split('Bribe the officials')[1],/Non-win:|Win:|Or spare the guards/);
-    assert.doesNotMatch(bribeHtml,/Non-win:|Win:|Or spare the guards/);
+    assert.doesNotMatch(t.roadCard(bribe,true).split('Bribe the officials')[1],/Loss or draw:|Win:|Or spare the guards/);
+    assert.doesNotMatch(bribeHtml,/Loss or draw:|Win:|Or spare the guards/);
     altState.face=6;altState.gold=2;
     const mealHtml=t.roadCard(robbers).split('Share a meal with the bandits')[1];
     assert.match(mealHtml,/Requires 2 gold or less/);
     assert.match(mealHtml,/Recover 2 vitality/);
-    assert.doesNotMatch(mealHtml,/Non-win:|Win:|Knockout ends your journey/);
+    assert.doesNotMatch(mealHtml,/Loss or draw:|Win:|Knockout ends your journey/);
     altState.gold=3;
     assert.match(t.roadCard(robbers),/Locked · Requires 2 gold or less/);
     assert.match(t.roadCard(robbers),/data-choice="b"\s+disabled/);
@@ -922,7 +922,7 @@ function testCutpurseSurrenderUI(){
     assert.doesNotMatch(standard,/<p class="effect(?: loss)?">[^<]*(?:knock out the opponent|Knockout ends your journey)/i);
     const county=t.roadCard({...cutpurse,id:'county',name:'County Patrol',mercy:true,opponentYields:false},true);
     assert.doesNotMatch(county,/Or spare the guards|Knockout ends your journey/);
-    assert.match(county,/Win:.*Non-win:/);
+    assert.match(county,/Win:.*Loss or draw:/);
     assert.doesNotMatch(standard,/opponent surrenders/);
     const f={encounter:cutpurse.id,round:3,enemyVitality:5,player:{energy:3,attack:zero(),defense:zero(),played:[]},enemy:{attack:zero(),defense:zero(),played:[]},hand:[],drawCount:0,discardCount:0,fightType:'lethal'};
     t.set(catalogue,{...base,phase:'combat',combat:f});
@@ -1006,4 +1006,75 @@ testCutpurseSurrenderUI();
 testEncounterMessageScopeUI();
 testThemes();
 testArtwork();
+
+// Hypothetical discounts mirror Turn.play: replace immediate, accumulate
+// persistent, replace stance only when playing a stance. No mutations.
+{
+    const turn={energy:4,immediate:1,persistent:2,stanceSynergy:4,history:511};
+    const source={category:'guard',next:8,persistent:16};
+    const result=(a,b)=>JSON.parse(JSON.stringify(t.synergyPreview(a,turn,b)));
+    assert.deepEqual(result(source,{cost:3,affinity:1|8|16}),{before:2,after:1,gained:24,lost:1});
+    assert.deepEqual(result(source,{cost:3,affinity:2|4}),{before:1,after:1,gained:0,lost:0});
+    assert.deepEqual(result(source,{cost:1,affinity:2|16}),{before:0,after:0,gained:16,lost:0});
+    assert.deepEqual(result({...source,category:'stance',stanceSynergy:32},{cost:2,affinity:4|32}),{before:1,after:1,gained:32,lost:4});
+    assert.deepEqual(result({category:'guard',next:0,persistent:0},{cost:2,affinity:1}),{before:1,after:2,gained:0,lost:1});
+    assert.deepEqual(result({category:'guard',next:2,persistent:2},{cost:3,affinity:2}),{before:2,after:2,gained:0,lost:0});
+    assert.deepEqual(turn,{energy:4,immediate:1,persistent:2,stanceSynergy:4,history:511});
+}
+console.log('Synergy preview matches the hypothetical turn transition.');
+
+// Delegated interactions can run on a mock DOM without Chromium: preview
+// must not submit a turn, change the actual cost or survive a state change.
+{
+    const cls=()=>{const set=new Set();return {add:(...v)=>v.forEach(x=>set.add(x)),remove:(...v)=>v.forEach(x=>set.delete(x)),contains:v=>set.has(v)};};
+    function handEl(id){
+        const cells=Array.from({length:9},()=>({classList:cls()}));
+        const badge={hidden:true,textContent:'',setAttribute(k,v){this[k]=v;},removeAttribute(k){delete this[k];}};
+        const el={dataset:{handCard:String(id)},classList:cls(),cells,badge,
+            querySelectorAll(){return cells;},querySelector(){return badge;},
+            closest(s){return s.startsWith('.hand')?this:null;},matches(){return true;}};
+        return el;
+    }
+    const source=handEl(1),beneficiary=handEl(2),loser=handEl(3),elements=[source,beneficiary,loser];
+    const outside={closest(){return null;}};
+    const cards=[{id:1,ability:'source'},{id:2,ability:'gain'},{id:3,ability:'lose'}];
+    const turn={energy:4,immediate:1,persistent:0,stanceSynergy:0,history:0};
+    const run={...s,phase:'combat',combat:{hand:cards,player:turn}};
+    t.set({...c,abilities:{source:{...strike,affinity:0,next:2},gain:{...strike,affinity:2},lose:{...strike,affinity:1}}},run);
+    vm.runInContext("view='game';busy=false;recovering=false;",ctx);
+    appElement.querySelectorAll=()=>elements;
+    listeners.pointerover({pointerType:'mouse',target:source,relatedTarget:outside});
+    assert(source.classList.contains('preview-source'));
+    assert(beneficiary.classList.contains('preview-benefit'));
+    assert(beneficiary.cells[1].classList.contains('preview-gain'));
+    assert.equal(beneficiary.badge.textContent,'2 → 1');
+    assert(loser.classList.contains('preview-loss'));
+    assert(loser.cells[0].classList.contains('preview-lost'));
+    assert.equal(loser.badge.textContent,'1 → 2');
+    assert.equal(t.cost(t.actual(cards[1]),turn),2);
+    listeners.pointerout({pointerType:'mouse',target:source,relatedTarget:outside});
+    assert(!source.classList.contains('preview-source')&&beneficiary.badge.hidden);
+    listeners.click({pointerType:'touch',target:source});
+    assert(source.classList.contains('preview-source'));
+    listeners.click({pointerType:'touch',target:source});
+    assert(!source.classList.contains('preview-source'));
+    listeners.click({pointerType:'touch',target:source});
+    listeners.click({pointerType:'touch',target:beneficiary});
+    assert(!source.classList.contains('preview-source')&&beneficiary.classList.contains('preview-source'));
+    listeners.keydown({key:'Escape',target:beneficiary});
+    assert(!beneficiary.classList.contains('preview-source'));
+    listeners.focusin({target:source});
+    assert(source.classList.contains('preview-source'));
+    listeners.focusout({target:source,relatedTarget:outside});
+    assert(!source.classList.contains('preview-source'));
+    turn.energy=0;
+    listeners.click({pointerType:'touch',target:source});
+    assert(!source.classList.contains('preview-source'),'unplayable source is not previewed');
+    turn.energy=4;
+    assert.equal(turn.immediate,1);
+    delete appElement.querySelectorAll;
+    t.set(c,s);
+}
+console.log('Mock DOM mouse, touch, focus, dismissal and immutable cost checks passed.');
+
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

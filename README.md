@@ -556,3 +556,9 @@ published scores are preserved. Previous ranked scores are moved to
 the legacy section of the high-score table. New random journeys qualify
 for the updated rankings. No changes to encounter rewards, combat difficulty,
 availability requirements, or journey length.
+
+### v0.4.34 — readable synergy previews
+
+- Hover over a playable combat card (or tap its body on a phone) to preview the matching affinity squares and other cards' next energy costs. Dashed outlines distinguish hypothetical changes from active discounts. Playing, undoing or leaving the hand clears the preview.
+- Split synergy tutorial explanations into short, contextual topics; advanced round-long and history-based techniques are explained when relevant cards appear.
+- Encounter penalties are labeled **Loss or draw** instead of **Non-win**. All nine supported languages are updated. Combat and ranking rules are unchanged.

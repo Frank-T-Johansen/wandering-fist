@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),http=require('node:http');
 const fs=require('node:fs'),path=require('node:path');
 const zero=()=>Array(9).fill(0);
-const strike={id:'punch',name:'Straight Punch',category:'strike',rarity:'starter',cost:2,attack:[0,0,0,0,5,0,0,0,0],defense:zero(),affinity:16,next:2,persistent:0,targetRule:'fixed',upgradeKind:'attack',upgradeCell:4,upgradeAmount:1,flavor:'Direct punch.',tags:['fist']};
+const strike={id:'punch',name:'Straight Punch',category:'strike',rarity:'starter',cost:2,attack:[0,0,0,0,5,0,0,0,0],defense:zero(),affinity:16,next:16,persistent:0,targetRule:'fixed',upgradeKind:'attack',upgradeCell:4,upgradeAmount:1,flavor:'Direct punch.',tags:['fist']};
 const guard={...strike,id:'guard',name:'Basic Guard',category:'guard',attack:zero(),defense:[0,0,0,0,5,0,0,0,0],next:16,affinity:0};
 const stance={...strike,id:'stance',name:'Crane Watch Stance',category:'stance',rarity:'common',attack:zero(),stanceSynergy:2,stanceDefense:2,upgradeKind:'stance_defense',upgradeMask:1};
 const road={id:'watch',name:'Village Watch',kind:'combat',chapter:'1',aLabel:'Fight the watch',aCost:0,aFace:{},aEffects:'gold:3',aPoints:2,loss:'face:-1',description:'Choose wisely.',fightType:'duel',opponent:'Watchman',vitality:14,roundLimit:4,forcedFace:{max:3}};
@@ -119,7 +119,7 @@ const server=http.createServer(async(req,res)=>{
         for(const name of ['Begin your journey','Your resources','Choose your road','Duels','Forced challenge'])await acknowledge(name);
         await none();assert.equal(posts.length,1);
         await page.locator('[data-action="encounter"][data-encounter="watch"]').click();
-        for(const name of ['Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
+        for(const name of ['Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Preview synergies','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,2);
         await languages.selectOption('es');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Viaje');
@@ -127,6 +127,18 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(posts.length,2);
         await languages.selectOption('en');
         assert.match(await page.locator('.hand').textContent(),/Straight Punch/);
+        // Desktop hover (and keyboard focus) preview the next cost without posting or playing.
+        const sourceCard=page.locator('[data-hand-card="1"]'),targetCard=page.locator('[data-hand-card="2"]');
+        await sourceCard.locator('h3').hover();
+        assert.equal(await targetCard.locator('.preview-cost').textContent(),'2 → 1');
+        assert.equal(await targetCard.locator('.preview-gain').count(),1);
+        assert.equal(await targetCard.locator('.cost').textContent(),'2');
+        assert.equal(await targetCard.locator('[data-action="play"]').textContent(),'Play · 2E');
+        await page.locator('.hand-heading').hover();
+        assert.equal(await page.locator('.preview-source').count(),0);
+        await sourceCard.focus();await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.preview-source').count(),0);
+        assert.equal(posts.length,2);
         // Tutorial doesn't interfere with the existing technique Info dialog.
         await page.locator('[data-action="card_details"]').first().click();
         await page.locator('#dialog[open]').waitFor();await page.keyboard.press('Escape');await none();
@@ -157,7 +169,7 @@ const server=http.createServer(async(req,res)=>{
         await page.keyboard.press('Escape');await none();
         await page.locator('#menu-toggle').click();
         await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
-        for(const name of ['Your resources','Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
+        for(const name of ['Your resources','Read your opponent','Read a technique','Zone abbreviations','Build a sequence','Preview synergies','Manage energy','Draw and discard piles','Combat stances','Gear armor','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,3);
         // Cookie-blocked browsers can still dismiss and skip within one page.
         const blocked=await browser.newContext({locale:'en-US'});
@@ -187,6 +199,22 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
         assert.equal(await menu.getAttribute('aria-expanded'),'false');
         assert.equal(await layout.isVisible(),false);
+        // Real touch: tap the card body to preview, tap again to dismiss.
+        const touchSource=hand.locator('[data-hand-card="1"]'),touchTarget=hand.locator('[data-hand-card="2"]');
+        const beforePreviewPosts=posts.length;
+        await touchSource.locator('h3').tap();
+        assert.equal(await touchTarget.locator('.preview-cost').textContent(),'2 → 1');
+        assert.equal(await hand.locator('.preview-benefit').count(),5);
+        assert.equal(await touchTarget.locator('.cost').textContent(),'2');
+        await touchSource.locator('h3').tap();
+        assert.equal(await hand.locator('.preview-source').count(),0);
+        await touchSource.locator('h3').tap();
+        await touchTarget.locator('h3').tap();
+        assert.equal(await touchTarget.evaluate(el=>el.classList.contains('preview-source')),true);
+        await mobile.locator('.hand-heading').tap();
+        assert.equal(await hand.locator('.preview-source').count(),0);
+        assert.equal(posts.length,beforePreviewPosts);
+
         for(const width of [320,375,390,430]){
             await mobile.setViewportSize({width,height:800});
             assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');

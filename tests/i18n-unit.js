@@ -183,3 +183,12 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized compact combat planning controls passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const phrase of ['Loss or draw: -1 Face','Preview synergies','Preview synergies for Straight Punch','Preview: 2 → 1 energy','Round-long synergy','Synergy history']){
+        assert.notEqual(t(phrase),phrase,code+' '+phrase);
+    }
+}
+i18n.set('en');
+console.log('Localized loss/draw and synergy preview labels passed.');

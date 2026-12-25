@@ -580,3 +580,20 @@ html[data-layout="portrait"] .combat-screen :is(.hand,.fighter,.combat-status){s
   html[data-layout="portrait"] .combat-screen .combat-plan{position:static}
   html[data-layout="portrait"]:has(.combat-view){scroll-padding-block:0}
 }
+
+/* Hypothetical synergy matches are dashed, unlike the solid gold active matches.
+   Keep actual costs and Play labels intact, reserving a single small preview line. */
+.combat-card[data-hand-card]{cursor:pointer}
+.combat-card[data-hand-card]:focus-visible,.combat-card.preview-source{outline:2px solid var(--focus);outline-offset:-2px}
+.combat-card .card-costs{position:relative;min-width:30px;text-align:center;padding-bottom:1.05em}
+.combat-card .base-cost,.combat-card .preview-cost{position:absolute;top:auto;bottom:0;right:0;white-space:nowrap;font-size:.7rem;line-height:1.2}
+.combat-card .preview-cost{font-weight:750;background:var(--panel);border-radius:3px;padding:0 .12rem}
+.combat-card .preview-cost[hidden]{display:none}
+.combat-card.preview-benefit .base-cost,.combat-card.preview-loss .base-cost{visibility:hidden}
+.combat-card.preview-benefit{outline:2px dashed var(--green);outline-offset:-2px}
+.combat-card.preview-loss{outline:2px dashed var(--danger-text);outline-offset:-2px}
+.combat-card.preview-benefit .preview-cost{color:var(--green)}
+.combat-card.preview-loss .preview-cost{color:var(--danger-text)}
+.combat-card.preview-changed{opacity:1}
+.combat-card .cell.preview-gain{outline:2px dashed var(--green);outline-offset:-2px}
+.combat-card .cell.preview-lost{outline:2px dashed var(--danger-text);outline-offset:-2px}

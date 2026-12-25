@@ -94,7 +94,7 @@ or server-side translation service are required. Translation checks:
 
 ## Guided tutorial
 
-First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tutorial** dismisses the entire tour. The About page has **Reset tutorial**, which restarts the hints without altering the saved journey. Progress is stored in a separate, one-year first-party cookie, not in the game save; when cookies are disabled, hints are remembered for the current page only. The shop tour points to Leave shop and introduces armor refinement when you have equipment that can be improved at the current shop.
+First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tutorial** dismisses the entire tour. The About page has **Reset tutorial**, which restarts the hints without altering the saved journey. Progress is stored in a separate, one-year first-party cookie, not in the game save; when cookies are disabled, hints are remembered for the current page only. The shop tour points to Leave shop and introduces armor upgrades when you have equipment that can be improved at the current shop. If new gear is received for an occupied slot, a one-time hint points to Equipment (or Menu in portrait layout); another points to the Equip button for an unequipped piece on the equipment page.
 
 ## Architecture
 
@@ -486,3 +486,14 @@ rewards, known techniques, named rewards and shop stock rules are unchanged.
   Enemy patterns remain intact; High Chop is improved wherever it is used.
 - New cards use existing ink-wash illustrations and have names and
   descriptions in all nine supported languages.
+
+
+### v0.4.30 — unequipped equipment tutorial
+
+Two new one-time tutorial topics explain why equipment received into an
+occupied slot remains unworn, then highlight the Equip button for the
+newest unequipped item. They work with existing journeys and adjust the
+first pointer for portrait navigation. Gear changes still require an
+explicit player action between fights; scoring and save formats are
+unchanged. Both topics support the existing nine languages and tutorial
+skip/reset cookie.

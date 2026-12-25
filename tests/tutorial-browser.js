@@ -11,7 +11,8 @@ const stance={...strike,id:'stance',name:'Crane Watch Stance',category:'stance',
 const road={id:'watch',name:'Village Watch',kind:'combat',chapter:'1',aLabel:'Fight the watch',aCost:0,aFace:{},aEffects:'gold:3',aPoints:2,loss:'face:-1',description:'Choose wisely.',fightType:'duel',opponent:'Watchman',vitality:14,roundLimit:4,forcedFace:{max:3}};
 const shop={...road,id:'shop',name:'Market',kind:'shop',forcedFace:{},aLabel:'Visit shop',aEffects:'shop:roadside'};
 const gear={id:'boots',name:'Springstep Boots',slot:'boots',rarity:'common',armor:[0,0,0,0,0,0,0,1,0],maxEnergy:1,price:4,description:'Sturdy boots.'};
-const catalog={abilities:{punch:strike,stance,guard},abilityOrder:['punch','stance','guard'],encounters:{watch:road,shop},encounterOrder:['watch','shop'],items:{boots:gear},itemOrder:['boots']};
+const spareGear={...gear,id:'spare_boots',name:'Pilgrim Boots'};
+const catalog={abilities:{punch:strike,stance,guard},abilityOrder:['punch','stance','guard'],encounters:{watch:road,shop},encounterOrder:['watch','shop'],items:{boots:gear,spare_boots:spareGear},itemOrder:['boots','spare_boots']};
 const deck=[{id:1,ability:'punch'},{id:2,ability:'stance'}];
 const travel={phase:'travel',mode:'ranked',revision:1,chapter:1,chapterLength:16,step:0,face:3,gold:10,vitality:20,score:0,deck,roads:['watch','shop'],inventory:['boots'],equipped:{boots:'boots'},log:[],messages:[]};
 const turn={energy:3,attack:zero(),defense:zero(),armor:gear.armor,immediate:0,persistent:0,stanceSynergy:0,stanceAttack:0,stanceDefense:0,history:0,played:[]};
@@ -31,6 +32,11 @@ const server=http.createServer(async(req,res)=>{
             if(a.type==='new')state=travel;
             else if(a.type==='encounter')state=combat;
             else if(a.type==='end_round')state=reward;
+            else if(a.type==='shop'&&a.choice==='item'&&a.item==='spare_boots'){
+                state={...state,revision:state.revision+1,gold:state.gold-spareGear.price,inventory:[...state.inventory,spareGear.id],shop:{...state.shop,used:['item:'+spareGear.id]}};
+            }else if(a.type==='equip'&&a.item==='spare_boots'){
+                state={...state,revision:state.revision+1,equipped:{...state.equipped,boots:spareGear.id}};
+            }
             else if(a.type==='play'&&state?.combat?.hand.some(c=>c.id===a.card&&c.ability==='guard')){
                 beforeGuard=state;const f=state.combat,p=f.player;
                 state={...state,revision:state.revision+1,combat:{...f,hand:f.hand.filter(c=>c.id!==a.card),player:{...p,energy:p.energy-guard.cost,defense:guard.defense,immediate:guard.next,played:[{card:{id:a.card,ability:'guard'},cost:guard.cost}]}}};
@@ -314,6 +320,32 @@ const server=http.createServer(async(req,res)=>{
         await visitShop();
         assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0);
         assert.equal(posts.length,5,'new tutorial hints do not post actions');
+        // Buy a second item in the occupied boots slot. The acquisition hint
+        // appears immediately, pointing at Menu on mobile; rotation reanchors it.
+        state={...state,gold:10,shop:{...state.shop,profile:'roadside',item:spareGear.id,used:[]}};
+        await visitShop();
+        assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0);
+        await shopper.locator('[data-action="shop"][data-choice="item"][data-item="spare_boots"]').tap();
+        await shopper.locator('#tutorial-dialog[open]').waitFor();
+        assert.equal(await shopper.locator('#tutorial-title').textContent(),'Equipment not automatically equipped');
+        assert.equal(await shopper.locator('#menu-toggle.tutorial-focus').count(),1);
+        await shopper.setViewportSize({width:844,height:390});
+        await shopper.locator('#main-nav [data-view="gear"].tutorial-focus').waitFor();
+        await shopper.setViewportSize({width:390,height:844});
+        await shopper.locator('#menu-toggle.tutorial-focus').waitFor();
+        await shopHint('Equipment not automatically equipped','#menu-toggle');
+        assert.equal(posts.length,6,'the acquisition hint does not post an action');
+        await shopper.locator('#menu-toggle').tap();
+        await shopper.locator('[data-view="gear"]').tap();
+        await shopper.locator('#tutorial-dialog[open]').waitFor();
+        assert.equal(await shopper.locator('#tutorial-title').textContent(),'Wear your equipment');
+        await shopper.locator('#tutorial-ok').tap();
+        await shopHint('Equip your new armor','[data-action="equip"][data-item="spare_boots"]');
+        await shopper.locator('[data-action="equip"][data-item="spare_boots"]').tap();
+        await shopper.locator('.gear-slot .gear-card h3').filter({hasText:'Pilgrim Boots'}).waitFor();
+        assert.equal(posts.length,7,'only purchase and explicit equip post actions');
+        await visitShop();
+        assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0,'both topics are remembered after the swap and reload');
         await shopping.close();
         assert.deepEqual(errors,[]);
         console.log('Tutorial browser tests passed: one-at-a-time, persisted acknowledgements, skip/reset, no extra game actions, native dialogs, responsive placement, blocked cookies and CSP.');

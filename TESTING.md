@@ -751,3 +751,17 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
 - An exploratory one-round comparison over 1,000 paired six-card hands
   against chapter-one enemy patterns at 3 and 4 energy motivated cheaper
   1-energy side guards. It is not a whole-journey difficulty simulation.
+
+
+## v0.4.30 — equipment tutorial
+
+- Offline tutorial and frontend tests cover empty-slot auto-equipping,
+  acquisition into an occupied slot, the newest spare item, one-time
+  acknowledgements across reloads, the collapsed portrait menu and
+  viewport rotation, and suppression during combat.
+- All 27 tutorial topics are translated in the nine supported languages.
+  Offline frontend, tutorial, localization, music, mobile, catalogue and
+  deployment configuration checks pass.
+- Added a Playwright regression exercising purchase, both hints, rotation,
+  explicit equip and reload. The Chromium executable was unavailable in
+  this workspace, so the optional browser regression could not be run.

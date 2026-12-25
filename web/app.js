@@ -15,7 +15,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.29 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.30 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -77,7 +77,16 @@ function applyLayout(){
   if(next!=='portrait')setMenu(false);
   // A desktop tutorial may be open while the phone rotates into portrait.
   if(next==='portrait'&&tutorialActive?.target?.closest?.('.combat-overview')&&!combatDetailsOpen)tutorialDetailsOpen=true;
-  syncLayoutControls();syncCombatOrder();updateHandHint();placeTutorial();
+  syncLayoutControls();syncCombatOrder();updateHandHint();
+  if(tutorialActive?.step.fallbackTarget){
+    const target=tutorialFallbackTarget(tutorialActive.step,$(tutorialActive.step.target));
+    if(target!==tutorialActive.target&&target?.getClientRects?.().length){
+      tutorialActive.target.classList.remove('tutorial-focus');
+      tutorialActive.target=target;target.classList.add('tutorial-focus');
+      target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    }
+  }
+  placeTutorial();
 }
 function setLayoutPreference(mode,save=true){
   if(!layoutModes.includes(mode))return false;
@@ -319,10 +328,17 @@ function itemCard(i,button='',equipped=false,reference=false){
   return `<article class="ability gear-card ${esc(i.rarity)}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}</div></div>${equipped?'<span class="equipped-mark">Equipped</span>':reference?`<span class="reference-price">${esc(i.price)} gold</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def'})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy}):''}</div><p class="mechanic">${i.renewing?'Renewing armor':'Wear-out armor'}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${button}</article>`;
 }
 function shopGear(sh){const i=item(sh.item);if(!i)return '<p class="muted">No new equipment in stock.</p>';const sold=arr(sh.used).includes('item:'+i.id)||arr(state.inventory).includes(i.id),p=price(i.price);return itemCard(i,action(sold?'Owned':`Buy · ${p} gold`,'shop',{choice:'item',item:i.id},sold||p>state.gold));}
+function equipmentChangeAllowed(){return !!state&&['travel','shop','reward','aftermath'].includes(state.phase)&&!state.combat;}
+// Inventory is appended on acquisition. Use the newest unequipped item in
+// an occupied slot, including after a reload of an existing journey.
+function tutorialUnequippedItem(){
+  const worn=state?.equipped||{};
+  return arr(state?.inventory).map(item).reverse().find(i=>i&&worn[i.slot]&&worn[i.slot]!==i.id);
+}
 function equipment(){
   if(!state)return heading('Equipment','Start a journey to collect equipment.');
-  const worn=state.equipped||{}, owned=arr(state.inventory).map(item).filter(Boolean), other=owned.filter(i=>worn[i.slot]!==i.id), active=gearSlots.map(slot=>item(worn[slot])).filter(Boolean), total=k=>active.reduce((n,i)=>n+(i[k]||0),0), locked=!['travel','shop','reward','aftermath'].includes(state.phase)||!!state.combat;
-  return heading('Equipment',`${active.length}/5 slots equipped`,locked?'Equipment is locked until combat ends.':'Select one owned item per slot. New items fill empty slots automatically.')+`<div class="stats"><div class="stat"><small>Maximum vitality</small><strong>${20+total('maxVitality')}</strong></div><div class="stat"><small>Maximum energy</small><strong>${4+total('maxEnergy')}</strong></div><div class="stat"><small>Energy regenerated</small><strong>${3+total('regenEnergy')}</strong></div><div class="stat"><small>Cards per round</small><strong>${6+total('handSize')}</strong></div><div class="stat"><small>Travel healing</small><strong>+${total('travelHeal')}</strong></div><div class="stat"><small>Combat round healing</small><strong>+${total('roundHeal')}</strong></div></div><div class="gear-slots">${gearSlots.map(slot=>{const i=item(worn[slot]);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?itemCard(i,'',true):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div><h2 class="combat-toolbar">Other equipment</h2><div class="collection">${other.map(i=>itemCard(i,action('Equip','equip',{item:i.id},locked))).join('')||(owned.length?'<p class="empty">No unequipped equipment.</p>':'<p class="empty">No items yet. Visit shops or seek item rewards on the road.</p>')}</div>`;
+  const worn=state.equipped||{}, owned=arr(state.inventory).map(item).filter(Boolean), other=owned.filter(i=>worn[i.slot]!==i.id), active=gearSlots.map(slot=>item(worn[slot])).filter(Boolean), total=k=>active.reduce((n,i)=>n+(i[k]||0),0), locked=!equipmentChangeAllowed(), tutorialItem=locked?null:tutorialUnequippedItem();
+  return heading('Equipment',`${active.length}/5 slots equipped`,locked?'Equipment is locked until combat ends.':'Select one owned item per slot. New items fill empty slots automatically.')+`<div class="stats"><div class="stat"><small>Maximum vitality</small><strong>${20+total('maxVitality')}</strong></div><div class="stat"><small>Maximum energy</small><strong>${4+total('maxEnergy')}</strong></div><div class="stat"><small>Energy regenerated</small><strong>${3+total('regenEnergy')}</strong></div><div class="stat"><small>Cards per round</small><strong>${6+total('handSize')}</strong></div><div class="stat"><small>Travel healing</small><strong>+${total('travelHeal')}</strong></div><div class="stat"><small>Combat round healing</small><strong>+${total('roundHeal')}</strong></div></div><div class="gear-slots">${gearSlots.map(slot=>{const i=item(worn[slot]);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?itemCard(i,'',true):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div><h2 class="combat-toolbar">Other equipment</h2><div class="collection">${other.map(i=>itemCard(i,action('Equip','equip',{item:i.id,...(i.id===tutorialItem?.id?{'tutorial-equip':'true'}:{})},locked))).join('')||(owned.length?'<p class="empty">No unequipped equipment.</p>':'<p class="empty">No items yet. Visit shops or seek item rewards on the road.</p>')}</div>`;
 }
 // Seeded play is optional and never the default CTA. Never replace a saved
 // journey without the separate confirmation dialog.
@@ -603,10 +619,14 @@ const tutorialSteps=[
     title:'Upgrade your armor',text:'At shops offering armor upgrades, improve an owned piece of equipment for gold. The upgrade line shows which zone gains 1 armor. Each item can be upgraded once, and you can use this service once per visit.'},
   {id:'shop-leave',when:()=>tutorialGame('shop'),target:'#app [data-action="shop"][data-choice="leave"]',
     title:'Continue your journey',text:'When you are finished shopping, press Leave shop to continue your journey. You do not need to buy anything.'},
+  {id:'unequipped-item',when:()=>['game','gear'].includes(view)&&equipmentChangeAllowed()&&!!tutorialUnequippedItem(),target:'#main-nav [data-view="gear"]',fallbackTarget:'#menu-toggle',
+    title:'Equipment not automatically equipped',text:'You have received equipment for an already occupied slot. It stays in your inventory and does not replace what you are wearing. Open Equipment (under Menu on phones) to equip it manually.'},
   {id:'deck',when:()=>view==='deck'&&!!state,target:'#app .filters',
     title:'Review your deck',text:'Inspect your techniques, upgrades and tags here. Search or filter without changing your deck. The synergy grids at the bottom show which zones your deck uses and supplies.'},
   {id:'equipment',when:()=>view==='gear'&&!!state,target:'#app .gear-slots',
     title:'Wear your equipment',text:'You can equip one item in each slot between fights. Review armor and magical bonuses, and choose which items to wear. New items automatically fill empty slots.'},
+  {id:'equip-item',when:()=>view==='gear'&&equipmentChangeAllowed()&&!!tutorialUnequippedItem(),target:'#app [data-tutorial-equip]',
+    title:'Equip your new armor',text:'This piece of armor is not equipped. Press Equip to wear it instead of the item in that slot. Your previous equipment stays in your inventory.'},
   {id:'score',when:()=>tutorialGame('finished')&&state.mode==='ranked'&&!state.scoreSubmitted,target:'#app .score-submit',
     title:'Record your score',text:'Enter three letters to publish your score, journey results and statistics. Seeded practice runs are not ranked. Publishing is optional.'},
 ];
@@ -671,6 +691,9 @@ function closeTutorial(){
   if(d?.open)d.close();
   if(tutorialDetailsOpen){tutorialDetailsOpen=false;syncCombatDetails();}
 }
+function tutorialFallbackTarget(step,target){
+  return !target?.getClientRects?.().length&&step.fallbackTarget?$(step.fallbackTarget):target;
+}
 function maybeTutorial(){
   const d=tutorialDialog();
   if(!d||tutorialActive||d.open||dlg.open||$('#hint-dialog')?.open||busy||recovering||!catalog)return;
@@ -678,9 +701,10 @@ function maybeTutorial(){
   if(tutorialProgress.skipped)return;
   for(const step of tutorialSteps){
     if(tutorialProgress.seen.has(step.id)||!step.when())continue;
-    const target=$(step.target);
+    let target=$(step.target);
     // Reveal folded detail targets only for the current tutorial topic.
     if(target&&isPortrait()&&target.closest?.('.combat-overview')&&!combatDetailsOpen){tutorialDetailsOpen=true;syncCombatDetails();}
+    target=tutorialFallbackTarget(step,target);
     if(!target?.getClientRects?.().length){if(tutorialDetailsOpen){tutorialDetailsOpen=false;syncCombatDetails();}continue;}
     tutorialActive={step,target};
     target.classList.add('tutorial-focus');

@@ -30,16 +30,18 @@ const document={
 };
 const ctx=vm.createContext({document,console});
 vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
-globalThis.test={tutorialSteps,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,placeTutorial,readTutorialCookie,
+globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,placeTutorial,readTutorialCookie,
    setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
    setView(v){view=v;},getView(){return view;},getState(){return state;},
+   setGear(phase,inventory,equipped,combat=null){catalog={items:{old:{id:'old',slot:'boots'},newer:{id:'newer',slot:'boots'},helmet:{id:'helmet',slot:'helmet'}}};state={phase,inventory,equipped,combat};},
+   activeTarget(){return tutorialActive?.target;},
    setBusyFlag(v){busy=v;},setRecovering(v){recovering=v;},
    reload(){closeTutorial();tutorialProgress={skipped:false,seen:new Set()};},
    active(){return tutorialActive?.step.id;},
    mockRender(fn){render=fn;},about};
 `,ctx);
 const t=ctx.test,steps=t.tutorialSteps,byID=id=>steps.find(s=>s.id===id);
-assert.equal(steps.length,25);assert.equal(new Set(steps.map(s=>s.id)).size,25);
+assert.equal(steps.length,27);assert.equal(new Set(steps.map(s=>s.id)).size,27);
 assert.match(t.about(),/data-action="reset_tutorial"/);
 t.mockRender(()=>{renderCount++;t.maybeTutorial();});
 function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
@@ -80,11 +82,32 @@ t.reload();see('shop','shop-leave');t.maybeTutorial();active(undefined);
 // show the new hint once. Previously seen topics and the journey are preserved.
 see('shop','shop-refine','shop-leave');t.maybeTutorial();ok('shop-refine');active(undefined);
 t.reload();t.maybeTutorial();active(undefined);
+// Empty-slot auto-equip must not trigger the new hints. A second received
+// item in the same slot triggers the first, even in the middle of a shop visit.
+t.setGear('shop',['old'],{boots:'old'});t.setView('game');see('unequipped-item');t.maybeTutorial();active(undefined);
+t.setGear('shop',['old','helmet'],{boots:'old',helmet:'helmet'});t.maybeTutorial();active(undefined);
+t.setGear('shop',['old','newer','helmet'],{boots:'old',helmet:'helmet'});t.maybeTutorial();active('unequipped-item');
+assert.equal(t.activeTarget(),targetBySelector.get(byID('unequipped-item').target));
+document.documentElement={dataset:{}};
+win.innerWidth=390;win.innerHeight=844;visible=new Set(['#menu-toggle']);t.applyLayout();active('unequipped-item');
+assert.equal(t.activeTarget(),targetBySelector.get('#menu-toggle'));
+win.innerWidth=1440;win.innerHeight=850;see('unequipped-item');t.applyLayout();active('unequipped-item');
+assert.equal(t.activeTarget(),targetBySelector.get(byID('unequipped-item').target));
+t.reload();visible=new Set(['#menu-toggle']);t.maybeTutorial();active('unequipped-item');
+assert.equal(t.activeTarget(),targetBySelector.get('#menu-toggle')); // collapsed mobile navigation
+ok('unequipped-item');active(undefined);
+t.reload();see('unequipped-item');t.maybeTutorial();active(undefined);
+// Do not target a disabled Equip button during combat. On the gear page,
+// wait until equipment can be changed, then point to the actual action.
+t.setView('gear');t.setGear('combat',['old','newer'],{boots:'old'},{});see('equip-item');t.maybeTutorial();active(undefined);
+t.setGear('aftermath',['old','newer'],{boots:'old'});see('equipment','equip-item');t.maybeTutorial();ok('equipment');ok('equip-item');active(undefined);
+t.reload();see('equip-item');t.maybeTutorial();active(undefined);
+t.setGear('aftermath',['old','newer'],{boots:'newer'});t.maybeTutorial();active(undefined);
 t.setView('deck');see('deck');t.maybeTutorial();ok('deck');active(undefined);
-t.setView('gear');see('equipment');t.maybeTutorial();ok('equipment');active(undefined);
+t.setView('gear');see('equipment');t.maybeTutorial();active(undefined);
 t.setPhase('finished',null,'practice');see('score');t.maybeTutorial();active(undefined);
 t.setPhase('finished');t.maybeTutorial();ok('score');active(undefined);
-assert.equal(t.readTutorialCookie().seen.size,25);
+assert.equal(t.readTutorialCookie().seen.size,27);
 // Reset clears only tutorial progress; it doesn't send actions or change the journey.
 t.setPhase('travel');const before=t.getState();t.setView('about');see('resources','roads');
 t.resetTutorial();assert.equal(renderCount,1);assert.equal(t.getView(),'game');assert.equal(t.getState(),before);
@@ -107,7 +130,7 @@ blocked=true;t.reload();t.setPhase('travel');see('welcome');t.maybeTutorial();ok
 t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
 blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
-console.log('Tutorial unit checks passed: 25 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
+console.log('Tutorial unit checks passed: 27 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
 
 
 // A portrait combat tutorial may show the complete overview, but must

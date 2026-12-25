@@ -13,9 +13,19 @@ assert.ok(html.indexOf('/music.js')<html.indexOf('/app.js'));
 assert.match(html,/id="music-toggle"[^>]+aria-pressed="false"/);
 assert.match(app,/music\?\.setScene\(view,state,catalog\)/);
 assert.match(app,/id="music-volume"/);
+assert.match(app,/id="screen-lock-toggle"[^>]+aria-pressed="false"/);
 
 function harness(prefs={},opts={}){
-    const state={requests:[],contexts:[],starts:[],stops:[],gains:[],delayed:new Map(),fail:new Set()};
+    const state={requests:[],contexts:[],starts:[],stops:[],gains:[],delayed:new Map(),fail:new Set(),suspends:0,resumes:0,permissions:0,detectors:[],events:new Map()};
+    const doc={hidden:false,visibilityState:'visible',addEventListener(name,fn){state.events.set(name,fn);}};
+    state.hide=hidden=>{doc.hidden=hidden;doc.visibilityState=hidden?'hidden':'visible';return state.events.get('visibilitychange')();};
+    class Detector{
+        static async requestPermission(){state.permissions++;return opts.permission||'granted';}
+        constructor(){this.screenState='unlocked';this.userState='active';state.detectors.push(this);}
+        addEventListener(name,fn){this.change=fn;}
+        async start(options){this.options=options;if(opts.startFail)throw Error('permission revoked');}
+        report(screen,user='active'){this.screenState=screen;this.userState=user;this.change();}
+    }
     class Param{
         value=1;
         setValueAtTime(v){this.value=v;}
@@ -26,7 +36,8 @@ function harness(prefs={},opts={}){
     }
     class Context{
         constructor(){this.state='suspended';this.destination={};this.currentTime=10;state.contexts.push(this);}
-        async resume(){if(opts.resumeFail)throw Error('gesture unavailable');this.state='running';}
+        async resume(){state.resumes++;if(opts.resumeFail)throw Error('gesture unavailable');this.state='running';}
+        async suspend(){state.suspends++;if(opts.deferSuspend)await new Promise(resolve=>state.finishSuspend=resolve);this.state='suspended';}
         createGain(){const node={gain:new Param(),connect(){},disconnect(){}};state.gains.push(node);return node;}
         createBufferSource(){
             return {connect(){},disconnect(){},start(){state.starts.push({name:this.buffer.name,loop:this.loop});},stop(t){state.stops.push({name:this.buffer.name,t});}};
@@ -35,7 +46,7 @@ function harness(prefs={},opts={}){
     }
     function response(name){return {ok:!state.fail.has(name),async arrayBuffer(){return name;}};}
     const storage={getItem(k){if(opts.blockStorage)throw Error('blocked');return prefs[k]??null;},setItem(k,v){if(opts.blockStorage)throw Error('blocked');prefs[k]=v;}};
-    const ctx=vm.createContext({localStorage:storage,AudioContext:opts.unsupported?undefined:Context,fetch(url){const name=url.split('/').pop().split('.')[0];state.requests.push(name);if(state.delayed.has(name))return new Promise(resolve=>state.delayed.set(name,()=>resolve(response(name))));return Promise.resolve(response(name));}});
+    const ctx=vm.createContext({localStorage:storage,document:doc,AbortController,IdleDetector:opts.idle?Detector:undefined,addEventListener(name,fn){state.events.set(name,fn);},AudioContext:opts.unsupported?undefined:Context,fetch(url){const name=url.split('/').pop().split('.')[0];state.requests.push(name);if(state.delayed.has(name))return new Promise(resolve=>state.delayed.set(name,()=>resolve(response(name))));return Promise.resolve(response(name));}});
     vm.runInContext(script+'\nthis.music=WF_MUSIC;',ctx);
     return {m:ctx.music,state,prefs};
 }
@@ -93,6 +104,89 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     const next=race.m.setScene('game',fight('duel'),{});await tick();
     await race.m.toggle();race.state.delayed.get('duel')();await next;
     assert.equal(race.state.starts.length,1);assert.equal(race.m.info().enabled,false);
+
+    // The visibility fallback pauses the existing AudioContext, preserving
+    // loop position and crossfade state. No new track or fetch on return.
+    const visibility=harness();
+    await visibility.m.toggle();
+    const v=visibility.state;
+    await v.hide(true);assert.equal(v.contexts[0].state,'suspended');
+    assert.equal(v.gains[1].gain.value,0);assert.equal(visibility.m.info().playing,null);
+    assert.equal(visibility.m.info().enabled,true);
+    await v.hide(false);await tick();
+    assert.equal(v.contexts[0].state,'running');assert.equal(v.gains[1].gain.value,1);
+    assert.equal(visibility.m.info().playing,'title');
+    assert.equal(v.starts.length,1);assert.equal(v.requests.length,1);
+    // Two notifications before the first no-op transition settles.
+    v.hide(false);v.hide(true);await tick();assert.equal(v.contexts[0].state,'suspended');
+    await v.hide(false);await tick();assert.equal(v.contexts[0].state,'running');
+    await v.hide(true);await visibility.m.setScene('game',fight('duel'),{});
+    assert.deepEqual(v.requests,['title']);await v.hide(false);await tick();
+    assert.equal(v.starts.at(-1).name,'duel');assert.equal(v.requests.length,2);
+    await v.hide(true);await visibility.m.toggle();const resumes=v.resumes;
+    await v.hide(false);await tick();
+    assert.equal(v.resumes,resumes);assert.equal(v.contexts[0].state,'suspended');
+    assert.equal(visibility.m.info().enabled,false);
+    await visibility.m.toggle();assert.equal(v.contexts[0].state,'running');
+    v.events.get('pagehide')();await tick();assert.equal(v.contexts[0].state,'suspended');
+    v.events.get('pageshow')();await tick();assert.equal(v.contexts[0].state,'running');
+
+    // A visible page after reload still cannot autoplay until a gesture.
+    const waiting=harness({'wandering-fist-music':'on'});
+    await waiting.state.hide(true);await waiting.state.hide(false);
+    assert.equal(waiting.state.contexts.length,0);assert.equal(waiting.state.requests.length,0);
+
+    // Hide during a decode/download cannot produce audible playback.
+    const hiddenLoad=harness();hiddenLoad.state.delayed.set('title',null);
+    const pendingLoad=hiddenLoad.m.toggle();await tick();
+    await hiddenLoad.state.hide(true);hiddenLoad.state.delayed.get('title')();await pendingLoad;
+    assert.equal(hiddenLoad.state.starts.length,0);
+    await hiddenLoad.state.hide(false);await tick();assert.equal(hiddenLoad.state.starts.length,1);
+
+    // Rapid return while the hardware is still suspending must end running,
+    // without restarting the loop.
+    const rapid=harness({}, {deferSuspend:true});await rapid.m.toggle();
+    const suspending=rapid.state.hide(true);
+    rapid.state.hide(false);rapid.state.finishSuspend();await suspending;await tick();
+    assert.equal(rapid.state.contexts[0].state,'running');assert.equal(rapid.state.starts.length,1);
+
+    // If a platform refuses automatic resume, a later gesture can recover.
+    const retryOptions={},retry=harness({},retryOptions);await retry.m.toggle();await retry.state.hide(true);
+    retryOptions.resumeFail=true;await retry.state.hide(false);assert.equal(retry.state.contexts[0].state,'suspended');
+    retryOptions.resumeFail=false;await retry.m.activate();assert.equal(retry.state.contexts[0].state,'running');
+    assert.equal(retry.state.starts.length,1);
+    // Idle Detection is an explicit opt-in, not an automatic permission
+    // prompt on music enable; only screenState, never userState, pauses.
+    assert.equal(visibility.m.info().screenLockAvailable,false);
+    const lock=harness({}, {idle:true});
+    await lock.m.toggle();assert.equal(lock.state.permissions,0);assert.equal(lock.state.detectors.length,0);
+    await lock.m.toggleScreenLock();await tick();
+    assert.equal(lock.state.permissions,1);assert.equal(lock.m.info().screenLockEnabled,true);
+    const d=lock.state.detectors[0];assert.equal(d.options.threshold,60000);
+    d.report('unlocked','idle');await tick();assert.equal(lock.state.contexts[0].state,'running');
+    d.report('locked','idle');await tick();assert.equal(lock.state.contexts[0].state,'suspended');
+    // Unlocking while the tab is hidden must not resume, nor should showing a locked tab.
+    await lock.state.hide(true);d.report('unlocked');await tick();assert.equal(lock.state.contexts[0].state,'suspended');
+    d.report('locked');await tick();await lock.state.hide(false);assert.equal(lock.state.contexts[0].state,'suspended');
+    d.report('unlocked');await tick();assert.equal(lock.state.contexts[0].state,'running');assert.equal(lock.state.starts.length,1);
+    await lock.m.toggleScreenLock();assert.equal(d.options.signal.aborted,true);
+    assert.equal(lock.m.info().screenLockEnabled,false);
+    d.report('locked');await tick();assert.equal(lock.state.contexts[0].state,'running');
+    // Permission denial is harmless and the visibility fallback still works.
+    const denied=harness({}, {idle:true,permission:'denied'});
+    await denied.m.toggleScreenLock();assert.equal(denied.m.info().screenLockFailed,true);
+    assert.equal(denied.state.detectors.length,0);
+    await denied.m.toggle();await denied.state.hide(true);assert.equal(denied.state.contexts[0].state,'suspended');
+    const revoked=harness({'wandering-fist-music':'on','wandering-fist-screen-lock':'on'},{idle:true,startFail:true});
+    await revoked.m.activate();await tick();assert.equal(revoked.m.info().screenLockFailed,true);
+    assert.equal(revoked.m.info().screenLockEnabled,false);assert.equal(revoked.state.permissions,0);
+    assert.equal(revoked.m.info().playing,'title');
+    const saved=harness({'wandering-fist-music':'on','wandering-fist-screen-lock':'on'},{idle:true});
+    assert.equal(saved.state.detectors.length,0);
+    await saved.m.activate();await tick();assert.equal(saved.state.detectors.length,1);
+    assert.equal(saved.state.permissions,0);
+    await saved.m.toggle();assert.equal(saved.state.detectors[0].options.signal.aborted,true);
+    console.log('Visibility pause/resume, suspended loop continuity, races, explicit lock permission, denial, stale callbacks and manual-off behavior passed.');
 
     // Failure stays local: do not repeat failed requests on every render.
     const failure=harness();

@@ -902,10 +902,15 @@ function testCutpurseSurrenderUI(){
     const html=t.roadCard(cutpurse,true);
     assert.match(html,/opponent surrenders if you lead on proportional damage after 3 rounds/);
     assert.match(html,/Full victory rewards/);
-    assert.match(html,/Knockout ends your journey/);
+    assert.doesNotMatch(html,/Knockout ends your journey/);
+    assert.match(html,/title="Lethal: zero vitality ends your journey\. Win by knockout or enemy surrender/);
     assert.doesNotMatch(html,/Leading on damage is not enough/);
     const standard=t.roadCard({...cutpurse,opponentYields:false},true);
-    assert.match(standard,/Leading on damage is not enough/);
+    assert.match(standard,/title="Lethal: zero vitality ends your journey\. You must knock out the opponent before the round limit; leading on damage is not enough\."/);
+    assert.doesNotMatch(standard,/<p class="effect(?: loss)?">[^<]*(?:knock out the opponent|Knockout ends your journey)/i);
+    const county=t.roadCard({...cutpurse,id:'county',name:'County Patrol',mercy:true,opponentYields:false},true);
+    assert.doesNotMatch(county,/Or spare the guards|Knockout ends your journey/);
+    assert.match(county,/Win:.*Non-win:/);
     assert.doesNotMatch(standard,/opponent surrenders/);
     const f={encounter:cutpurse.id,round:3,enemyVitality:5,player:{energy:3,attack:zero(),defense:zero(),played:[]},enemy:{attack:zero(),defense:zero(),played:[]},hand:[],drawCount:0,discardCount:0,fightType:'lethal'};
     t.set(catalogue,{...base,phase:'combat',combat:f});

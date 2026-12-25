@@ -50,6 +50,13 @@ shakuhachi, shamisen and taiko sounds. Music is **off by default**. The header
 button enables or mutes it; About contains the volume slider (default 35%).
 These browser-only preferences do not affect the journey or ranking. On a
 reload, browsers require a player gesture before playback resumes.
+Music automatically pauses when the page is hidden, and resumes from its
+existing loop position when visible again. In About → Music, supported
+browsers offer an optional **Enable screen-lock detection** button using
+the Idle Detection API. The browser must grant permission; if unsupported
+or denied, page-visibility pausing still works. Inactivity alone does not
+pause the soundtrack. The preference is local; no activity data is sent
+to the server. Browser policies may require another click to resume.
 
 The title, travel, practice, duel, lethal and final-master themes are selected
 from the active journey phase and existing combat category. Opening a reference
@@ -497,3 +504,16 @@ first pointer for portrait navigation. Gear changes still require an
 explicit player action between fights; scoring and save formats are
 unchanged. Both topics support the existing nine languages and tutorial
 skip/reset cookie.
+
+
+### v0.4.31 — background music pausing and cleaner encounter cards
+
+- Suspend and resume the soundtrack on page visibility changes, preserving
+  track position when the scene has not changed. Optional, permission-based
+  screen-lock detection also pauses on a locked screen. The player must
+  explicitly enable it in About → Music; audio opt-in remains unchanged.
+- Lethal cards put the shared knockout and fatality rules in the fight badge
+  tooltip (tap on mobile). The Roadside Cutpurse still displays its exceptional
+  surrender rule. Mercy appears only in the post-victory decision; regular
+  rewards and penalties remain visible on the encounter cards.
+- No changes to combat, scoring, reward mechanics or saves.

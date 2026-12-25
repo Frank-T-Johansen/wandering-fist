@@ -10,18 +10,96 @@ const WF_MUSIC=(()=>{
     lethal:'/music/lethal.mp3?v=169a7a29d39593886c7e88b2ece958df5d67dcaa76f6488189aa93b272f1a401',
     master:'/music/master.mp3?v=cd9d44724bbe9acf36732e4dbac3f2dcb2ee96d173714908a2b608b00656ee5c'
   });
-  const key='wandering-fist-music',levelKey='wandering-fist-music-volume';
+  const key='wandering-fist-music',levelKey='wandering-fist-music-volume',lockKey='wandering-fist-screen-lock';
   const storageGet=k=>{try{return localStorage.getItem(k);}catch{return null;}};
   const storageSet=(k,v)=>{try{localStorage.setItem(k,String(v));}catch{/* Local preference remains usable. */}};
   const AudioContextClass=globalThis.AudioContext||globalThis.webkitAudioContext;
   let enabled=storageGet(key)==='on';
   const savedVolume=storageGet(levelKey);
   let volume=savedVolume===null||!Number.isFinite(Number(savedVolume))?35:Math.max(0,Math.min(100,Number(savedVolume)));
-  let context=null,master=null,desired='title',current=null,generation=0,pending=null,failed=null;
+  let context=null,master=null,gate=null,desired='title',current=null,generation=0,pending=null,failed=null;
+  // Visibility is always supported as a best-effort fallback. Explicit lock
+  // detection is optional and only requests permission on its own button.
+  const doc=globalThis.document,IdleDetectorClass=globalThis.IdleDetector;
+  const lockAvailable=()=>typeof IdleDetectorClass==='function'&&typeof IdleDetectorClass.requestPermission==='function'&&typeof globalThis.AbortController==='function'&&globalThis.isSecureContext!==false;
+  let lockEnabled=lockAvailable()&&storageGet(lockKey)==='on',lockBusy=false,lockFailed=false,idleRun=null,screenLocked=false,pageAway=false;
+  let activated=false,resumeAfterPause=false,backgroundJob=null,backgroundRevision=0,backgroundTransition=null;
+  const blocked=()=>pageAway||doc?.hidden===true||doc?.visibilityState==='hidden'||screenLocked;
   const decoded=new Map(),loading=new Map();
   let onChange=()=>{};
   const available=()=>typeof AudioContextClass==='function';
-  const info=()=>({enabled,volume,available:available(),failed:failed===desired,playing:current?.name||null});
+  const info=()=>({enabled,volume,available:available(),failed:failed===desired,
+    playing:blocked()||context?.state!=='running'?null:current?.name||null,
+    screenLockAvailable:lockAvailable(),screenLockEnabled:lockEnabled,screenLockBusy:lockBusy,screenLockFailed:lockFailed});
+  function muteBackground(){
+    // Mute synchronously even if suspending the hardware takes time.
+    if(gate&&context)gate.gain.setValueAtTime(blocked()?0:1,context.currentTime);
+  }
+  function syncBackground(){
+    backgroundRevision++;muteBackground();onChange();
+    if(!context||!activated)return;
+    if(backgroundJob)return backgroundJob;
+    // Serialize transitions: a rapid hide/show must not race suspend/resume.
+    let processed=backgroundRevision;
+    backgroundJob=(async()=>{
+      for(;;){
+        processed=backgroundRevision;
+        const pause=blocked();
+        if(pause){
+          resumeAfterPause=true;
+          if(context.state==='running'){backgroundTransition='suspend';await context.suspend();backgroundTransition=null;}
+        }else if(resumeAfterPause&&enabled){
+          if(context.state!=='running'){backgroundTransition='resume';await context.resume();backgroundTransition=null;}
+          if(context.state==='running')resumeAfterPause=false;
+        }
+        if(processed===backgroundRevision)break;
+      }
+    })().catch(()=>{/* A browser may require another gesture to resume. */}).finally(()=>{
+      backgroundJob=null;backgroundTransition=null;muteBackground();
+      if(processed!==backgroundRevision){syncBackground();return;}
+      if(!blocked()&&enabled&&context.state==='running')update();
+      onChange();
+    });
+    return backgroundJob;
+  }
+  function stopIdle(){
+    const run=idleRun;idleRun=null;run?.controller.abort();
+    if(screenLocked){screenLocked=false;syncBackground();}
+  }
+  async function startIdle(){
+    if(!enabled||!activated||!lockEnabled||idleRun)return;
+    let run;
+    try{
+      const detector=new IdleDetectorClass(),controller=new AbortController();
+      run={detector,controller};idleRun=run;
+      const changed=()=>{
+        if(idleRun!==run)return;
+        const locked=detector.screenState==='locked';
+        // Do not pause for userState==='idle': the player may be planning.
+        if(screenLocked!==locked){screenLocked=locked;syncBackground();}
+      };
+      detector.addEventListener('change',changed);
+      await detector.start({threshold:60000,signal:controller.signal});
+      changed();
+    }catch{
+      if(run&&idleRun!==run)return; // Disabling while start is in flight.
+      stopIdle();lockEnabled=false;lockFailed=true;storageSet(lockKey,'off');onChange();
+    }
+  }
+  async function toggleScreenLock(){
+    if(!lockAvailable()||lockBusy)return;
+    lockFailed=false;
+    if(lockEnabled){
+      lockEnabled=false;storageSet(lockKey,'off');stopIdle();onChange();return;
+    }
+    lockBusy=true;onChange();
+    try{
+      if(await IdleDetectorClass.requestPermission()!=='granted'){lockFailed=true;return;}
+      lockEnabled=true;storageSet(lockKey,'on');
+      if(enabled&&activated)startIdle();
+    }catch{lockFailed=true;}
+    finally{lockBusy=false;onChange();}
+  }
   function sceneFor(view,state,catalog){
     if(view==='home')return 'title';
     // Reference views retain the last primary scene, including during a fight.
@@ -64,15 +142,18 @@ const WF_MUSIC=(()=>{
   }
   function stop(){
     generation++;pending=null;
-    const old=current;current=null;fadeOut(old,.18);
+    const old=current;current=null;
+    if(old&&(blocked()||context?.state!=='running')){
+      try{old.source.stop();}catch{/* Already stopped. */}
+    }else fadeOut(old,.18);
   }
   async function update(){
-    if(!enabled||!context||context.state!=='running'||current?.name===desired||pending?.name===desired||failed===desired)return;
+    if(!enabled||blocked()||!context||context.state!=='running'||current?.name===desired||pending?.name===desired||failed===desired)return;
     const name=desired,token=++generation;
     pending={name,token};
     try{
       const buffer=await bufferFor(name);
-      if(!enabled||generation!==token||desired!==name||context.state!=='running')return;
+      if(!enabled||blocked()||generation!==token||desired!==name||context.state!=='running')return;
       const source=context.createBufferSource(),gain=context.createGain();
       source.buffer=buffer;source.loop=true;source.connect(gain);gain.connect(master);
       const t=context.currentTime;
@@ -94,14 +175,25 @@ const WF_MUSIC=(()=>{
   }
   async function activate(){
     // Only invoked from a user gesture. Never attempt autoplay on page load.
-    if(!enabled||!available())return;
+    if(!enabled||!available()||blocked())return;
     try{
       if(!context){
         context=new AudioContextClass();
-        master=context.createGain();master.gain.value=volume/100;master.connect(context.destination);
+        master=context.createGain();master.gain.value=volume/100;
+        gate=context.createGain();master.connect(gate);gate.connect(context.destination);muteBackground();
       }
+      // An automatic resume may be awaiting a user gesture. Retry it while
+      // handling this trusted gesture, then let the queued transition settle.
+      if(backgroundTransition==='resume'&&context.state!=='running'&&!blocked())await context.resume();
+      if(backgroundJob)await backgroundJob;
+      if(!enabled||blocked())return;
       if(context.state!=='running')await context.resume();
-      if(context.state==='running'&&enabled)await update();
+      if(context.state==='running'){
+        activated=true;startIdle();
+        if(blocked()){await syncBackground();return;}
+        resumeAfterPause=false;
+        if(enabled)await update();
+      }
     }catch{
       // Audio failure must never block or alter the journey. The toggle can
       // be used to try again, and a user gesture can unlock a suspended device.
@@ -110,7 +202,7 @@ const WF_MUSIC=(()=>{
   }
   function toggle(){
     enabled=!enabled;storageSet(key,enabled?'on':'off');failed=null;onChange();
-    if(!enabled){stop();return;}
+    if(!enabled){stop();stopIdle();return;}
     return activate();
   }
   function setVolume(raw){
@@ -120,5 +212,8 @@ const WF_MUSIC=(()=>{
     onChange();
   }
   function setOnChange(fn){onChange=typeof fn==='function'?fn:()=>{};}
-  return {info,sceneFor,setScene,toggle,activate,setVolume,setOnChange};
+  doc?.addEventListener?.('visibilitychange',syncBackground);
+  globalThis.addEventListener?.('pagehide',()=>{pageAway=true;syncBackground();});
+  globalThis.addEventListener?.('pageshow',()=>{pageAway=false;syncBackground();});
+  return {info,sceneFor,setScene,toggle,activate,setVolume,setOnChange,toggleScreenLock};
 })();

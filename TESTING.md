@@ -765,3 +765,19 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
 - Added a Playwright regression exercising purchase, both hints, rotation,
   explicit equip and reload. The Chromium executable was unavailable in
   this workspace, so the optional browser regression could not be run.
+
+
+## v0.4.31 — screen-lock muting and encounter presentation
+
+- Music controller mocks cover visibility and page lifecycle events, paused
+  loop continuity, scene changes while hidden, pending downloads, rapid
+  visibility changes, resume failure followed by a gesture, manual off,
+  permission opt-in/denial, idle vs locked, simultaneous lock and visibility
+  blocking, stale lock callbacks, and saved preferences.
+- Frontend tests verify that standard lethal cards show their rules only in
+  the badge tooltip, yielding encounters retain their exception, and mercy
+  remains a post-victory decision. New text is covered in all nine languages.
+- Offline frontend, tutorial, localization, music, mobile, catalogue,
+  deployment configuration and reference simulator checks passed. Real
+  Windows/Android screen locking and the optional Chromium regression were
+  not tested here; the Chromium and Go executables are unavailable.

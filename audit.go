@@ -43,7 +43,7 @@ func auditJourney(id string, run *Run) string {
 }
 func auditActionType(kind string) string {
 	switch kind {
-	case "new","encounter","equip","play","undo","end_round","surrender","mercy","reward","shop","continue","skip_road","submit_score":
+	case "new","new_tutorial","restart_lesson","encounter","equip","play","undo","end_round","surrender","mercy","reward","shop","continue","skip_road","submit_score":
 		return kind
 	default: return "unknown"
 	}
@@ -105,7 +105,7 @@ func auditVisible(run *Run, action string) map[string]interface{} {
 	if run.Phase=="travel" { m["roads"]=run.Roads }
 	if run.Reward!=nil { m["reward"]=run.Reward }
 	if run.Shop!=nil { m["shop"]=run.Shop }
-	if action=="new" || action=="reward" || action=="shop" || action=="encounter" || action=="equip" || action=="end_round" || action=="surrender" || action=="mercy" {
+	if action=="new" || action=="new_tutorial" || action=="restart_lesson" || action=="reward" || action=="shop" || action=="encounter" || action=="equip" || action=="end_round" || action=="surrender" || action=="mercy" {
 		m["deck"],m["inventory"],m["equipped"]=run.Deck,run.Inventory,run.Equipped
 		m["refinedItems"]=run.RefinedItems
 	}

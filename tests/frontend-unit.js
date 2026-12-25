@@ -1045,6 +1045,55 @@ async function testTitleStartUI(){
     delete elements['#seed'];delete elements['#new-seed'];
     console.log('Begin creates a ranked run; replacing requires explicit confirmation; custom seed creates practice run.');
 }
+async function testGuidedModeAndShopUI(){
+    const regular={...s,mode:'ranked',phase:'travel',revision:4,deck:[card],inventory:[],equipped:{},roads:['shop'],log:[],messages:[]};
+    const guided={...regular,mode:'tutorial',revision:1,tutorialTotal:8,tutorialHint:{title:'The first lesson',text:'Inspect the enemy attack.',action:{type:'encounter',encounter:'shop',choice:'a'}}};
+    vm.runInContext("view='home';rememberJourneySlot(false);",ctx);
+    t.set(c,regular);t.render();assert.match(appElement.innerHTML,/Learn the Way/);
+    let tutorialSave=null, requests=[];
+    ctx.fetch=async(url,opts)=>{
+        const slot=opts.headers?.['X-WF-Tutorial']==='1';
+        requests.push({url,slot,body:opts.body?JSON.parse(opts.body):null});
+        if(url==='/api/action'){
+            assert(slot);assert.deepEqual(JSON.parse(opts.body),{type:'new_tutorial',revision:0});
+            tutorialSave=guided;
+        }else assert.equal(url,'/api/state');
+        return {ok:true,json:async()=>slot?tutorialSave:regular};
+    };
+    const click=(action,attrs={})=>listeners.click({target:{closest:()=>({dataset:{action,...attrs}})}});
+    const tick=()=>new Promise(setImmediate);
+    click('open_tutorial');await tick();await tick();
+    assert.equal(t.getState().mode,'tutorial');
+    assert.match(appElement.innerHTML,/Lesson 1 of 8/);
+    assert.match(appElement.innerHTML,/data-guide-action[^>]*data-action="encounter"/);
+    assert.deepEqual(requests.map(r=>[r.url,r.slot]),[['/api/state',true],['/api/action',true]]);
+    click('regular_journey');await tick();
+    assert.equal(t.getState().revision,4);
+    assert.equal(requests.at(-1).slot,false);
+    click('open_tutorial');await tick();
+    assert.equal(t.getState().mode,'tutorial');
+    assert.equal(requests.filter(r=>r.url==='/api/action').length,1);
+    click('restart_lesson_prompt');
+    assert.match(dialogContent.innerHTML,/Earlier completed lessons are kept/);
+    assert.equal(requests.filter(r=>r.url==='/api/action').length,1);
+    dialog.close();
+    // Shop and encounter chooser share detailed cards, not a select list.
+    const deck=[{id:1,ability:'tiger',upgraded:true},{id:2,ability:'wide',upgraded:false}];
+    const shop={...guided,phase:'shop',encounter:'shop',gold:10,deck,shop:{profile:'roadside',offers:[],used:[]},tutorialHint:{title:'The merchant',text:'Upgrade a technique.',action:{type:'shop',choice:'upgrade',card:2}}};
+    t.set(c,shop);
+    click('shop_service',{choice:'upgrade'});
+    assert.match(dialogContent.innerHTML,/service-card-collection/);
+    assert.match(dialogContent.innerHTML,/Wide Attack/);
+    assert.match(dialogContent.innerHTML,/card-grids/);
+    assert.match(dialogContent.innerHTML,/upgrade-info/);
+    assert.match(dialogContent.innerHTML,/data-guide-action[^>]*data-action="shop"[^>]*data-choice="upgrade"[^>]*data-card="2"/);
+    assert.doesNotMatch(dialogContent.innerHTML,/<select|Tiger Prowl Stance/);
+    assert.equal(requests.filter(r=>r.url==='/api/action').length,1);
+    dialog.close();
+    vm.runInContext("rememberJourneySlot(false);",ctx);
+    t.set(c,regular);
+    console.log('Guided journey uses its own save slot, resumes independently, and shares the detailed shop card chooser.');
+}
 testCampaignUI();
 testFinalTimeoutUI();
 testCutpurseSurrenderUI();
@@ -1122,7 +1171,7 @@ console.log('Synergy preview matches the hypothetical turn transition.');
 }
 console.log('Mock DOM mouse, touch, focus, dismissal and immutable cost checks passed.');
 
-testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
 
 // The first nonempty symbol, not merely the rendered grid, gates its tutorial.
 assert.doesNotMatch(t.grid('Immediate',{help:'immediate'}),/data-grid-active/);

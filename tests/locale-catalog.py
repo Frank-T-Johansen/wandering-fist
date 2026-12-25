@@ -71,3 +71,14 @@ for start, end in (("function about(){", "function rules(){"),
     raw = re.sub(r"\$\{[^{}]*\}", "", raw)
     ReferenceText().feed(raw[raw.index("<section"):raw.rindex("</section>")+10])
 print("Full Rules and About static text covered")
+
+# The authored Learn the Way route introduces additional translated hints.
+guide = (root / "tutorial.go").read_text()
+guide_keys = [m[0] or m[1] for m in re.findall(
+    r'(?:Title:\s*|Introduce:\s*|Text:\s*|hint\(|text\s*:?=\s*|errors.New\()"([^"]+)"|\{"[a-z_]+",\s*"[A-Z]*",\s*"([^"]+)"\}', guide)]
+assert len(guide_keys) >= 50
+for key in guide_keys + ["Learn the Way", "Lesson {0} of {1}", "Return to regular journey",
+                         "Restart lesson", "Restart tutorial", "Continue lessons →",
+                         "Recommended", "Show recommended action", "Tutorial journeys are not ranked."]:
+    assert key in rows, ("Untranslated guide", key)
+print(f"{len(guide_keys)} authored guided lesson strings covered in all nine languages")

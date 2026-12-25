@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.37 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.38 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -145,6 +145,13 @@ function setupMusic(){
 const zones=['TL','TM','TR','ML','MM','MR','BL','BM','BR'], zoneNames=['High left','High center','High right','Middle left','Middle center','Middle right','Low left','Low center','Low right'];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>x||[], has=(m,i)=>!!(m&(1<<i)), count=m=>zones.reduce((n,_,i)=>n+Number(has(m,i)),0), cap=s=>s?String(s)[0].toUpperCase()+String(s).slice(1):'', titleCase=s=>String(s).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+// Per-tab mode preference. Each mode has its own server-side save cookie.
+let inTutorialSlot=false;
+try{inTutorialSlot=sessionStorage.getItem('wf-journey-slot')==='tutorial';}catch{/* Storage is optional. */}
+function rememberJourneySlot(tutorial){
+  inTutorialSlot=tutorial;
+  try{sessionStorage.setItem('wf-journey-slot',tutorial?'tutorial':'regular');}catch{/* Memory fallback. */}
+}
 let catalog, catalogVersion='', state=null, view='home', busy=false, recovering=false, filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};
 const item=id=>catalog.items?.[id], gearSlots=['boots','pants','gloves','chest','helmet'];
 const ability=id=>catalog.abilities[id], encounter=id=>catalog.encounters[id], price=n=>Math.max(1,n-(state.face>=6?1:0));
@@ -156,8 +163,8 @@ function isForced(e){return (!!faceLabel(e.forcedFace)&&faceAllowed(e.forcedFace
 function forcedActive(){return arr(state?.roads).some(id=>isForced(encounter(id)));}
 function roadAvailable(e,which){if(forcedActive()&&!isForced(e))return false;return which==='a'?e.aCost<=state.gold&&faceAllowed(e.aFace):which==='b'&&e.chapter!=='final'&&!!e.bLabel&&e.bCost<=state.gold&&faceAllowed(e.bFace)&&(e.bMaxGold==null||state.gold<=e.bMaxGold);}
 function chapterLength(){return state.chapterLength||4;}
-function journeyTotal(){return 3*chapterLength()+1;}
-function journeyProgress(){return Math.min(journeyTotal(),state.outcome==='Death'?arr(state.log).length:(state.chapter-1)*chapterLength()+state.step);}
+function journeyTotal(){return state?.mode==='tutorial'?state.tutorialTotal:3*chapterLength()+1;}
+function journeyProgress(){return state?.mode==='tutorial'?Math.min(journeyTotal(),state.step):Math.min(journeyTotal(),state.outcome==='Death'?arr(state.log).length:(state.chapter-1)*chapterLength()+state.step);}
 function actual(card){const a=ability(card.ability);if(!card.upgraded)return a;const b={...a,attack:[...a.attack],defense:[...a.defense]};switch(b.upgradeKind){case 'attack':b.attack[b.upgradeCell]+=b.upgradeAmount;break;case 'defense':b.defense[b.upgradeCell]+=b.upgradeAmount;break;case 'cost':b.cost+=b.upgradeAmount;break;case 'target_amount':b.targetAmount+=b.upgradeAmount;break;case 'next':b.next|=b.upgradeMask;break;case 'round':b.persistent|=b.upgradeMask;break;case 'stance_attack':b.stanceAttack|=b.upgradeMask;break;case 'stance_defense':b.stanceDefense|=b.upgradeMask;break;}return b;}
 function upgradeText(a){const amt=a.upgradeAmount>0?'+'+a.upgradeAmount:a.upgradeAmount;switch(a.upgradeKind){case 'attack':return `${amt} attack · ${zones[a.upgradeCell]}`;case 'defense':return `${amt} defense · ${zones[a.upgradeCell]}`;case 'cost':return `${amt} base energy`;case 'target_amount':return `${amt} selected attack`;case 'stance_attack':case 'stance_defense':return 'Extend combat '+(a.upgradeKind==='stance_attack'?'attack':'defense')+' bonus to '+maskText(a.upgradeMask);case 'next':case 'round':return `Add ${zones.filter((_,i)=>has(a.upgradeMask,i)).join(', ')} ${a.upgradeKind==='round'?'persistent':'immediate'} synergy`;default:return '';}}
 function maskText(m){return zones.filter((_,i)=>has(m,i)).join(', ');}
@@ -235,7 +242,14 @@ function placeSynergyPreview(){
 function bonusValues(mask){return zones.map((_,i)=>Number(has(mask,i)));}
 function effectiveAttack(t){return t.attack.map((v,i)=>v+Number(v>0&&has(t.stanceAttack,i)));}
 function effectiveDefense(t){return t.defense.map((v,i)=>v+(t.armor?.[i]||0)+Number(v>0&&has(t.stanceDefense,i)));}
-function action(label,type,attrs={},disabled=false,cls=''){return `<button type="button" class="${esc(cls)}" data-action="${esc(type)}"${type==='score_detail'?' data-no-translate':''} ${Object.entries(attrs).map(([k,v])=>`data-${k}="${esc(v)}"`).join(' ')} ${disabled?'disabled':''}>${esc(label)}</button>`;}
+function guideMatches(type,attrs){
+  const goal=state?.mode==='tutorial'?state.tutorialHint?.action:null;if(!goal)return false;
+  if(type==='play_target')return goal.type==='play'&&Number(attrs.card)===goal.card&&attrs.target===goal.target;
+  if(type==='shop_service')return goal.type==='shop'&&attrs.choice===goal.choice&&!!goal.card;
+  if(type!==goal.type)return false;
+  return ['encounter','choice','card','ability','item'].every(k=>!goal[k]||String(attrs[k])===String(goal[k]));
+}
+function action(label,type,attrs={},disabled=false,cls=''){const guided=!disabled&&guideMatches(type,attrs);return `<button type="button" class="${esc(cls)}${guided?' guided-action':''}"${guided?' data-guide-action':''} data-action="${esc(type)}"${type==='score_detail'?' data-no-translate':''} ${Object.entries(attrs).map(([k,v])=>`data-${k}="${esc(v)}"`).join(' ')} ${disabled?'disabled':''}>${esc(label)}</button>`;}
 const combatGridHelp={
   'player-attack':['Attack','Your planned attack in each zone. The opponent’s defense in that same zone subtracts from it.'],
   'player-defense':['Defense','Your planned defense, including armor and applicable stance bonuses. It blocks enemy attack only in the same zone.'],
@@ -303,7 +317,7 @@ function fightBadge(kind,e=null){const t=fightTypes[kind]||fightTypes.duel;
 const objectiveNames={swift:'Win within 3 rounds',no_rare:'Win without playing a rare technique',three_rows:'Win after blocking attacks in all three rows',chain:'Win after playing 5 or more techniques in one round'};
 function objectiveText(e){return objectiveNames[e.objective]?objectiveNames[e.objective]+' · '+(e.aPoints<3?'+1 victory point':'+1 Face'):'';}
 function scoreIcon(value){return `<div class="stat score-stat" role="img" title="Victory points" aria-label="${esc(value)} victory points"><span class="laurel-score"><img src="/art/ui/laurel.webp" alt=""><strong>${esc(value)}</strong></span></div>`;}
-function stats(){if(view==='home'||!state){$('#stats').innerHTML='';return;}const chap=['','Wanderer','Disciple','Adept','Final challenge'][state.chapter];$('#stats').innerHTML=statIcon('heart','Vitality/Health',`${state.vitality}/${maxHP()}`,'hp')+statIcon('gold','Gold',state.gold,'gold')+statIcon('face','Face (honor)',`${state.face}/10`)+scoreIcon(state.score||0)+[['Deck',state.deck.length],['Chapter',`${state.chapter===4?'Final':state.chapter+' · '+chap}`],['Progress',`${journeyProgress()}/${journeyTotal()}`]].map(([l,v])=>`<div class="stat"><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`).join('');}
+function stats(){if(view==='home'||!state){$('#stats').innerHTML='';return;}const chap=['','Wanderer','Disciple','Adept','Final challenge'][state.chapter];$('#stats').innerHTML=statIcon('heart','Vitality/Health',`${state.vitality}/${maxHP()}`,'hp')+statIcon('gold','Gold',state.gold,'gold')+statIcon('face','Face (honor)',`${state.face}/10`)+scoreIcon(state.score||0)+[['Deck',state.deck.length],[state.mode==='tutorial'?'Lesson':'Chapter',state.mode==='tutorial'?`${Math.min(state.step+1,journeyTotal())}/${journeyTotal()}`:`${state.chapter===4?'Final':state.chapter+' · '+chap}`],['Progress',`${journeyProgress()}/${journeyTotal()}`]].map(([l,v])=>`<div class="stat"><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`).join('');}
 
 function learnSummary(rarity,n){
   if(n===1||rarity==='common')return `Choose 1 of ${n} ${rarity} techniques`;
@@ -315,7 +329,8 @@ function learnSummary(rarity,n){
 }
 function effects(s,reference=false){return (s||'').split(';').filter(Boolean).map(t=>{let [k,v,n,tags]=t.split(':');switch(k){case 'gold':return `${Number(v)>0?'+':''}${v} gold`;case 'face':return `${Number(v)>0?'+':''}${v} Face`;case 'heal':return `Recover ${v} vitality`;case 'learn':case 'replace':return learnSummary(v,Number(n))+(tags?' · '+tags.split('|').map(tagLabel).join(' or '):'')+(k==='replace'?' · optionally forget an old technique':'');case 'learn_special':return 'Choose 1 of '+n+' '+v+' techniques';case 'learn_named':return `Learn ${ability(v).name}`;case 'upgrade':return `Upgrade ${v} technique`;case 'remove':return `Forget ${v} technique`;case 'item':{const i=item(v);return i?`Receive ${i.name} (${itemSummary(i)})${!reference&&arr(state?.inventory).includes(i.id)?' · Already owned':''}`:'Receive equipment';}case 'shop':return `${cap(v)} shop`;default:return t;}}).join(' · ')||'No additional effect';}
 function roadOption(e,which,reference=false){
-  const isA=which==='a',label=isA?e.aLabel:e.bLabel,fee=isA?e.aCost:e.bCost,fx=isA?e.aEffects:e.bEffects,req=isA?e.aFace:e.bFace;
+  const isA=which==='a',label=isA?e.aLabel:e.bLabel,fee=isA?e.aCost:e.bCost,rawFX=isA?e.aEffects:e.bEffects,req=isA?e.aFace:e.bFace;
+  const fx=!reference&&isA&&state?.mode==='tutorial'&&state.tutorialLearn&&arr(state.roads).includes(e.id)?(rawFX||'').replace(/(?:^|;)(?:learn|replace|learn_special):[^;]+/,m=>(m.startsWith(';')?';':'')+'learn_named:'+state.tutorialLearn):rawFX;
   if(!label)return '';
   const caption=label+(fee?` · ${fee} gold`:' · Free');
   const requirement=faceLabel(req),goldLimit=isA?null:e.bMaxGold,combat=e.kind==='combat'&&isA,vp=(isA?e.aPoints:e.bPoints)??(combat?(e.chapter==='final'?200:3):1);
@@ -326,7 +341,7 @@ function roadCard(e,reference=false){
   const force=forcedLabel(e),combat=e.kind==='combat',art=artwork('encounters',e.id,'encounter-art');
   return `<article class="panel road ${esc(e.kind)}"><div class="kind"><span>${combat?fightBadge(e.fightType,e):esc(e.kind)}${reference?' · '+esc(chapterLabel(e.chapter)):e.chapter==='common'?' · Shared':''}</span>${!reference&&isForced(e)?'<span class="forced-mark">Forced challenge</span>':''}${combat?`<span>${e.vitality} HP · ${e.roundLimit} rounds</span>`:''}</div><h3>${esc(e.name)}</h3><div class="road-scene${art?' has-scene-art':''}">${art}<div class="road-description"><p>${esc(e.description)}</p>${combat&&e.style?`<p class="muted opponent-style">${esc(e.style)}</p>`:''}${reference&&combat?`<p class="muted reference-opponent">${esc(e.opponent)}${e.enemyEnergy?' · '+esc(e.enemyEnergy)+' energy':''}${e.knockoutOnly?' · Knockout required':''}</p>`:''}${reference&&force?`<p class="reference-condition">Forced challenge at ${esc(force)}</p>`:''}</div></div><div class="options">${roadOption(e,'a',reference)}${roadOption(e,'b',reference)}</div></article>`;
 }
-function travel(){return heading('On the road',state.chapter===4?'Choose your final challenge':forcedActive()?'Forced challenge':'Three roads lie ahead',state.chapter===4?'One final contest will determine the outcome of your journey.':`Encounter ${state.step+1} of ${chapterLength()} in this chapter. ${forcedActive()?'Your reputation or wealth has attracted a challenge. Choose one of the forced encounters and an available option.':'Choose a destination; unchosen roads may return later.'}`)+timeline()+`<div class="roads">${arr(state.roads).map(id=>roadCard(encounter(id))).join('')}</div>${!arr(state.roads).some(id=>{let e=encounter(id);return roadAvailable(e,'a')||roadAvailable(e,'b');})?`<p>${action('Continue on an uneventful road','skip_road')}</p>`:''}`;}
+function travel(){if(state.mode==='tutorial')return timeline()+`<div class="roads">${arr(state.roads).map(id=>roadCard(encounter(id))).join('')}</div>`;return heading('On the road',state.chapter===4?'Choose your final challenge':forcedActive()?'Forced challenge':'Three roads lie ahead',state.chapter===4?'One final contest will determine the outcome of your journey.':`Encounter ${state.step+1} of ${chapterLength()} in this chapter. ${forcedActive()?'Your reputation or wealth has attracted a challenge. Choose one of the forced encounters and an available option.':'Choose a destination; unchosen roads may return later.'}`)+timeline()+`<div class="roads">${arr(state.roads).map(id=>roadCard(encounter(id))).join('')}</div>${!arr(state.roads).some(id=>{let e=encounter(id);return roadAvailable(e,'a')||roadAvailable(e,'b');})?`<p>${action('Continue on an uneventful road','skip_road')}</p>`:''}`;}
 function hp(n,max){return `<div class="hp-track" role="img" aria-label="${n} of ${max} vitality">${Array.from({length:max},(_,i)=>`<span class="${i<n?'filled':''}"></span>`).join('')}</div>`;}
 function damage(a,d){return a.map((v,i)=>Math.max(0,v-d[i]));}const sum=a=>a.reduce((n,v)=>n+v,0);
 function played(t,enemy=false){return arr(t.played).map(p=>`<span class="chip">${esc(ability(p.card.ability).name)}${p.card.upgraded?' +':''}${p.target?' → '+esc(p.target):''} · ${p.cost}E</span>`).join('')||'<span class="muted">No techniques played yet.</span>';}
@@ -365,7 +380,7 @@ function combat(){
    let label=c>p.energy?'Need energy':a.targetRule!=='fixed'&&!targets(a,p)?'No target':a.targetRule==='fixed'?`Play · ${c}E`:`Target · ${c}E`;
    return cardHTML(a,{card,turn:p,compact:true,dim:unavailable,button:`<div class="card-actions">${action(label,'play',{card:card.id},unavailable)}<button type="button" class="secondary card-details" data-action="card_details" data-card="${card.id}" aria-label="Details for ${esc(a.name)}">Info</button></div>`});
  }).join('');
- return `<div class="combat-screen" data-combat-details="${detailsVisible()?'open':'closed'}">${header}${combatPlan(f,e,p,enemy,toPlayer,state.vitality,maxHP())}<div class="combat-overview" id="combat-overview"><div class="combat-layout">${fighter('You',state.vitality,maxHP(),p,toPlayer)}${fighter(e.opponent,f.enemyVitality,e.vitality,enemy,toEnemy,true)}</div>${synergy}</div>${toolbar}<div class="hand-heading"><h2>Your hand <span>${hand.length} card${hand.length===1?'':'s'} remaining</span></h2>${hand.length>1?'<span class="hand-hint">Scroll sideways for more cards</span>':''}</div><div class="hand" data-round="${f.round}" role="region" data-encounter="${esc(f.encounter)}" data-hand-size="${Math.max(f.handSize||6,hand.length)}" aria-label="Your hand" tabindex="0">${cards||'<p class="empty">Your hand is empty. End the round when ready.</p>'}</div><div class="piles"><button type="button" class="pile secondary" data-action="view_pile" data-pile="draw" aria-haspopup="dialog"><span>Draw pile</span><strong>${f.drawCount??arr(f.draw).length}</strong></button><div class="muted">${activeStances.length?'1 active stance':'No active stance'} · ${replaced} replaced</div><button type="button" class="pile secondary" data-action="view_pile" data-pile="discard" aria-haspopup="dialog"><span>Discard pile</span><strong>${f.discardCount??arr(f.discard).length}</strong></button></div></div>`;
+ return `<div class="combat-screen" data-combat-details="${detailsVisible()?'open':'closed'}">${header}${combatPlan(f,e,p,enemy,toPlayer,state.vitality,maxHP())}<div class="combat-overview" id="combat-overview"><div class="combat-layout">${fighter('You',state.vitality,maxHP(),p,toPlayer)}${fighter(e.opponent,f.enemyVitality,e.vitality,enemy,toEnemy,true)}</div>${synergy}</div>${toolbar}${state.mode==='tutorial'?guidedPanel():''}<div class="hand-heading"><h2>Your hand <span>${hand.length} card${hand.length===1?'':'s'} remaining</span></h2>${hand.length>1?'<span class="hand-hint">Scroll sideways for more cards</span>':''}</div><div class="hand" data-round="${f.round}" role="region" data-encounter="${esc(f.encounter)}" data-hand-size="${Math.max(f.handSize||6,hand.length)}" aria-label="Your hand" tabindex="0">${cards||'<p class="empty">Your hand is empty. End the round when ready.</p>'}</div><div class="piles"><button type="button" class="pile secondary" data-action="view_pile" data-pile="draw" aria-haspopup="dialog"><span>Draw pile</span><strong>${f.drawCount??arr(f.draw).length}</strong></button><div class="muted">${activeStances.length?'1 active stance':'No active stance'} · ${replaced} replaced</div><button type="button" class="pile secondary" data-action="view_pile" data-pile="discard" aria-haspopup="dialog"><span>Discard pile</span><strong>${f.discardCount??arr(f.discard).length}</strong></button></div></div>`;
 }
 // Full exchange summary shared by rewards and resolved encounters.
 function lastRound(r){return r?`<div class="last-round"><strong>Round ${r.round} resolved:</strong> you dealt ${r.enemyDamage} and received ${r.playerDamage} damage. Vitality after exchange: ${r.playerVitality} yours, ${r.enemyVitality} opponent’s.</div>`:'';}
@@ -410,7 +425,12 @@ function encounterMessageLine(limit,muted=false){
   const message=arr(state?.encounterMessages).slice(-limit).join(' · ');
   return message?`<p class="encounter-messages${muted?' muted':''}">${esc(message)}</p>`:'';
 }
-function reward(){let r=state.reward,e=encounter(state.encounter),desc={learn:r.forgetAfter?'Learn a technique and optionally forget an old one.':'Add one technique to your deck, or decline.',upgrade:'Choose a card to upgrade. Each copy may be upgraded once.',remove:'Forget one technique. Your deck must retain at least eight cards.'}[r.kind];let cards=r.kind==='learn'?arr(r.offers).map(id=>cardHTML(ability(id),{button:action(faceAllowed(ability(id).learnFace)?'Learn technique':'Face requirement not met','reward',{ability:id},!faceAllowed(ability(id).learnFace))})):state.deck.filter(c=>r.kind!=='upgrade'||!c.upgraded).map(c=>cardHTML(actual(c),{card:c,button:action(r.kind==='upgrade'?'Upgrade this card':'Forget this card','reward',{card:c.id})}));return heading(e?.name||'Reward',titleCase(r.kind==='learn'?'Learn a technique':r.kind==='upgrade'?'Upgrade your technique':'Forget a technique'),desc)+fightSummary(state.lastFight,state.vitality)+`<div class="row">${action('Decline reward','reward',{choice:'skip'},false,'secondary')}</div>${encounterMessageLine(3,true)}<div class="collection">${cards.join('')}</div>`;}
+// Both encounter rewards and paid shop services use the same detailed
+// technique cards, including the current grids and exact upgrade benefit.
+function deckServiceCards(kind,type,attrs={}){
+  return state.deck.filter(c=>kind!=='upgrade'||!c.upgraded).map(c=>cardHTML(actual(c),{card:c,button:action(kind==='upgrade'?'Upgrade this card':'Forget this card',type,{...attrs,card:c.id})}));
+}
+function reward(){let r=state.reward,e=encounter(state.encounter),desc={learn:r.forgetAfter?'Learn a technique and optionally forget an old one.':'Add one technique to your deck, or decline.',upgrade:'Choose a card to upgrade. Each copy may be upgraded once.',remove:'Forget one technique. Your deck must retain at least eight cards.'}[r.kind];let cards=r.kind==='learn'?arr(r.offers).map(id=>cardHTML(ability(id),{button:action(faceAllowed(ability(id).learnFace)?'Learn technique':'Face requirement not met','reward',{ability:id},!faceAllowed(ability(id).learnFace))})):deckServiceCards(r.kind,'reward');return heading(e?.name||'Reward',titleCase(r.kind==='learn'?'Learn a technique':r.kind==='upgrade'?'Upgrade your technique':'Forget a technique'),desc)+fightSummary(state.lastFight,state.vitality)+`<div class="row">${action('Decline reward','reward',{choice:'skip'},false,'secondary')}</div>${encounterMessageLine(3,true)}<div class="collection">${cards.join('')}</div>`;}
 function equipmentServices(sh){
   const owned=arr(state.inventory).map(item).filter(Boolean),used=arr(sh.used),stock=item(sh.item),special=sh.profile!=='roadside';
   if(!owned.length)return '';
@@ -446,7 +466,7 @@ function leaderboard(){
   return `<section class="panel result">${heading('High scores','Hall of the Wandering Fist','Ranked journeys · top 100')}${scores===null?'<p>Loading scores…</p>':rankingTable(ranked)}${legacy.length?`<h3 class="combat-toolbar">Legacy scores</h3><p class="muted">Journeys recorded under earlier scoring or security rules. These do not count toward the ranked list.</p>${rankingTable(legacy)}`:''}<p class="muted">Select initials to read the full journey.</p>${action('Refresh scores','scores_refresh',{},false,'secondary')}</section>`;
 }
 async function openScores(){view='scores';scoreSelection=null;scores=null;render();setBusy(true);error('');try{scores=(await request('/api/scores')).body;if(view==='scores')render();}catch(e){scores=[];error(e.message||'Could not load scores.');if(view==='scores')render();}finally{setBusy(false);}}
-function journeyModeLabel(){return state.mode==='ranked'?'Ranked journey':state.mode==='practice'?'Practice journey (custom seed)':'Legacy journey (earlier ranking rules)';}
+function journeyModeLabel(){return state.mode==='tutorial'?'Learn the Way · Unranked':state.mode==='ranked'?'Ranked journey':state.mode==='practice'?'Practice journey (custom seed)':'Legacy journey (earlier ranking rules)';}
 function scoreSubmission(){if(state.mode!=='ranked')return `<p class="notice">${journeyModeLabel()} · Not eligible for ranked high scores.</p><p class="muted">Start a new journey with the seed left blank to qualify for ranked scores, even if you die.</p>`;return state.scoreSubmitted?'<p class="notice">Your score has been submitted.</p>':`<div class="score-submit"><h3>Record your score</h3><p class="muted">Your three initials, points, encounter results and journey statistics will be publicly visible.</p><div class="row"><label>Initials <input id="score-initials" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" autocomplete="off" autocapitalize="characters" size="3" aria-label="Three initials A to Z"></label>${action('Submit score','submit_score')}</div></div>`;}
 function journeyStatistics(st){
   if(!st)return '';
@@ -455,7 +475,11 @@ function journeyStatistics(st){
   return `<section class="journey-statistics"><h3>Journey statistics</h3>${st.partial?'<p class="muted">Statistics are partial for journeys started before this update.</p>':''}<div class="journey-stat-grid">${values.map(([label,value])=>`<div class="stat"><small>${esc(label)}</small><strong>${esc(value??0)}</strong></div>`).join('')}</div>${techniques.length?`<h4>Most played techniques</h4><ol>${techniques.map(([id,n])=>`<li>${esc(ability(id)?.name||titleCase(id))} · ${esc(n)} plays</li>`).join('')}</ol>`:''}${st.causeOfDeath?`<p class="notice">Cause of death: ${esc(st.causeOfDeath)}</p>`:''}</section>`;
 }
 function journeyEntries(){return arr(state.log).map((x,i)=>({...x,points:state.entryPoints?.[i]??(x.outcome==='Victory'?(i===state.log.length-1&&state.finalResult==='Victory'?(state.rulesVersion>=2?200:150):3):['Defeat','Death','Surrender'].includes(x.outcome)?0:1),note:state.entryNotes?.[i]}));}
-function finished(){let win=state.outcome==='Victory';return `<section class="panel result">${heading('Journey complete',win?'A wandering master':state.outcome==='Death'?'Your journey has ended':'The road continues',win?'You prevailed in the final challenge.':state.outcome==='Death'?'You fell in a lethal encounter.':'You completed the journey, but did not win the final contest.')}${timeline()}<p>Final result: <strong>${esc(state.outcome)}</strong> · ${state.score||0} victory points · ${state.gold} gold · Face ${state.face}/10 · ${state.deck.length} techniques</p>${scoreSubmission()}${fightSummary(state.lastFight,state.vitality)}${journeyStatistics(state.stats)}${scoreTable(journeyEntries(),true)}<div class="row combat-toolbar"><button data-view="deck" class="secondary">Inspect final deck</button><button data-view="scores" class="secondary">High scores</button>${action('Start another journey','new_prompt')}</div></section>`;}
+function tutorialFinished(){
+  const complete=state.outcome==='Tutorial complete';
+  return `<section class="panel result">${heading('Learn the Way',complete?'Tutorial complete':'Your journey has ended',complete?'You have completed all eight lessons. Begin a regular journey when you are ready.':'You can restart this lesson without losing the earlier ones.')}${timeline()}${complete?'<p>'+esc(tr('Tutorial journeys are not ranked.'))+'</p>':fightSummary(state.lastFight,state.vitality)}<div class="row">${action('Return to regular journey','regular_journey')}${complete?action('Restart tutorial','new_tutorial_prompt',{},false,'secondary'):action('Restart lesson','restart_lesson_prompt',{},false,'secondary')}</div></section>`;
+}
+function finished(){if(state.mode==='tutorial')return tutorialFinished();let win=state.outcome==='Victory';return `<section class="panel result">${heading('Journey complete',win?'A wandering master':state.outcome==='Death'?'Your journey has ended':'The road continues',win?'You prevailed in the final challenge.':state.outcome==='Death'?'You fell in a lethal encounter.':'You completed the journey, but did not win the final contest.')}${timeline()}<p>Final result: <strong>${esc(state.outcome)}</strong> · ${state.score||0} victory points · ${state.gold} gold · Face ${state.face}/10 · ${state.deck.length} techniques</p>${scoreSubmission()}${fightSummary(state.lastFight,state.vitality)}${journeyStatistics(state.stats)}${scoreTable(journeyEntries(),true)}<div class="row combat-toolbar"><button data-view="deck" class="secondary">Inspect final deck</button><button data-view="scores" class="secondary">High scores</button>${action('Start another journey','new_prompt')}</div></section>`;}
 
 function itemBonuses(i){return [i.maxVitality?`+${i.maxVitality} maximum vitality`:'',i.maxEnergy?`+${i.maxEnergy} max energy`:'',i.regenEnergy?`+${i.regenEnergy} energy regeneration`:'',i.handSize?`+${i.handSize} card per round`:'',i.travelHeal?`+${i.travelHeal} travel healing`:'',i.roundHeal?`+${i.roundHeal} healing per combat round`:'',i.openingSynergy?`Opening synergy: ${maskText(i.openingSynergy)}`:''].filter(Boolean);}
 function itemSummary(i){return [`${sum(i.armor)} armor`,i.renewing?'renewing':'wear-out',...itemBonuses(i)].join(' · ');}
@@ -486,16 +510,16 @@ function equipment(){
 }
 // Seeded play is optional and never the default CTA. Never replace a saved
 // journey without the separate confirmation dialog.
-function seedOptions(id){return `<details class="seed-options"><summary>Advanced options</summary><label>Practice seed (optional) <input id="${id}" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label><p class="muted">Leave blank for a ranked journey. A custom seed is for practice only.</p></details>`;}
+function seedOptions(id){return `<details class="seed-options"><summary>Advanced options</summary><label>Practice seed (optional) <input id="${id}" type="number" min="0" max="9007199254740991" step="1" placeholder="Random"></label><p class="muted">Leave blank for a ranked journey. A custom seed is for practice only; the same seed may produce a different journey after an update.</p></details>`;}
 function intro(){
   const completed=state?.phase==='finished';
-  const primary=state?(completed?action('Begin a new journey','new_prompt',{},false,'home-primary'):action('Continue your journey →','resume_journey',{},false,'home-primary')):action('Begin your journey →','new',{},false,'home-primary');
-  const secondary=state?(completed?action('See journey result →','resume_journey',{},false,'secondary'):action('Start a new journey','new_prompt',{},false,'secondary')):'';
+  const primary=inTutorialSlot?action(state?.outcome==='Tutorial complete'?'Restart tutorial':state?'Continue lessons →':'Learn the Way',state?.outcome==='Tutorial complete'?'new_tutorial_prompt':'open_tutorial',{},false,'home-primary'):state?(completed?action('Begin a new journey','new_prompt',{},false,'home-primary'):action('Continue your journey →','resume_journey',{},false,'home-primary')):action('Begin your journey →','new',{},false,'home-primary');
+  const secondary=inTutorialSlot?action('Return to regular journey','regular_journey',{},false,'secondary'):state?(completed?action('See journey result →','resume_journey',{},false,'secondary'):action('Start a new journey','new_prompt',{},false,'secondary')):'';
   return `<section class="home-screen" aria-labelledby="home-title">
     <header class="home-copy"><h2 id="home-title">The Wandering Fist</h2><p class="home-genre">A rogue-like deck-builder game</p><p class="home-description">Wander across a world of martial arts, combine techniques across nine zones and challenge legendary masters.</p></header>
     <img class="home-art" width="1700" height="708" src="/art/ui/journey.webp?v=5e748886667fcdaa1afc4db4c4f52310ddad61251c7d259dc656d1cb3ef91732" alt="" aria-hidden="true" decoding="async">
-    <div class="home-actions">${primary}${secondary}</div>
-    ${state?'':seedOptions('seed')}
+    <div class="home-actions">${primary}${secondary}${!inTutorialSlot?action('Learn the Way','open_tutorial',{},false,'secondary'):''}</div>
+    ${!inTutorialSlot&&!state?seedOptions('seed'):''}
     <p class="home-note muted">${state?'Your journey is saved. Continue where you left off.':'Free and open source. Your progress is saved automatically.'}</p>
     ${state?`<p class="home-note muted">${esc(journeyModeLabel())}</p>`:''}
   </section>`;
@@ -854,7 +878,7 @@ function tutorialFallbackTarget(step,target){
 }
 function maybeTutorial(){
   const d=tutorialDialog();
-  if(!d||tutorialActive||d.open||dlg.open||$('#hint-dialog')?.open||busy||recovering||!catalog)return;
+  if(state?.mode==='tutorial'||!d||tutorialActive||d.open||dlg.open||$('#hint-dialog')?.open||busy||recovering||!catalog)return;
   refreshTutorialProgress();
   if(tutorialProgress.skipped)return;
   for(const step of tutorialSteps){
@@ -904,7 +928,32 @@ function restoreHandPosition(anchor,hand){
   const r=hand.getBoundingClientRect?.(),w=document.defaultView;
   if(r&&w?.scrollBy&&Math.abs(r.top-anchor.top)>1)w.scrollBy(0,r.top-anchor.top);
 }
-function render(){hideGridHelp();clearSynergyPreview();if(view==='game'&&!state)view='home';const oldHand=app.querySelector('.combat-screen .hand'),anchor=captureHandPosition(oldHand);closeTutorial();const handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();}music?.setScene(view,state,catalog);syncMusicControls();syncLayoutControls();syncCombatOrder();restoreHandPosition(anchor,hand);prepareTouchHints();maybeTutorial();}
+function guidedPanel(){
+  if(state?.mode!=='tutorial'||!state.tutorialHint||state.outcome==='Tutorial complete')return '';
+  const h=state.tutorialHint,a=h.action;
+  const restart=a?.type==='restart_lesson';
+  const replaced=a?.type==='new_tutorial';
+  const card=a?.card?arr(state.deck).find(c=>c.id===a.card):null;
+  const name=card?actual(card).name:a?.ability?ability(a.ability)?.name:a?.item?item(a.item)?.name:'';
+  const label=a?.target&&name?name+' · '+zoneNames[zones.indexOf(a.target)]:name;
+  return `<section class="panel guided-lesson" aria-label="Learn the Way"><div class="guided-heading"><strong>${esc(tr(`Lesson ${Math.min(state.step+1,journeyTotal())} of ${journeyTotal()}`))}</strong><span>${esc(tr(h.title))}</span></div><p>${esc(tr(h.text||''))}</p>${label?`<p class="guide-recommended"><strong>${esc(tr('Recommended'))}:</strong> ${esc(name?tr(name):'')}${a?.target?' · '+esc(tr(zoneNames[zones.indexOf(a.target)])):''}</p>`:''}<div class="row guided-controls">${a&&!restart&&!replaced?action('Show recommended action','guide_locate',{},false,'secondary'):''}${replaced?action('Restart tutorial','new_tutorial_prompt'):action('Restart lesson','restart_lesson_prompt',{},false,'secondary')}${action('Return to regular journey','regular_journey',{},false,'secondary')}</div></section>`;
+}
+function locateGuidedAction(){
+  const a=state?.tutorialHint?.action;
+  if(a?.type==='equip'){view='gear';render();}
+  const target=$('#dialog[open] [data-guide-action]')||$('#app [data-guide-action]');
+  if(target?.scrollIntoView){target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});target.focus?.({preventScroll:true});}
+  else error('The recommended action is unavailable. Restart this lesson to try again.');
+}
+function syncGuidedHand(hand){
+  if(state?.mode!=='tutorial'||!hand)return;
+  const target=hand.querySelector?.('[data-guide-action]')?.closest?.('.combat-card');
+  if(target?.getBoundingClientRect&&hand.getBoundingClientRect){
+    const t=target.getBoundingClientRect(),h=hand.getBoundingClientRect();
+    if(t.left<h.left)hand.scrollLeft+=t.left-h.left;else if(t.right>h.right)hand.scrollLeft+=t.right-h.right;
+  }
+}
+function render(){hideGridHelp();clearSynergyPreview();if(view==='game'&&!state)view='home';const oldHand=app.querySelector('.combat-screen .hand'),anchor=captureHandPosition(oldHand);closeTutorial();const handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=(state.mode==='tutorial'&&state.phase!=='combat'&&state.phase!=='finished'?guidedPanel():state.mode==='tutorial'&&state.phase==='finished'&&state.outcome!=='Tutorial complete'?guidedPanel():'')+({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();syncGuidedHand(hand);}music?.setScene(view,state,catalog);syncMusicControls();syncLayoutControls();syncCombatOrder();restoreHandPosition(anchor,hand);prepareTouchHints();maybeTutorial();}
 function error(msg){let el=$('#error');el.textContent=tr(msg||'');el.hidden=!msg;}
 // A saved state can reference content added by a deployment since this tab
 // loaded. Check IDs as a fallback for servers without the version header.
@@ -930,7 +979,9 @@ function missingCatalogReferences(s,c){
   return [...missing];
 }
 async function request(path,opts){
-  const response=await fetch(path,{cache:'no-store',...opts}),body=await response.json();
+  const config={cache:'no-store',...opts};
+  if(inTutorialSlot&&(path==='/api/state'||path==='/api/action'))config.headers={...config.headers,'X-WF-Tutorial':'1'};
+  const response=await fetch(path,config),body=await response.json();
   if(!response.ok){let e=new Error(body?.error||`HTTP ${response.status}`);e.status=response.status;throw e;}
   return {body,version:response.headers?.get('X-WF-Catalog-Version')||''};
 }
@@ -969,6 +1020,22 @@ async function loadGame(){
   catch(e){recoveryScreen(e.message||'Could not load game.');}
   finally{setBusy(false);}
 }
+// Switching modes loads the other saved game before offering any new game.
+async function switchJourneySlot(tutorial){
+  if(busy||recovering)return;
+  const oldSlot=inTutorialSlot,oldState=state,oldView=view;
+  setBusy(true);error('');closeTutorial();
+  if(dlg.open)dlg.close();
+  rememberJourneySlot(tutorial);
+  try{
+    await syncState(await request('/api/state'));
+    view=tutorial&&state?'game':'home';render();
+  }catch(e){
+    rememberJourneySlot(oldSlot);state=oldState;view=oldView;recovering=false;render();error(e.message||'Could not load game.');
+    return;
+  }finally{setBusy(false);}
+  if(tutorial&&!state)await send('new_tutorial');
+}
 async function send(type,attrs={}){
   if(busy||recovering)return;
   setBusy(true);error('');
@@ -978,7 +1045,7 @@ async function send(type,attrs={}){
     accepted=true;
     if(dlg.open)dlg.close();
     await syncState(next);
-    if(type==='new')view='game';
+    if(type==='new'||type==='new_tutorial')view='game';
     render();
   }catch(e){
     if(accepted){
@@ -1056,15 +1123,25 @@ function openPile(kind){
 }
 function cardDetailsDialog(card){dc.innerHTML=cardHTML(actual(card),{card,turn:state.combat.player});localize(dc);prepareTouchHints();dlg.showModal();}
 function targetDialog(card){let a=actual(card),t=state.combat.player,m=targets(a,t);dc.innerHTML=`<h3>${esc(a.name)} · Choose a target</h3><p class="muted">Select one eligible zone for ${a.targetAmount} attack.</p><div class="matrix">${zones.map((z,i)=>has(m,i)?action(z,'play_target',{card:card.id,target:z},false,'cell syn'):`<span class="cell" aria-label="${zoneNames[i]} unavailable">·</span>`).join('')}</div>`;localize(dc);dlg.showModal();}
-function serviceDialog(choice){let eligible=state.deck.filter(c=>choice!=='upgrade'||!c.upgraded);dc.innerHTML=`<h3>${choice==='upgrade'?'Upgrade':'Forget'} a technique</h3><p class="muted">Price: ${price(5)} gold.</p><label>Choose a card <select id="service-card">${eligible.map(c=>`<option value="${c.id}">${esc(actual(c).name)}${c.upgraded?' +':''} · #${c.id}${choice==='upgrade'?' · '+esc(upgradeText(actual(c))):''}</option>`).join('')}</select></label><p>${action('Confirm','shop_confirm',{choice})}</p>`;localize(dc);dlg.showModal();}
-function newPrompt(){if(!state){view='home';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. Leave the seed blank for ranked play; custom seeds are practice only.</p>'+seedOptions('new-seed')+'<p>'+action('Replace saved journey','new_confirm')+'</p>';localize(dc);dlg.showModal();}
+function serviceDialog(choice){
+  if(!['upgrade','remove'].includes(choice)||state?.phase!=='shop'||!state.shop)return;
+  const blocked=arr(state.shop.used).includes(choice)||state.gold<price(5)||(choice==='upgrade'?!state.deck.some(c=>!c.upgraded):state.deck.length<=8);
+  if(blocked)return;
+  dc.innerHTML=`<h3>${esc(choice==='upgrade'?'Upgrade a technique':'Forget a technique')}</h3><p class="muted">Price: ${price(5)} gold.</p><div class="collection service-card-collection">${deckServiceCards(choice,'shop',{choice}).join('')}</div>`;
+  localize(dc);prepareTouchHints();dlg.showModal();
+}
+function tutorialPrompt(whole){
+  dc.innerHTML=`<h3>${esc(whole?'Restart tutorial?':'Restart lesson?')}</h3><p>${esc(whole?'This resets only the tutorial. Your regular journey is unaffected.':'Return to the beginning of this lesson. Earlier completed lessons are kept.')}</p>${action(whole?'Restart tutorial':'Restart lesson',whole?'new_tutorial':'restart_lesson')}`;
+  localize(dc);dlg.showModal();
+}
+function newPrompt(){if(inTutorialSlot){if(state)tutorialPrompt(true);else switchJourneySlot(false);return;}if(!state){view='home';render();return;}dc.innerHTML='<h3>Begin a new journey?</h3><p>This replaces the current saved journey for this browser. Leave the seed blank for ranked play; custom seeds are practice only.</p>'+seedOptions('new-seed')+'<p>'+action('Replace saved journey','new_confirm')+'</p>';localize(dc);dlg.showModal();}
 function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw!==''){let n=Number(raw);if(!Number.isSafeInteger(n)||n<0){error('Seed must be a nonnegative safe integer.');return;}attrs.seed=n;}send('new',attrs);}
 document.addEventListener('click',e=>{const b=e.target.closest('button');const card=handCard(e.target);
   if(!b&&gridHelpElement(e.target)){clearSynergyPreview();openGridHelp(gridHelpElement(e.target));return;}
   if(!b&&card){if(e.pointerType!=='mouse'){if(synergyPreviewCard===card&&synergyPreviewMode==='tap')clearSynergyPreview();else showSynergyPreview(card,'tap');}return;}
   hideGridHelp();clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all'};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
 case 'gear_service_prompt':{const i=item(attrs.item);dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>This permanently removes the selected equipment from your inventory.</p>'+action('Confirm','shop',attrs);localize(dc);dlg.showModal();break;}
-case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'resume_journey':if(state){view='game';render();}break;case 'new':if(!state)newGame('#seed');else newPrompt();break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'view_pile':openPile(d.pile);break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;case 'shop_confirm':send('shop',{choice:d.choice,card:Number($('#service-card').value)});break;default:send(type,attrs);}});
+case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'regular_journey':switchJourneySlot(false);break;case 'open_tutorial':if(inTutorialSlot&&state){view='game';render();}else switchJourneySlot(true);break;case 'new_tutorial_prompt':tutorialPrompt(true);break;case 'restart_lesson_prompt':tutorialPrompt(false);break;case 'guide_locate':locateGuidedAction();break;case 'resume_journey':if(state){view='game';render();}break;case 'new':if(!state)newGame('#seed');else newPrompt();break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'view_pile':openPile(d.pile);break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;default:send(type,attrs);}});
 function updateCollection(){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;localize(temp);$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));}
 document.defaultView?.addEventListener('resize',applyLayout);
 document.defaultView?.addEventListener('resize',placeTutorial);

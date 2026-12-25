@@ -865,3 +865,28 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
 - Optional `node tests/tutorial-browser.js`: acquire then draw a history card
   in portrait layout, verify card-to-grid tutorial sequence, temporary details
   expansion and persistent grid discovery on reload.
+
+## v0.4.38 — guided journey regression tests
+
+- `TestTutorialReplay` follows the actual server-projected recommendations
+  through all eight lessons, serializing and reloading each accepted state.
+  It checks all three victories, required rewards, upgrade, equipment, final
+  completion, zero campaign RNG calls and independence from catalogue order.
+- `TestTutorialCheckpointAndDeviation` checks Undo, checkpoint restart,
+  required shop learning outcomes and preservation of earlier lessons.
+- `TestTutorialHTTPIsolation` checks independent regular/tutorial cookies,
+  cross-slot rejection, no ranked submissions, revision checks and private
+  checkpoint data. The deployment playbook includes these tests in its early
+  `go test -count=1 ./...` gate.
+- Offline frontend tests cover the dedicated save mode, resume and return,
+  restart confirmation, highlighted actions and the shared detailed shop
+  chooser; locale checks include all authored guide messages.
+- The three recommended combat sequences were checked with a separate model
+  using the current card data. Actual Go test execution and real browser
+  acceptance were unavailable in this build environment; run the deployment
+  gate and try Learn the Way in the test instance before deploying to production.
+
+When changing card or encounter balance, rerun the guided replay test. If a
+scripted exercise no longer works, adjust the authored hand and sequence. If
+old tutorial checkpoints are no longer compatible, increment tutorialVersion
+and allow learners to restart the tutorial; do not invalidate ranked saves.

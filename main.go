@@ -32,6 +32,16 @@ type Server struct {
 const cookieName = "wandering_fist"
 const testCookieName = "wandering_fist_test"
 
+func tutorialSlot(r *http.Request) bool { return r.Header.Get("X-WF-Tutorial") == "1" }
+func (s *Server) slotCookieName(r *http.Request) string {
+	name := s.sessionCookieName()
+	if tutorialSlot(r) { return name+"_tutorial" }
+	return name
+}
+func slotMatches(run *Run,r *http.Request) bool {
+	return run==nil || (run.Mode==modeTutorial)==tutorialSlot(r)
+}
+
 func (s *Server) sessionCookieName() string {
 	if s.testInstance {
 		return testCookieName
@@ -39,7 +49,7 @@ func (s *Server) sessionCookieName() string {
 	return cookieName
 }
 func (s *Server) sessionID(r *http.Request) string {
-	c, e := r.Cookie(s.sessionCookieName())
+	c, e := r.Cookie(s.slotCookieName(r))
 	if e != nil || len(c.Value) != 64 {
 		return ""
 	}
@@ -198,11 +208,19 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, e)
 		return
 	}
+	if !slotMatches(run,r) {
+		reject(409,"wrong_journey_slot","Saved journey belongs to a different game mode.")
+		return
+	}
 	if run != nil {
 		event.Journey = auditJourney(id,run)
 		event.Before = auditPosition(run)
 	}
-	if a.Type == "new" {
+	if a.Type == "new" || a.Type == "new_tutorial" {
+		if (a.Type=="new_tutorial")!=tutorialSlot(r) || (a.Type=="new_tutorial" && a.Seed!=nil) {
+			reject(400,"invalid_journey_mode","Select the correct journey mode.")
+			return
+		}
 		if run != nil && a.Revision != run.Revision {
 			reject(409,"stale_revision","Game changed in another tab. Refresh and try again.")
 			return
@@ -218,7 +236,10 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var next *Run
-		if a.Seed != nil {
+		if a.Type=="new_tutorial" {
+			next,err=s.catalog.newTutorialRun()
+			if err!=nil { event.Reason="tutorial_setup_failed"; s.internal(w,err); return }
+		} else if a.Seed != nil {
 			next = s.catalog.newRun(*a.Seed)
 		} else {
 			next = s.catalog.newRunWithMode(modeRanked,0)
@@ -279,7 +300,7 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	event.Selection = auditSelection(a,event.Before)
 	event.After = auditPosition(run)
 	event.Visible = auditVisible(run,a.Type)
-	http.SetCookie(w, &http.Cookie{Name: s.sessionCookieName(), Value: id, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 90})
+	http.SetCookie(w, &http.Cookie{Name: s.slotCookieName(r), Value: id, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 90})
 	reply(w, 200, publicRun(run))
 }
 func (s *Server) handler() http.Handler {
@@ -303,6 +324,7 @@ func (s *Server) handler() http.Handler {
 			s.internal(w, e)
 			return
 		}
+		if !slotMatches(run,r) { fail(w,409,"Saved journey belongs to a different game mode."); return }
 		reply(w, 200, publicRun(run))
 	})
 	mux.HandleFunc("/api/action", s.action)

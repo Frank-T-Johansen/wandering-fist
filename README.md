@@ -12,7 +12,11 @@ The title screen provides Begin or Continue, with a confirmation before
 replacing any saved journey. Home and Continue are view-only navigation,
 including during combat. Custom practice seeds are under Advanced options.
 Language, theme, reference pages and scores remain available from the header.
-The tutorial begins with the first travel screen, not the title screen.
+The contextual help popups begin with the first regular travel screen, not the
+title screen. **Learn the Way** on the title screen opens an optional, separately
+saved tutorial. Its eight authored lessons use fixed encounters, hands, rewards
+and shop stock, not a randomly generated practice seed. You can return to your
+regular journey at any time. Tutorial scores are never ranked.
 Light mode is the default on all devices. The selected palette also declares
 its browser color scheme, opting out of automatic webpage darkening where
 supported. If a browser forcibly darkens websites despite that opt-out, turn
@@ -604,3 +608,18 @@ The standard production command and combat/ranking rules are unchanged.
   active; equipped armor remains visible even after it wears out.
 - Discovery is a local browser preference independent of tutorial progress,
   and does not alter combat, save compatibility or high-score eligibility.
+
+### v0.4.38 — Learn the Way and detailed shop card selection
+
+- Eight guided lessons cover practice combat, learning a technique, a duel,
+  buying equipment and a stance and forgetting a card at a shop, an honor
+  choice, upgrading a technique, lethal combat, and recovery. No final boss.
+- The inline guide recommends a legal action and highlights the corresponding
+  control. Experiment freely; Undo or restart the current lesson if necessary.
+  Restarting a lesson restores its checkpoint, not earlier completed lessons.
+- The tutorial has its own versioned lesson definitions and cookie-backed save,
+  independent from regular ranked or custom-seed journeys. Custom seeds remain
+  under Advanced options; the same seed may change after a game update.
+- Shop upgrade and forget services now use the same detailed card renderer as
+  encounter rewards; prices, eligibility and upgrade rules are unchanged.
+- Authored lessons and labels are localized in all supported languages.

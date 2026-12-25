@@ -624,3 +624,18 @@ button.pile span{text-decoration:underline;text-underline-offset:.15em}
 html[data-layout="portrait"] .synergy-popup{max-width:calc(100vw - 16px);width:max-content;padding:.35rem .55rem;font-size:.76rem}
 html[data-layout="portrait"] .synergy-popup strong{margin-bottom:.15rem}
 html[data-layout="portrait"] button.pile{min-height:44px}
+
+/* Guided lessons are inline rather than stacked modal popups. */
+.guided-lesson{border-color:var(--gold);margin:0 0 .65rem;padding:.65rem .85rem;min-width:0}
+.guided-lesson p{margin:.25rem 0}
+.guided-heading{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;color:var(--gold)}
+.guide-recommended{font-size:.9rem}
+.guided-controls{margin-top:.45rem;gap:.35rem;flex-wrap:wrap}
+.guided-controls button{font-size:.82rem;padding:.35rem .55rem}
+button.guided-action{outline:3px solid var(--focus);outline-offset:1px}
+#dialog:has(.service-card-collection){width:min(960px,95vw);max-width:95vw;max-height:90dvh;overflow:auto}
+#dialog .service-card-collection .matrix{margin:0}
+#dialog .service-card-collection .cell{min-width:0;padding:0}
+html[data-layout="portrait"] #dialog:has(.service-card-collection){width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
+html[data-layout="portrait"] .guided-lesson{font-size:.86rem;scroll-margin-top:5rem}
+html[data-layout="portrait"] .guided-controls button{min-height:44px}

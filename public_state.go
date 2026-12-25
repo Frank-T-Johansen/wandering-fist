@@ -52,6 +52,15 @@ func publicRun(run *Run) interface{} {
 		"outcome": run.Outcome, "finalResult": run.FinalResult, "lastFight": run.LastFight,
 	}
 	if run.Mode == modePractice { view["seed"] = run.Seed }
+	if run.Mode == modeTutorial {
+		view["tutorialTotal"] = len(tutorialLessons)
+		view["tutorialHint"] = tutorialRecommendation(run)
+		// Current road only: the encounter preview must describe the fixed
+		// tutorial reward, not the normal random selection.
+		if lesson := run.tutorialLesson(); run.Phase == "travel" && lesson != nil && lesson.Learn != "" {
+			view["tutorialLearn"] = lesson.Learn
+		}
+	}
 	if f := run.Combat; f != nil {
 		view["combat"] = map[string]interface{}{
 			"encounter": f.Encounter, "round": f.Round, "fightType":f.FightType,

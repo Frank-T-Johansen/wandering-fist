@@ -211,10 +211,13 @@ type Entry struct {
 const (
 	modeRanked = "ranked"
 	modePractice = "practice"
+	modeTutorial = "tutorial"
 	modeLegacy = "legacy"
 )
 
 type Run struct {
+	TutorialVersion int `json:"tutorialVersion,omitempty"`
+	TutorialCheckpoint []byte `json:"tutorialCheckpoint,omitempty"`
 	RulesVersion int `json:"rulesVersion,omitempty"`
 	EntryPoints []int `json:"entryPoints,omitempty"`
 	EntryNotes map[int]string `json:"entryNotes,omitempty"`
@@ -501,7 +504,7 @@ func (c *Catalog) startCombat(s *Run, e Encounter) error {
 	f.RoundStartEnergy = min(f.MaxEnergy, f.RegenEnergy)
 	s.Combat = f
 	s.Phase = "combat"
-	s.rng().Shuffle(len(f.Draw), func(i, j int) { f.Draw[i], f.Draw[j] = f.Draw[j], f.Draw[i] })
+	shuffleCombatDraw(s,f.Draw)
 	return c.startRound(s)
 }
 func (c *Catalog) roundWithStances(f *Combat) Turn {
@@ -554,7 +557,7 @@ func (c *Catalog) startRound(s *Run) error {
 			}
 			f.Draw = f.Discard
 			f.Discard = []Card{}
-			s.rng().Shuffle(len(f.Draw), func(i, j int) { f.Draw[i], f.Draw[j] = f.Draw[j], f.Draw[i] })
+			shuffleCombatDraw(s,f.Draw)
 		}
 		f.Hand = append(f.Hand, f.Draw[0])
 		f.Draw = f.Draw[1:]
@@ -844,7 +847,10 @@ func (c *Catalog) advanceEffects(s *Run) error {
 		case "learn","replace","learn_special":
 			k, _ := strconv.Atoi(p[2])
 			var offers []string
-			if p[0] == "learn_special" {
+			if lesson:=s.tutorialLesson(); lesson!=nil {
+				if lesson.Learn=="" || c.Abilities[lesson.Learn].ID=="" { return errors.New("Tutorial reward unavailable.") }
+				offers=[]string{lesson.Learn}
+			} else if p[0] == "learn_special" {
 				offers = c.specialOffers(s, p[1], k)
 			} else {
 				var tags []string
@@ -873,6 +879,12 @@ func (c *Catalog) advanceEffects(s *Run) error {
 			c.acquire(s, p[1])
 		case "shop":
 			s.Shop = &Shop{Profile: p[1], Offers: []string{}, Used: []string{}}
+			if s.Mode==modeTutorial {
+				s.Shop.Offers=[]string{"tiger_prowl_stance"}
+				s.Shop.Item="breathing_vest"
+				s.Phase="shop"
+				return nil
+			}
 			switch p[1] {
 			case "roadside":
 				s.Shop.Offers = append(c.sample(s, "common", 2), c.sample(s, "uncommon", 1)...)
@@ -1020,6 +1032,7 @@ func (c *Catalog) next(s *Run) error {
 	if s.Phase != "aftermath" {
 		return errors.New("Resolve the current encounter first.")
 	}
+	if s.Mode==modeTutorial { return c.nextTutorial(s) }
 	s.Encounter = ""
 	s.EncounterMessages = nil
 	s.Step++
@@ -1064,7 +1077,10 @@ type Action struct {
 }
 
 func (c *Catalog) act(s *Run, a Action) error {
+	if s.Mode==modeTutorial && s.TutorialVersion!=tutorialVersion { return errors.New("The tutorial has changed. Start a new tutorial.") }
 	switch a.Type {
+	case "restart_lesson":
+		return c.restartTutorialLesson(s)
 	case "encounter":
 		return c.encounter(s, a.Encounter, a.Choice)
 	case "equip":

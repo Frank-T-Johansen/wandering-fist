@@ -629,3 +629,10 @@ The standard production command and combat/ranking rules are unchanged.
 - Hover over Preview upgrade (or the Upgrade this card action) to see the exact new numbers, energy cost, target bonus or synergy/stance cells highlighted on the card. On touch screens, tap the preview label to turn it on or off. Keyboard users can activate the same button. On an upgraded card, its improved values are highlighted without applying the upgrade again.
 - Full technique cards share the preview in the deck, shop, reward, reference and card-details views; the compact combat hand still shows actual playable values only. A preview never spends gold, changes a card or sends a server action.
 - Equipment is a visible top-level mobile tab between Journey and My deck; the compact combat header prioritizes Equipment over My deck. No game balance or ranking rules change.
+
+
+### v0.4.40 — guided tutorial on the test instance
+
+- Fix the test HTTPS proxy to forward the guided tutorial save cookie as well as the regular test save cookie. Both production save cookies remain excluded. Existing tutorial saves resume without being reset.
+- Add regression coverage for the test proxy's complete cookie allowlist and starting the tutorial's first practice bout with a new browser session.
+- No game, save-format or ranking rules change.

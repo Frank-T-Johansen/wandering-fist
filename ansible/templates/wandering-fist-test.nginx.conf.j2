@@ -37,9 +37,9 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Connection "";
-        # Browsers send cookies across ports. Never forward the production
-        # session cookie to experimental application code.
-        proxy_set_header Cookie "wandering_fist_test=$cookie_wandering_fist_test";
+        # Browsers send cookies across ports. Allow both test save slots,
+        # but never forward either production save cookie to experimental code.
+        proxy_set_header Cookie "wandering_fist_test=$cookie_wandering_fist_test; wandering_fist_test_tutorial=$cookie_wandering_fist_test_tutorial";
         proxy_connect_timeout 5s;
         proxy_read_timeout 20s;
         proxy_send_timeout 20s;

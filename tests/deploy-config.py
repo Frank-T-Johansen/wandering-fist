@@ -211,7 +211,29 @@ for ipv6 in (False, True):
     assert ("listen [::]:8443 ssl;" in conf) == ipv6
     assert "proxy_pass http://127.0.0.1:8081;" in conf
     assert "proxy_set_header Host $http_host;" in conf
-    assert 'proxy_set_header Cookie "wandering_fist_test=$cookie_wandering_fist_test";' in conf
+    # Creating a tutorial succeeds even without forwarding its incoming
+    # cookie; the next action must also receive that cookie. Check the exact
+    # allowlist rather than merely testing that the regular test slot exists.
+    cookie_header = re.findall(r'proxy_set_header Cookie "([^"]*)";', conf)
+    assert len(cookie_header) == 1
+    cookie_slots = dict(part.strip().split("=", 1) for part in cookie_header[0].split(";"))
+    assert cookie_slots == {
+        "wandering_fist_test": "$cookie_wandering_fist_test",
+        "wandering_fist_test_tutorial": "$cookie_wandering_fist_test_tutorial",
+    }, "Both test slots must be forwarded, and neither production slot"
+    # Ensure expansion is correct for a tutorial-only browser and for a
+    # browser with all four session cookies on the same hostname.
+    for regular in ("", "a" * 64):
+        incoming = {
+            "wandering_fist": "b" * 64,
+            "wandering_fist_tutorial": "c" * 64,
+            "wandering_fist_test": regular,
+            "wandering_fist_test_tutorial": "d" * 64,
+        }
+        forwarded = {name: incoming[var[len("$cookie_"):]]
+                     for name, var in cookie_slots.items()}
+        assert forwarded == {"wandering_fist_test": regular,
+                             "wandering_fist_test_tutorial": "d" * 64}
     assert "zone=wf_test_requests" in conf and "zone=wf_requests" not in conf
     assert "/etc/letsencrypt/live/game.example.org/fullchain.pem" in conf
     assert "ssl_session_cache shared:wf_test_tls" in conf

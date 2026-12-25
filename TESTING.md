@@ -903,3 +903,18 @@ and allow learners to restart the tutorial; do not invalidate ranked saves.
   the equipment tutorial's target after rotation. Chromium was unavailable
   in the patch build environment; verify these interactions on the test
   instance. No server rules or catalogue data changed.
+
+
+## v0.4.40 — guided tutorial test-proxy regression
+
+- Offline deployment checks require exactly the regular and guided tutorial test
+  cookies in the test Nginx proxy's Cookie header, for IPv4 and dual-stack
+  configurations. Both production cookies remain excluded.
+- The HTTPS HTTP integration test uses a cookie jar to start the tutorial from
+  a fresh browser, accept the first encounter, reload the combat, and switch
+  to a separate regular journey. It exercises production and test cookie names.
+- After deploying to the test listener, open a fresh private browser window,
+  start Learn the Way, select Accept the challenge and confirm combat opens.
+  Reload and confirm the tutorial combat resumes. Return to a regular journey,
+  then reopen the tutorial and confirm the combat remains saved. This verifies
+  the actual Nginx forwarding, which a direct Go HTTP test cannot exercise.

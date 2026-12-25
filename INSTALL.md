@@ -201,12 +201,13 @@ zones and the same security settings as the production proxy.
 | Application/source | `/opt/wandering-fist` | `/opt/wandering-fist-test` |
 | Saves/high scores | `/var/lib/wandering-fist` | `/var/lib/wandering-fist-test` |
 | Nginx configuration | `wandering-fist.conf` | `wandering-fist-test.conf` |
-| Session cookie | `wandering_fist` | `wandering_fist_test` |
+| Regular session cookie | `wandering_fist` | `wandering_fist_test` |
+| Guided tutorial cookie | `wandering_fist_tutorial` | `wandering_fist_test_tutorial` |
 
 The test UI is labeled **Test instance** and asks search engines not to index
 it. Existing production browser sessions remain intact because the two
 instances use different session and tutorial cookies (cookies are otherwise
-shared across ports). The test proxy forwards only the test session cookie.
+shared across ports). The test proxy forwards only the two test session cookies (regular and guided tutorial).
 This is operational isolation, not a security boundary for untrusted code:
 use a separate hostname/machine if running code you do not trust. The test
 URL is reachable by anyone who can reach its port; it is not password-protected.

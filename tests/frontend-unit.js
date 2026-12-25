@@ -1055,8 +1055,14 @@ async function testGuidedModeAndShopUI(){
         const slot=opts.headers?.['X-WF-Tutorial']==='1';
         requests.push({url,slot,body:opts.body?JSON.parse(opts.body):null});
         if(url==='/api/action'){
-            assert(slot);assert.deepEqual(JSON.parse(opts.body),{type:'new_tutorial',revision:0});
-            tutorialSave=guided;
+            assert(slot);
+            if(!tutorialSave){
+                assert.deepEqual(JSON.parse(opts.body),{type:'new_tutorial',revision:0});
+                tutorialSave=guided;
+            }else{
+                assert.deepEqual(JSON.parse(opts.body),{type:'encounter',revision:1,encounter:'shop',choice:'a'});
+                tutorialSave={...guided,phase:'aftermath',revision:2};
+            }
         }else assert.equal(url,'/api/state');
         return {ok:true,json:async()=>slot?tutorialSave:regular};
     };
@@ -1067,15 +1073,19 @@ async function testGuidedModeAndShopUI(){
     assert.match(appElement.innerHTML,/Lesson 1 of 8/);
     assert.match(appElement.innerHTML,/data-guide-action[^>]*data-action="encounter"/);
     assert.deepEqual(requests.map(r=>[r.url,r.slot]),[['/api/state',true],['/api/action',true]]);
+    click('encounter',{encounter:'shop',choice:'a'});await tick();
+    assert.equal(t.getState().mode,'tutorial');
+    assert.equal(t.getState().revision,2);
+    assert.equal(requests.at(-1).slot,true);
     click('regular_journey');await tick();
     assert.equal(t.getState().revision,4);
     assert.equal(requests.at(-1).slot,false);
     click('open_tutorial');await tick();
     assert.equal(t.getState().mode,'tutorial');
-    assert.equal(requests.filter(r=>r.url==='/api/action').length,1);
+    assert.equal(requests.filter(r=>r.url==='/api/action').length,2);
     click('restart_lesson_prompt');
     assert.match(dialogContent.innerHTML,/Earlier completed lessons are kept/);
-    assert.equal(requests.filter(r=>r.url==='/api/action').length,1);
+    assert.equal(requests.filter(r=>r.url==='/api/action').length,2);
     dialog.close();
     // Shop and encounter chooser share detailed cards, not a select list.
     const deck=[{id:1,ability:'tiger',upgraded:true},{id:2,ability:'wide',upgraded:false}];
@@ -1088,7 +1098,7 @@ async function testGuidedModeAndShopUI(){
     assert.match(dialogContent.innerHTML,/upgrade-info/);
     assert.match(dialogContent.innerHTML,/data-guide-action[^>]*data-action="shop"[^>]*data-choice="upgrade"[^>]*data-card="2"/);
     assert.doesNotMatch(dialogContent.innerHTML,/<select|Tiger Prowl Stance/);
-    assert.equal(requests.filter(r=>r.url==='/api/action').length,1);
+    assert.equal(requests.filter(r=>r.url==='/api/action').length,2);
     dialog.close();
     vm.runInContext("rememberJourneySlot(false);",ctx);
     t.set(c,regular);

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"reflect"
 	"strings"
@@ -127,4 +128,82 @@ func TestTutorialHTTPIsolation(t *testing.T) {
 	srv.testInstance=true
 	r:=httptest.NewRequest("GET","/api/state",nil);r.Header.Set("X-WF-Tutorial","1")
 	if srv.slotCookieName(r)!=testCookieName+"_tutorial" { t.Fatal("test tutorial cookie conflicts with production") }
+}
+
+// Exercise the real Set-Cookie / Cookie round trip over HTTPS, including the
+// first encounter action, with no pre-existing regular save. The deployment
+// config test separately checks the intervening Nginx cookie allowlist.
+func TestTutorialHTTPSFirstBout(t *testing.T) {
+	for _, profile := range []struct {
+		name string
+		test bool
+	}{
+		{"production", false},
+		{"test", true},
+	} {
+		t.Run(profile.name, func(t *testing.T) {
+			srv := &Server{catalog: testCatalog(t), dir: t.TempDir(), secure: true, testInstance: profile.test}
+			h := httptest.NewTLSServer(srv.handler())
+			defer h.Close()
+			client := h.Client()
+			jar, err := cookiejar.New(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			client.Jar = jar
+			request := func(method, path, body string, tutorial bool) map[string]interface{} {
+				t.Helper()
+				r, err := http.NewRequest(method, h.URL+path, strings.NewReader(body))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if method == "POST" {
+					r.Header.Set("Content-Type", "application/json")
+					r.Header.Set("X-WF-Action", "1")
+					r.Header.Set("Origin", h.URL)
+				}
+				if tutorial {
+					r.Header.Set("X-WF-Tutorial", "1")
+				}
+				resp, err := client.Do(r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer resp.Body.Close()
+				var data map[string]interface{}
+				if err = json.NewDecoder(resp.Body).Decode(&data); err != nil {
+					t.Fatal(err)
+				}
+				if resp.StatusCode != http.StatusOK {
+					t.Fatalf("%s %s: %d %v", method, path, resp.StatusCode, data)
+				}
+				return data
+			}
+			if data := request("GET", "/api/state", "", true); data != nil {
+				t.Fatal("fresh browser had a tutorial")
+			}
+			created := request("POST", "/api/action", `{"type":"new_tutorial","revision":0}`, true)
+			if created["phase"] != "travel" || created["mode"] != modeTutorial {
+				t.Fatal("tutorial failed to initialize", created)
+			}
+			combat := request("POST", "/api/action", `{"type":"encounter","revision":1,"encounter":"village_sparring_ring","choice":"a"}`, true)
+			if combat["phase"] != "combat" || combat["mode"] != modeTutorial || combat["revision"] != float64(2) {
+				t.Fatal("first tutorial bout did not start", combat)
+			}
+			if data := request("GET", "/api/state", "", false); data != nil {
+				t.Fatal("tutorial cookie accessed the regular slot")
+			}
+			regular := request("POST", "/api/action", `{"type":"new","revision":0,"seed":42}`, false)
+			if regular["mode"] != modePractice {
+				t.Fatal("regular journey not created", regular)
+			}
+			resumed := request("GET", "/api/state", "", true)
+			if resumed["phase"] != "combat" || resumed["revision"] != float64(2) || resumed["mode"] != modeTutorial {
+				t.Fatal("tutorial did not resume with both cookies present", resumed)
+			}
+			if data := request("GET", "/api/state", "", false); data["revision"] != float64(1) || data["mode"] != modePractice {
+				t.Fatal("regular journey was changed by tutorial", data)
+			}
+		})
+	}
 }

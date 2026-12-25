@@ -849,3 +849,19 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   actual card details in pile dialogs, popup bounds and zero extra action
   requests. Verify on a real phone, especially when the keyboard or browser
   bars resize the viewport.
+
+## v0.4.37 — progressive disclosure of combat grids
+
+- `node tests/frontend-unit.js`: history stays hidden with an ordinary deck
+  or before a history technique is first drawn; appears with an empty history
+  mask, persists after the card leaves the hand and between fights, and is
+  hidden after the last relevant technique is forgotten. Check separate
+  active stance bonus grids and equipped armor.
+- `node tests/tutorial-unit.js`: 34 topics, sequential history card/grid
+  acknowledgment, legacy cookies and persistence across reloads. History grid
+  tutorial does not depend on a filled symbol and cannot precede the card.
+- `node tests/i18n-unit.js` and `python3 tests/locale-catalog.py`: both history
+  explanations localized in all nine languages.
+- Optional `node tests/tutorial-browser.js`: acquire then draw a history card
+  in portrait layout, verify card-to-grid tutorial sequence, temporary details
+  expansion and persistent grid discovery on reload.

@@ -8,11 +8,12 @@ const zero=()=>Array(9).fill(0);
 const strike={id:'punch',name:'Straight Punch',category:'strike',rarity:'starter',cost:2,attack:[0,0,0,0,5,0,0,0,0],defense:zero(),affinity:16,next:16,persistent:0,targetRule:'fixed',upgradeKind:'attack',upgradeCell:4,upgradeAmount:1,flavor:'Direct punch.',tags:['fist']};
 const guard={...strike,id:'guard',name:'Basic Guard',category:'guard',attack:zero(),defense:[0,0,0,0,5,0,0,0,0],next:16,affinity:0};
 const stance={...strike,id:'stance',name:'Crane Watch Stance',category:'stance',rarity:'common',attack:zero(),stanceSynergy:2,stanceDefense:2,upgradeKind:'stance_defense',upgradeMask:1};
+const historyTechnique={...strike,id:'history_test',name:'Somersault Kick',attack:zero(),targetRule:'synergy_history',targetAmount:1};
 const road={id:'watch',name:'Village Watch',kind:'combat',chapter:'1',aLabel:'Fight the watch',aCost:0,aFace:{},aEffects:'gold:3',aPoints:2,loss:'face:-1',description:'Choose wisely.',fightType:'duel',opponent:'Watchman',vitality:14,roundLimit:4,forcedFace:{max:3}};
 const shop={...road,id:'shop',name:'Market',kind:'shop',forcedFace:{},aLabel:'Visit shop',aEffects:'shop:roadside'};
 const gear={id:'boots',name:'Springstep Boots',slot:'boots',rarity:'common',armor:[0,0,0,0,0,0,0,1,0],maxEnergy:1,price:4,description:'Sturdy boots.'};
 const spareGear={...gear,id:'spare_boots',name:'Pilgrim Boots'};
-const catalog={abilities:{punch:strike,stance,guard},abilityOrder:['punch','stance','guard'],encounters:{watch:road,shop},encounterOrder:['watch','shop'],items:{boots:gear,spare_boots:spareGear},itemOrder:['boots','spare_boots']};
+const catalog={abilities:{punch:strike,stance,guard,history_test:historyTechnique},abilityOrder:['punch','stance','guard'],encounters:{watch:road,shop},encounterOrder:['watch','shop'],items:{boots:gear,spare_boots:spareGear},itemOrder:['boots','spare_boots']};
 const deck=[{id:1,ability:'punch'},{id:2,ability:'stance'}];
 const travel={phase:'travel',mode:'ranked',revision:1,chapter:1,chapterLength:16,step:0,face:3,gold:10,vitality:20,score:0,deck,roads:['watch','shop'],inventory:['boots'],equipped:{boots:'boots'},log:[],messages:[]};
 const turn={energy:3,attack:zero(),defense:zero(),armor:gear.armor,immediate:0,persistent:0,stanceSynergy:0,stanceAttack:0,stanceDefense:0,history:0,played:[]};
@@ -251,12 +252,13 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
         await details.tap();assert.equal(await details.getAttribute('aria-expanded'),'true');
         assert.equal(await mobile.locator('.combat-overview').isVisible(),true);
-        await mobile.locator('.combat-overview [data-grid-help="history"]').tap();
+        assert.equal(await mobile.locator('.combat-overview [data-grid-help="history"]').count(),0);
+        await mobile.locator('.combat-overview [data-grid-help="immediate"]').tap();
         await mobile.locator('#hint-dialog[open]').waitFor();
-        assert.match(await mobile.locator('#hint-content').textContent(),/History does not reduce energy costs/);
+        assert.match(await mobile.locator('#hint-content').textContent(),/discounts the very next technique/);
         await mobile.locator('#hint-close').tap();
 
-        assert.ok(await mobile.locator('.combat-extra:visible').count()>=4);
+        assert.ok(await mobile.locator('.combat-extra:visible').count()>=3);
         await details.tap();assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
         // Short portrait viewport: after scrolling down to the hand, the four
         // maps remain completely in the viewport and the round toolbar is visible.
@@ -425,7 +427,8 @@ const server=http.createServer(async(req,res)=>{
         await learner.goto(url);await learner.locator('[data-action="resume_journey"]').tap();
         await learner.locator('.hand').waitFor();assert.equal(await lModal.isVisible(),false);
         await learner.locator('[data-action="play"][data-card="3"]').tap();
-        await gridTopic('Immediate','immediate');await gridTopic('History only','history');
+        await gridTopic('Immediate','immediate');
+        assert.equal(await learner.locator('[data-grid-help="history"]').count(),0);
         await lModal.waitFor({state:'hidden'});
         assert.equal(await learner.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'false');
         await learner.locator('[data-action="undo"]').tap();
@@ -437,6 +440,29 @@ const server=http.createServer(async(req,res)=>{
         await gridTopic('All round','round');await gridTopic('Combat synergy','combat');await gridTopic('Attack bonus','attack-bonus');await gridTopic('Defense bonus','defense-bonus');
         await lModal.waitFor({state:'hidden'});
         assert.equal(await learner.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'false');
+        // Acquire a history-based card without drawing it.
+        const historyCard={id:4,ability:'history_test'};
+        state={...state,deck:[...state.deck,historyCard]};
+        await learner.reload();await learner.locator('[data-action="resume_journey"]').tap();
+        assert.equal(await learner.locator('[data-grid-help="history"]').count(),0);
+        // Draw it when history is empty. Card tutorial precedes the grid.
+        state={...state,combat:{...state.combat,hand:[...state.combat.hand,historyCard],player:{...state.combat.player,history:0}}};
+        await learner.reload();await learner.locator('[data-action="resume_journey"]').tap();
+        await lModal.waitFor({state:'visible'});
+        assert.equal(await lTitle.textContent(),'Using synergy history');
+        assert.equal(await learner.locator('[data-tutorial-history].tutorial-focus').count(),1);
+        await learner.locator('#tutorial-ok').tap();
+        await lModal.waitFor({state:'visible'});
+        assert.equal(await lTitle.textContent(),'History only');
+        assert.equal(await learner.locator('[data-grid-help="history"]:not([data-grid-active]).tutorial-focus').count(),1);
+        assert.equal(await learner.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'true');
+        await learner.locator('#tutorial-ok').tap();
+        await lModal.waitFor({state:'hidden'});
+        assert.equal(await learner.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'false');
+        state={...state,combat:{...state.combat,hand:state.combat.hand.filter(c=>c.id!==historyCard.id)}};
+        await learner.reload();await learner.locator('[data-action="resume_journey"]').tap();
+        assert.equal(await learner.locator('[data-grid-help="history"]').count(),1);
+        assert.equal(await lModal.isVisible(),false);
         await learning.close();
         assert.deepEqual(errors,[]);
         console.log('Tutorial browser tests passed: one-at-a-time, persisted acknowledgements, skip/reset, no extra game actions, native dialogs, responsive placement, blocked cookies and CSP.');

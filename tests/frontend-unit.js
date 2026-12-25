@@ -9,7 +9,8 @@ const end = source.lastIndexOf('// Start the application.');
 const dialogContent = {}, dialog = {opened:false,showModal(){this.opened=true;}}, listeners={};
 const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, errorElement={hidden:true};
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
-const ctx = vm.createContext({ document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
+const storage=new Map();
+const ctx = vm.createContext({ localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}, document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
 vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,synergyPreview,pileEntries,pileHTML,grid,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 assert.equal(vm.runInContext("view",ctx),"home");
@@ -126,18 +127,27 @@ const synergyLabels = html => {
     assert.ok(group, 'combat synergy grid group must precede its legend');
     return [...group.matchAll(/<div class="grid-label">([^<]+)<\/div>/g)].map(m=>m[1]);
 };
-const baseLabels = ['Immediate','All round','Combat synergy','History only'];
-const stanceLabels = [...baseLabels,'Attack bonus','Defense bonus'];
+const baseLabels = ['Immediate','All round'];
+const stanceLabels = [...baseLabels,'Combat synergy','Attack bonus','Defense bonus'];
 assert.deepEqual(synergyLabels(html),stanceLabels);
 // A newly played stance is active before end round, while an undone stance isn't.
 s.combat.stances=[];
 player.played=[{card,cost:2}];
 assert.deepEqual(synergyLabels(t.combat()),stanceLabels);
 player.played=[];
+player.stanceSynergy=player.stanceAttack=player.stanceDefense=0;
 const withoutStances=t.combat();
 assert.deepEqual(synergyLabels(withoutStances),baseLabels);
 assert.doesNotMatch(withoutStances,/Active stance/);
-s.combat.stances=[card];
+// A stance in the deck makes its combat synergy relevant before activation.
+s.deck=[card,...s.combat.hand];
+assert.deepEqual(synergyLabels(t.combat()),[...baseLabels,'Combat synergy']);
+s.combat.stances=[card];player.stanceSynergy=32;player.stanceAttack=40;
+assert.deepEqual(synergyLabels(t.combat()),[...baseLabels,'Combat synergy','Attack bonus']);
+player.stanceAttack=0;player.stanceDefense=448;
+assert.deepEqual(synergyLabels(t.combat()),[...baseLabels,'Combat synergy','Defense bonus']);
+player.stanceAttack=40;
+delete s.deck;
 assert.match(html,/deal 3 · receive 0/);
 assert.doesNotMatch(html,/undefined/);
 assert.match(t.cardHTML(ability),/Combat-long/);
@@ -174,6 +184,33 @@ assert.doesNotMatch(t.cardHTML(strike,{compact:true}),/Opening hand/);
 const dynamic={...strike,id:'target',targetRule:'synergy_history',targetAmount:3};
 assert.match(t.cardHTML(dynamic,{compact:true}),/Prior synergy target: \+3 attack/);
 assert.match(t.cardHTML({...dynamic,targetRule:'choose_mask',targetMask:1},{compact:true}),/Choose one of TL: \+3 attack/);
+// Discovery is independent of the history mask, cookie, and tutorial skip.
+{
+    c.abilities.target=dynamic;
+    const historyCard={id:3,ability:'target'};
+    const ordinaryHand=s.combat.hand;
+    s.deck=[card,...ordinaryHand,historyCard];
+    const historyGrid=()=>synergyLabels(t.combat()).includes('History only');
+    assert(!historyGrid(),'acquired but not yet drawn');
+    player.history=0;
+    s.combat.hand=[...ordinaryHand,historyCard];
+    assert(historyGrid(),'reveal even with no available target');
+    assert.match(t.combat(),/data-tutorial-history/);
+    assert.doesNotMatch(t.combat(),/data-grid-help="history" data-grid-active/);
+    assert.equal(storage.get('wandering-fist-history-discovered'),'1');
+    s.combat.hand=ordinaryHand;
+    assert(historyGrid(),'remain visible after play or discard');
+    s.combat={...s.combat,round:1};
+    assert(historyGrid(),'remain visible in a new fight');
+    s.deck=[card,...ordinaryHand];
+    assert(!historyGrid(),'hide after forgetting last eligible technique');
+    s.deck.push(historyCard);
+    assert(historyGrid(),'a previously learned mechanic stays discovered');
+    player.history=32;
+    delete s.deck;
+    delete c.abilities.target;
+}
+
 // Info remains actionable even when the card cannot be played.
 player.energy=0;
 const noEnergy=t.combat();

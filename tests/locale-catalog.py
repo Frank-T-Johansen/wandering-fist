@@ -43,7 +43,8 @@ grids = {key:(title,message) for key,title,message in re.findall(
     r"  '([^']+)':\['([^']+)','([^']+)'\]", grid_help)}
 grid_keys = re.search(r"\.\.\.\[(.*?)\]\.map\(key=>", steps).group(1)
 pairs += [grids[key] for key in re.findall(r"'([^']+)'", grid_keys)]
-assert len(pairs) == 33
+pairs += [grids["history"]] # Separate history-grid topic, including when empty.
+assert len(pairs) == 34
 assert len(grids) == 14
 for title, message in grids.values():
     assert title in rows and message in rows, title

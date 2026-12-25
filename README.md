@@ -588,3 +588,19 @@ The standard production command and combat/ranking rules are unchanged.
   independently of gameplay; the server discloses only order-independent
   ability/upgrade counts, not the actual order or card IDs.
 - No combat, save, scoring or ranking rule changes.
+
+### v0.4.37 — progressively reveal combat mechanics
+
+- The History only grid is hidden until a history-targeting technique (such as
+  Somersault Kick) is first drawn. After discovery, it remains available
+  whenever the deck includes such a technique, even if it is not in hand.
+  Forgetting the last such technique hides the grid again.
+- The first history technique tutorial points to the card, immediately
+  followed by the history grid tutorial, even if no targets are available.
+  Portrait mode temporarily reveals combat details for that second topic.
+- Immediate and All round remain visible. Combat synergy appears when a
+  relevant technique is available in the deck or its synergy is active.
+  Stance attack and defense grids appear separately when their bonuses are
+  active; equipped armor remains visible even after it wears out.
+- Discovery is a local browser preference independent of tutorial progress,
+  and does not alter combat, save compatibility or high-score eligibility.

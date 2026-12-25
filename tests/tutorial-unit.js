@@ -41,7 +41,7 @@ globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybe
    mockRender(fn){render=fn;},about};
 `,ctx);
 const t=ctx.test,steps=t.tutorialSteps,byID=id=>steps.find(s=>s.id===id);
-assert.equal(steps.length,33);assert.equal(new Set(steps.map(s=>s.id)).size,33);
+assert.equal(steps.length,34);assert.equal(new Set(steps.map(s=>s.id)).size,34);
 assert.match(t.about(),/data-action="reset_tutorial"/);
 t.mockRender(()=>{renderCount++;t.maybeTutorial();});
 function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
@@ -69,14 +69,23 @@ t.setRecovering(true);t.maybeTutorial();active(undefined);t.setRecovering(false)
 t.maybeTutorial();
 for(const id of ['enemy','card','zones','synergy-preview','energy','piles','resolve'])ok(id);
 active(undefined);
-// The seven topics have independent IDs and only target a nonempty grid.
-const gridTopics=['grid-immediate','grid-round','grid-combat','grid-history','grid-attack-bonus','grid-defense-bonus','grid-armor'];
+// The six ordinary grid topics have independent IDs and only target a nonempty grid.
+const gridTopics=['grid-immediate','grid-round','grid-combat','grid-attack-bonus','grid-defense-bonus','grid-armor'];
 for(const id of gridTopics){
   assert.match(byID(id).target,/\[data-grid-active\]/);
   see(id);t.maybeTutorial();ok(id);active(undefined);
   t.maybeTutorial();active(undefined);
 }
-see('stance');t.maybeTutorial();ok('stance');active(undefined);
+// History is introduced by the hand card, followed immediately by its grid
+// even when empty. A legacy grid acknowledgment cannot bypass the new pair.
+cookie+='.grid-history';
+see('history-grid');t.maybeTutorial();active(undefined);
+assert.doesNotMatch(byID('history-grid').target,/data-grid-active/);
+see('history-technique','history-grid','stance');t.maybeTutorial();
+ok('history-technique');active('history-grid');
+t.reload();see('history-grid','stance');t.maybeTutorial();ok('history-grid');active('stance');
+ok('stance');active(undefined);
+see('history-technique','history-grid');t.maybeTutorial();active(undefined);
 for(const [kind,id] of [['learn','learn'],['upgrade','upgrade'],['remove','forget']]){
   t.setPhase('reward',kind);see(id);t.maybeTutorial();ok(id);active(undefined);
 }
@@ -114,7 +123,7 @@ t.setView('deck');see('deck');t.maybeTutorial();ok('deck');active(undefined);
 t.setView('gear');see('equipment');t.maybeTutorial();active(undefined);
 t.setPhase('finished',null,'practice');see('score');t.maybeTutorial();active(undefined);
 t.setPhase('finished');t.maybeTutorial();ok('score');active(undefined);
-assert.equal(t.readTutorialCookie().seen.size,33);
+assert.equal(t.readTutorialCookie().seen.size,34);
 // Reset clears only tutorial progress; it doesn't send actions or change the journey.
 t.setPhase('travel');const before=t.getState();t.setView('about');see('resources','roads');
 t.resetTutorial();assert.equal(renderCount,1);assert.equal(t.getView(),'game');assert.equal(t.getState(),before);
@@ -137,7 +146,7 @@ blocked=true;t.reload();t.setPhase('travel');see('welcome');t.maybeTutorial();ok
 t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
 blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
-console.log('Tutorial unit checks passed: 33 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
+console.log('Tutorial unit checks passed: 34 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
 
 
 // A portrait combat tutorial may show the complete overview, but must

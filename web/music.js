@@ -18,13 +18,37 @@ const WF_MUSIC=(()=>{
   const savedVolume=storageGet(levelKey);
   let volume=savedVolume===null||!Number.isFinite(Number(savedVolume))?35:Math.max(0,Math.min(100,Number(savedVolume)));
   let context=null,master=null,gate=null,desired='title',current=null,generation=0,pending=null,failed=null;
-  // Visibility is always supported as a best-effort fallback. Explicit lock
-  // detection is optional and only requests permission on its own button.
+  // Browser visibility, focus and lifecycle signals are best effort. Explicit
+  // lock detection is optional and only requests permission on its own button.
   const doc=globalThis.document,IdleDetectorClass=globalThis.IdleDetector;
   const lockAvailable=()=>typeof IdleDetectorClass==='function'&&typeof IdleDetectorClass.requestPermission==='function'&&typeof globalThis.AbortController==='function'&&globalThis.isSecureContext!==false;
-  let lockEnabled=lockAvailable()&&storageGet(lockKey)==='on',lockBusy=false,lockFailed=false,idleRun=null,screenLocked=false,pageAway=false;
+  let lockEnabled=lockAvailable()&&storageGet(lockKey)==='on',lockBusy=false,lockFailed=false,idleRun=null,screenLocked=false,pageAway=false,frozen=false,windowBlurred=false;
   let activated=false,resumeAfterPause=false,backgroundJob=null,backgroundRevision=0,backgroundTransition=null;
-  const blocked=()=>pageAway||doc?.hidden===true||doc?.visibilityState==='hidden'||screenLocked;
+  const hidden=()=>pageAway||frozen||doc?.hidden===true||doc?.visibilityState==='hidden';
+  const blocked=()=>hidden()||windowBlurred||screenLocked;
+  let focusTimer=null;
+  function readFocus(){
+    // Some mobile browsers do not deliver every focus/visibility event.
+    if(!enabled||!activated||hidden()||typeof doc?.hasFocus!=='function')return;
+    const blurred=!doc.hasFocus();
+    if(blurred!==windowBlurred){windowBlurred=blurred;return syncBackground();}
+  }
+  function startFocusCheck(){
+    if(focusTimer===null&&typeof doc?.hasFocus==='function'&&typeof globalThis.setInterval==='function'){
+      focusTimer=globalThis.setInterval(readFocus,1000);
+    }
+  }
+  function stopFocusCheck(){
+    if(focusTimer!==null){globalThis.clearInterval(focusTimer);focusTimer=null;}
+  }
+  function setBlurred(value){
+    if(windowBlurred!==value){windowBlurred=value;return syncBackground();}
+  }
+  function refreshVisibility(){
+    // Returning from another app or the back-forward cache may not emit focus.
+    if(!hidden()&&typeof doc?.hasFocus==='function')windowBlurred=!doc.hasFocus();
+    return syncBackground();
+  }
   const decoded=new Map(),loading=new Map();
   let onChange=()=>{};
   const available=()=>typeof AudioContextClass==='function';
@@ -175,7 +199,10 @@ const WF_MUSIC=(()=>{
   }
   async function activate(){
     // Only invoked from a user gesture. Never attempt autoplay on page load.
-    if(!enabled||!available()||blocked())return;
+    if(!enabled||!available()||hidden()||screenLocked)return;
+    // A trusted interaction with the game is also evidence that it is in the
+    // foreground, even if the browser failed to dispatch its focus event.
+    if(windowBlurred)setBlurred(false);
     try{
       if(!context){
         context=new AudioContextClass();
@@ -189,7 +216,7 @@ const WF_MUSIC=(()=>{
       if(!enabled||blocked())return;
       if(context.state!=='running')await context.resume();
       if(context.state==='running'){
-        activated=true;startIdle();
+        activated=true;if(enabled){startIdle();startFocusCheck();}
         if(blocked()){await syncBackground();return;}
         resumeAfterPause=false;
         if(enabled)await update();
@@ -202,7 +229,7 @@ const WF_MUSIC=(()=>{
   }
   function toggle(){
     enabled=!enabled;storageSet(key,enabled?'on':'off');failed=null;onChange();
-    if(!enabled){stop();stopIdle();return;}
+    if(!enabled){stop();stopIdle();stopFocusCheck();return;}
     return activate();
   }
   function setVolume(raw){
@@ -212,8 +239,13 @@ const WF_MUSIC=(()=>{
     onChange();
   }
   function setOnChange(fn){onChange=typeof fn==='function'?fn:()=>{};}
-  doc?.addEventListener?.('visibilitychange',syncBackground);
+  doc?.addEventListener?.('visibilitychange',refreshVisibility);
+  // Blur is only the window event, not a bubbling form-field focus change.
+  globalThis.addEventListener?.('blur',()=>setBlurred(true));
+  globalThis.addEventListener?.('focus',()=>setBlurred(false));
+  doc?.addEventListener?.('freeze',()=>{frozen=true;syncBackground();});
+  doc?.addEventListener?.('resume',()=>{frozen=false;refreshVisibility();});
   globalThis.addEventListener?.('pagehide',()=>{pageAway=true;syncBackground();});
-  globalThis.addEventListener?.('pageshow',()=>{pageAway=false;syncBackground();});
+  globalThis.addEventListener?.('pageshow',()=>{pageAway=false;frozen=false;refreshVisibility();});
   return {info,sceneFor,setScene,toggle,activate,setVolume,setOnChange,toggleScreenLock};
 })();

@@ -15,7 +15,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.31 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.32 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -132,7 +132,7 @@ function syncMusicControls(){
     lock.textContent=tr(info.screenLockEnabled?'Disable screen-lock detection':'Enable screen-lock detection');
     lock.setAttribute('aria-pressed',String(!!info.screenLockEnabled));
   }
-  if(lockStatus){lockStatus.hidden=!info.screenLockFailed;lockStatus.textContent=tr('Screen-lock detection is unavailable or permission was denied. Music still pauses when the game is hidden.');}
+  if(lockStatus){lockStatus.hidden=!info.screenLockFailed;lockStatus.textContent=tr('Screen-lock detection is unavailable or permission was denied. Music still uses visibility and focus detection.');}
   if(status){status.textContent=tr(!info.available?'Music unavailable in this browser.':info.failed?'Music could not be played. Toggle to try again.':'');status.hidden=info.available&&!info.failed;}
 }
 function setupMusic(){
@@ -417,7 +417,7 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <p>Original AI-generated music inspired by traditional Japanese instruments. Music is off by default; use the header button to enable it. Your volume preference is saved in this browser.</p>
   <div class="music-settings"><label for="music-volume">Music volume</label><input id="music-volume" type="range" min="0" max="100" step="1" value="35" disabled aria-label="Music volume"><output id="music-volume-value" for="music-volume"></output></div>
   <p id="music-status" role="status" hidden></p>
-  <p>Music pauses when the game is hidden. On supported browsers, enable screen-lock detection for additional protection. This requires browser permission and does not send activity data to the server.</p>
+  <p>Music pauses when the game is hidden or loses focus, when the browser reports it. On supported browsers, enable screen-lock detection for additional protection. This requires browser permission and does not send activity data to the server.</p>
   <button type="button" class="secondary" id="screen-lock-toggle" aria-pressed="false" hidden>Enable screen-lock detection</button>
   <p id="screen-lock-status" role="status" hidden></p>
   <h3>Guided tutorial</h3>

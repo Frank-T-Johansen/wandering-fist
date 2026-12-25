@@ -50,11 +50,14 @@ shakuhachi, shamisen and taiko sounds. Music is **off by default**. The header
 button enables or mutes it; About contains the volume slider (default 35%).
 These browser-only preferences do not affect the journey or ranking. On a
 reload, browsers require a player gesture before playback resumes.
-Music automatically pauses when the page is hidden, and resumes from its
-existing loop position when visible again. In About → Music, supported
+Music pauses when the browser reports that the page is hidden, unfocused
+or frozen, and resumes from its existing loop position when active again.
+A lightweight focus check runs only while music is enabled to catch missed
+events. Browsers that report no change of state cannot reliably be detected.
+In About → Music, supported
 browsers offer an optional **Enable screen-lock detection** button using
 the Idle Detection API. The browser must grant permission; if unsupported
-or denied, page-visibility pausing still works. Inactivity alone does not
+or denied, visibility and focus detection remain available. Inactivity alone does not
 pause the soundtrack. The preference is local; no activity data is sent
 to the server. Browser policies may require another click to resume.
 
@@ -517,3 +520,12 @@ skip/reset cookie.
   surrender rule. Mercy appears only in the post-victory decision; regular
   rewards and penalties remain visible on the encounter cards.
 - No changes to combat, scoring, reward mechanics or saves.
+
+
+### v0.4.32 — mobile background music fallback
+
+Window blur/focus and page freeze/resume supplement visibility and screen-lock
+pausing. A once-per-second local focus check while music is enabled can catch
+missed events. Music also pauses while the browser address bar or another
+window has focus. No permissions beyond optional screen-lock detection,
+server changes, or journey changes. Detection remains browser-dependent.

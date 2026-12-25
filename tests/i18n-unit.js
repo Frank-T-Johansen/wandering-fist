@@ -159,7 +159,7 @@ console.log('French deckbuilding and random seed terminology checks passed.');
 // The compact soundtrack controls are localized in all supported languages.
 for(const code of codes.slice(1)){
     i18n.set(code);
-    for(const phrase of ['Music on','Music off','Turn music on','Turn music off','Music volume','Music unavailable in this browser.','Music could not be played. Toggle to try again.','Enable screen-lock detection','Disable screen-lock detection','Screen-lock detection is unavailable or permission was denied. Music still pauses when the game is hidden.','Lethal: zero vitality ends your journey. You must knock out the opponent before the round limit; leading on damage is not enough.','Lethal: zero vitality ends your journey. Win by knockout or enemy surrender if you lead on proportional damage at the round limit.']){
+    for(const phrase of ['Music on','Music off','Turn music on','Turn music off','Music volume','Music unavailable in this browser.','Music could not be played. Toggle to try again.','Enable screen-lock detection','Disable screen-lock detection','Screen-lock detection is unavailable or permission was denied. Music still uses visibility and focus detection.','Lethal: zero vitality ends your journey. You must knock out the opponent before the round limit; leading on damage is not enough.','Lethal: zero vitality ends your journey. Win by knockout or enemy surrender if you lead on proportional damage at the round limit.']){
         assert.notEqual(t(phrase),phrase,code+': '+phrase);
     }
 }

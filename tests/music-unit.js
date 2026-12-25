@@ -16,8 +16,10 @@ assert.match(app,/id="music-volume"/);
 assert.match(app,/id="screen-lock-toggle"[^>]+aria-pressed="false"/);
 
 function harness(prefs={},opts={}){
-    const state={requests:[],contexts:[],starts:[],stops:[],gains:[],delayed:new Map(),fail:new Set(),suspends:0,resumes:0,permissions:0,detectors:[],events:new Map()};
-    const doc={hidden:false,visibilityState:'visible',addEventListener(name,fn){state.events.set(name,fn);}};
+    const state={requests:[],contexts:[],starts:[],stops:[],gains:[],delayed:new Map(),fail:new Set(),suspends:0,resumes:0,permissions:0,detectors:[],events:new Map(),intervals:new Map(),focused:true};
+    const doc={hidden:false,visibilityState:'visible',hasFocus:opts.noFocusAPI?undefined:()=>state.focused,addEventListener(name,fn){state.events.set(name,fn);}};
+    state.focus=(focused,notify=true)=>{state.focused=focused;if(notify)state.events.get(focused?'focus':'blur')();};
+    state.poll=()=>{for(const fn of state.intervals.values())fn();};
     state.hide=hidden=>{doc.hidden=hidden;doc.visibilityState=hidden?'hidden':'visible';return state.events.get('visibilitychange')();};
     class Detector{
         static async requestPermission(){state.permissions++;return opts.permission||'granted';}
@@ -46,7 +48,8 @@ function harness(prefs={},opts={}){
     }
     function response(name){return {ok:!state.fail.has(name),async arrayBuffer(){return name;}};}
     const storage={getItem(k){if(opts.blockStorage)throw Error('blocked');return prefs[k]??null;},setItem(k,v){if(opts.blockStorage)throw Error('blocked');prefs[k]=v;}};
-    const ctx=vm.createContext({localStorage:storage,document:doc,AbortController,IdleDetector:opts.idle?Detector:undefined,addEventListener(name,fn){state.events.set(name,fn);},AudioContext:opts.unsupported?undefined:Context,fetch(url){const name=url.split('/').pop().split('.')[0];state.requests.push(name);if(state.delayed.has(name))return new Promise(resolve=>state.delayed.set(name,()=>resolve(response(name))));return Promise.resolve(response(name));}});
+    let intervalID=0;
+    const ctx=vm.createContext({localStorage:storage,document:doc,setInterval(fn,ms){assert.equal(ms,1000);const id=++intervalID;state.intervals.set(id,fn);return id;},clearInterval(id){state.intervals.delete(id);},AbortController,IdleDetector:opts.idle?Detector:undefined,addEventListener(name,fn){state.events.set(name,fn);},AudioContext:opts.unsupported?undefined:Context,fetch(url){const name=url.split('/').pop().split('.')[0];state.requests.push(name);if(state.delayed.has(name))return new Promise(resolve=>state.delayed.set(name,()=>resolve(response(name))));return Promise.resolve(response(name));}});
     vm.runInContext(script+'\nthis.music=WF_MUSIC;',ctx);
     return {m:ctx.music,state,prefs};
 }
@@ -131,6 +134,41 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     v.events.get('pagehide')();await tick();assert.equal(v.contexts[0].state,'suspended');
     v.events.get('pageshow')();await tick();assert.equal(v.contexts[0].state,'running');
 
+    // Android can minimize without reporting a hidden document. Window blur
+    // and mobile/Chromium lifecycle signals independently suspend the loop.
+    const background=harness();const b=background.state;
+    assert.equal(b.intervals.size,0);
+    await background.m.toggle();assert.equal(b.intervals.size,1);
+    b.focus(false);assert.equal(b.gains[1].gain.value,0);await tick();
+    assert.equal(b.contexts[0].state,'suspended');
+    b.focus(true);await tick();assert.equal(b.contexts[0].state,'running');
+    assert.equal(b.starts.length,1);assert.equal(b.requests.length,1);
+    // No visibility or blur event: the low-frequency focus check can detect it.
+    b.focus(false,false);b.poll();await tick();assert.equal(b.contexts[0].state,'suspended');
+    b.focus(true,false);b.poll();await tick();assert.equal(b.contexts[0].state,'running');
+    assert.equal(b.starts.length,1);
+    b.events.get('freeze')();await tick();assert.equal(b.contexts[0].state,'suspended');
+    b.focus(true);await tick();assert.equal(b.contexts[0].state,'suspended');
+    b.events.get('resume')();await tick();assert.equal(b.contexts[0].state,'running');
+    // Focus must not defeat a hidden page, and a newly visible but unfocused
+    // document must remain suspended until it actually regains focus.
+    await b.hide(true);b.focus(false);b.focus(true);await tick();
+    assert.equal(b.contexts[0].state,'suspended');
+    b.focus(false,false);await b.hide(false);await tick();
+    assert.equal(b.contexts[0].state,'suspended');
+    b.focus(true);await tick();assert.equal(b.contexts[0].state,'running');
+    // A genuine interaction recovers a stale blur event.
+    b.focus(false);await tick();b.focus(true,false);await background.m.activate();
+    assert.equal(b.contexts[0].state,'running');assert.equal(b.starts.length,1);
+    await background.m.toggle();assert.equal(b.intervals.size,0);
+    b.focus(false);await tick();const offResumes=b.resumes;
+    b.focus(true);await tick();assert.equal(b.resumes,offResumes);
+    // On a browser without document.hasFocus, focus events still work.
+    const eventsOnly=harness({}, {noFocusAPI:true});await eventsOnly.m.toggle();
+    assert.equal(eventsOnly.state.intervals.size,0);
+    eventsOnly.state.focus(false);await tick();assert.equal(eventsOnly.state.contexts[0].state,'suspended');
+    eventsOnly.state.focus(true);await tick();assert.equal(eventsOnly.state.contexts[0].state,'running');
+
     // A visible page after reload still cannot autoplay until a gesture.
     const waiting=harness({'wandering-fist-music':'on'});
     await waiting.state.hide(true);await waiting.state.hide(false);
@@ -165,6 +203,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     const d=lock.state.detectors[0];assert.equal(d.options.threshold,60000);
     d.report('unlocked','idle');await tick();assert.equal(lock.state.contexts[0].state,'running');
     d.report('locked','idle');await tick();assert.equal(lock.state.contexts[0].state,'suspended');
+    lock.state.focus(false);lock.state.focus(true);await tick();
+    assert.equal(lock.state.contexts[0].state,'suspended');
     // Unlocking while the tab is hidden must not resume, nor should showing a locked tab.
     await lock.state.hide(true);d.report('unlocked');await tick();assert.equal(lock.state.contexts[0].state,'suspended');
     d.report('locked');await tick();await lock.state.hide(false);assert.equal(lock.state.contexts[0].state,'suspended');
@@ -186,7 +226,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     await saved.m.activate();await tick();assert.equal(saved.state.detectors.length,1);
     assert.equal(saved.state.permissions,0);
     await saved.m.toggle();assert.equal(saved.state.detectors[0].options.signal.aborted,true);
-    console.log('Visibility pause/resume, suspended loop continuity, races, explicit lock permission, denial, stale callbacks and manual-off behavior passed.');
+    console.log('Visibility, focus and lifecycle pause/resume, suspended loop continuity, races, explicit lock permission, denial, stale callbacks and manual-off behavior passed.');
 
     // Failure stays local: do not repeat failed requests on every render.
     const failure=harness();

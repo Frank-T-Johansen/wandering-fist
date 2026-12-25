@@ -781,3 +781,15 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   deployment configuration and reference simulator checks passed. Real
   Windows/Android screen locking and the optional Chromium regression were
   not tested here; the Chromium and Go executables are unavailable.
+
+
+## v0.4.32 — mobile app minimization
+
+- Music controller tests simulate blur/focus without visibility changes, a
+  missed event caught by the focus check, freeze/resume, overlapping hidden
+  and unfocused states, lock combined with focus, loop continuity, gesture
+  recovery, and stopping the focus check when music is switched off.
+- On Android with music enabled, press Home or switch to another app without
+  locking the screen. Verify silence, then return and check that the same
+  soundtrack resumes. Repeat with the device locked, a different browser tab,
+  and music manually disabled. Browser behavior must be verified on-device.

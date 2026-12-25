@@ -11,7 +11,7 @@ vm.runInContext(stripped+'\n globalThis.test={set(c,s){catalog=c;state=s;},trave
 let cookie='',s,c,phases=new Set(),undoChecked=false;
 async function request(url,body){const r=await fetch(base+url,body?{method:'POST',headers:{'Content-Type':'application/json','X-WF-Action':'1','Cookie':cookie},body:JSON.stringify(body)}:{headers:{'Cookie':cookie}});assert.equal(r.status,200,await r.clone().text());if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return r.json();}
 async function act(a){s=await request('/api/action',{revision:s?.revision||0,...a});ctx.test.set(c,s);return s;}
-(async()=>{c=await request('/api/catalog');assert.equal(c.abilityOrder.length,157);
+(async()=>{c=await request('/api/catalog');assert.equal(c.abilityOrder.length,163);
 ctx.test.set(c,null);
 const roads=ctx.test.encounterCollection(),gear=ctx.test.equipmentCollection();
 assert.match(roads,new RegExp('All encounters · '+c.encounterOrder.length+' designs'));
@@ -21,7 +21,7 @@ assert.equal((gear.match(/<article class="ability gear-card /g)||[]).length,c.it
 assert.match(roads,/Stone Steps/);assert.match(gear,/Springstep Boots/);
 assert.doesNotMatch(roads+gear,/data-action=|undefined|Already owned/);
 assert.match(roads,/class="encounter-art"/);assert.match(gear,/class="item-art"/);
-await act({type:'new',seed:123});assert.match(ctx.test.collection(false),/157 designs/);assert.match(ctx.test.collection(true),/12 cards/);assert.match(ctx.test.rules(),/Immediate synergy/);
+await act({type:'new',seed:123});assert.match(ctx.test.collection(false),/163 designs/);assert.match(ctx.test.collection(true),/12 cards/);assert.match(ctx.test.rules(),/Immediate synergy/);
 for(let i=0;i<3000&&s.phase!=='finished';i++){phases.add(s.phase);const html=ctx.test[s.phase]();assert.ok(html.length>100);assert.ok(!html.includes('undefined'));let a;
  switch(s.phase){case 'travel':{let id=s.roads.find(id=>c.encounters[id].kind==='combat'&&ctx.test.roadAvailable(c.encounters[id],'a'))||s.roads.find(id=>ctx.test.roadAvailable(c.encounters[id],'a')||ctx.test.roadAvailable(c.encounters[id],'b'));a=id?{type:'encounter',encounter:id,choice:ctx.test.roadAvailable(c.encounters[id],'a')?'a':'b'}:{type:'skip_road'};break;}
  case 'combat':{let t=s.combat.player;if(!t.played.length){const opening=s.combat.round===1?s.deck.filter(card=>c.abilities[card.ability].category==='stance'):[];assert.equal(s.combat.hand.length,Math.min(Math.max(s.combat.handSize||6,opening.length),s.deck.length-(s.combat.stances||[]).length-(s.combat.spentStances||[]).length));for(const card of opening)assert.ok(s.combat.hand.some(drawn=>drawn.id===card.id&&drawn.upgraded===card.upgraded),'missing opening stance '+card.id);assert.match(html,/Draw pile/);assert.match(html,/Discard pile/);assert.match(html,/data-action="undo"[^>]*disabled/);}let card=s.combat.hand.find(card=>{let b=ctx.test.actual(card);return ctx.test.cost(b,t)<=t.energy&&(b.targetRule==='fixed'||ctx.test.targets(b,t));});a={type:'end_round'};if(card){let b=ctx.test.actual(card),target='';if(b.targetRule!=='fixed'){let m=ctx.test.targets(b,t);target=['TL','TM','TR','ML','MM','MR','BL','BM','BR'].find((_,i)=>m&(1<<i));}a={type:'play',card:card.id,target};}break;}

@@ -1,10 +1,16 @@
 id,name,category,rarity,starter_copies,cost,affinity,next_synergy,round_synergy,attack_grid,defense_grid,target_rule,target_mask,target_amount,upgrade_kind,upgrade_cell,upgrade_amount,upgrade_mask,inspiration,flavor,min_face,max_face,stance_synergy,stance_attack,stance_defense,tags
-basic_guard,Basic Guard,guard,starter,2,2,MM,ML MR,,000/000/000,010/232/010,fixed,,0,defense,MM,1,,fundamentals,Keep the elbows close and the chin protected.,,,,,,arm guard balance
+left_gate_guard,Left Gate Guard,guard,starter,1,1,TL BL,ML,,000/000/000,200/310/100,fixed,,0,defense,ML,1,,fundamentals,Guard the left flank from shoulder to knee.,,,,,,arm guard balance
+right_gate_guard,Right Gate Guard,guard,starter,1,1,TR BR,MR,,000/000/000,002/013/001,fixed,,0,defense,MR,1,,fundamentals,Guard the right flank from shoulder to knee.,,,,,,arm guard balance
+centerline_guard,Centerline Guard,guard,starter,1,2,MM,TM,,000/000/000,020/141/020,fixed,,0,defense,MM,1,,fundamentals,Keep the forearms close to protect the central line.,,,,,,arm guard balance
+checking_palm,Checking Palm,hybrid,starter,1,1,TM BM,MM,,000/010/000,000/010/010,fixed,,0,attack,MM,1,,fundamentals,Use a light palm to check the opponent and stay covered.,,,,,,palm guard counter
+left_cross_punch,Left Cross Punch,strike,starter,1,2,ML,TL BR,,000/230/000,000/000/000,fixed,,0,attack,ML,1,,fundamentals,Drive a punch across the left side and centerline.,,,,,,fist precision
+right_cross_punch,Right Cross Punch,strike,starter,1,2,MR,TR BL,,000/032/000,000/000/000,fixed,,0,attack,MR,1,,fundamentals,Drive a punch across the right side and centerline.,,,,,,fist precision
+basic_guard,Basic Guard,guard,common,0,2,MM,ML MR,,000/000/000,010/232/010,fixed,,0,defense,MM,1,,fundamentals,Keep the elbows close and the chin protected.,,,,,,arm guard balance
 low_block,Low Block,guard,starter,1,1,BM,TM,,000/000/000,000/000/121,fixed,,0,defense,BM,1,,karate-inspired,Brush the incoming strike down and away.,,,,,,arm guard
 high_block,High Block,guard,starter,1,1,TM,BM,,000/000/000,121/000/000,fixed,,0,defense,TM,1,,karate-inspired,Raise the forearm over the brow.,,,,,,arm guard
-parry,Parry,guard,starter,2,2,ML MR,MM,,000/000/000,000/323/000,fixed,,0,next,,,TM,kung fu-inspired,Redirect the attack instead of meeting force with force.,,,,,,arm guard counter
-straight_punch,Straight Punch,strike,starter,2,2,MM,TM BM,,000/050/000,000/000/000,fixed,,0,attack,MM,1,,fundamentals,A direct punch along the centerline.,,,,,,fist precision
-high_chop,High Chop,strike,starter,1,2,TM,,,030/000/000,000/000/000,fixed,,0,attack,TM,1,,karate-inspired,A decisive open-hand strike from above.,,,,,,hand-form power
+parry,Parry,guard,common,0,2,ML MR,MM,,000/000/000,000/323/000,fixed,,0,next,,,TM,kung fu-inspired,Redirect the attack instead of meeting force with force.,,,,,,arm guard counter
+straight_punch,Straight Punch,strike,common,0,2,MM,TM BM,,000/050/000,000/000/000,fixed,,0,attack,MM,1,,fundamentals,A direct punch along the centerline.,,,,,,fist precision
+high_chop,High Chop,strike,starter,1,2,TM,BM,,040/000/000,000/000/000,fixed,,0,attack,TM,1,,karate-inspired,A decisive open-hand strike from above.,,,,,,hand-form power
 wide_attack,Wide Attack,strike,starter,1,2,ML MR,BM,,000/202/000,000/000/000,fixed,,0,attack,ML,1,,kung fu-inspired,Reach around the opponent's central guard.,,,,,,arm power
 low_sweep,Low Sweep,strike,starter,1,2,BM,ML MR,,000/000/232,000/000/000,fixed,,0,attack,BM,1,,kung fu-inspired,Attack the legs and disturb the stance.,,,,,,sweep footwork
 jump,Jump,movement,starter,1,3,BM,TL TM TR,,000/000/000,000/000/333,fixed,,0,cost,,-1,,acrobatic,Lift clear of low attacks and prepare a high technique.,,,,,,aerial footwork evasion

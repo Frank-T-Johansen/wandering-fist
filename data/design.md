@@ -31,7 +31,7 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 | Chapters | 3 + final challenge |
 | Encounters resolved per chapter | 16 |
 | Total encounters in a normal run | 49 |
-| Ability designs | 157 |
+| Ability designs | 163 |
 | Travel card designs | 110 |
 | Equipment designs | 27 |
 
@@ -156,48 +156,51 @@ Sum the nine cell results separately for each side. Both lose the resulting vita
 
 ## 6. Worked example: Jump → High Chop → Somersault Kick
 
-This reproduces the original proposed sequence with a five-energy reserve (now achievable with equipment). Somersault Kick is a learnable common card, not part of the starting deck.
+This sequence now works with a four-energy reserve. Somersault Kick is a learnable common card, not part of the starting deck.
 
 | Card | Base cost | Active matches | Paid | Energy left | Result |
 |---|---:|---|---:|---:|---|
-| Jump | 3 | none | 3 | 2 | Defense 3 in BL/BM/BR; immediate TL/TM/TR |
-| High Chop | 2 | TM | 1 | 1 | Attack 3 in TM; clears immediate synergy |
-| Somersault Kick | 1 | none | 1 | 0 | Choose TM from history, attack 1 there; defense 1 everywhere |
+| Jump | 3 | none | 3 | 1 | Defense 3 in BL/BM/BR; immediate TL/TM/TR |
+| High Chop | 2 | TM | 1 | 0 | Attack 4 in TM; immediate BM |
+| Somersault Kick | 1 | BM | 0 | 0 | Choose TM from history, attack 1 there; defense 1 everywhere |
 
-High Chop has no outgoing synergy, so Somersault Kick does **not** receive an energy discount from Jump. Its base cost is one. It can still target TM because Jump previously put TM into synergy history. This preserves the original sequence while respecting the next-card-only rule.
+High Chop now gives BM, making Somersault Kick free. The kick still targets TM because Jump previously put TM into synergy history. Jump’s immediate synergy does not carry through High Chop.
 
 Final round grids:
 
 ```text
 Player attack     Player defense
- 0  4  0           1  1  1
+ 0  5  0           1  1  1
  0  0  0           1  1  1
  0  0  0           4  4  4
 ```
 
-Suppose the opponent attacks TM for 3, MR for 4 and BM for 5, and has defense 2 in TM only. The player suffers `(3−1) + (4−1) + (5−4) = 6` damage. The opponent suffers `4−2 = 2` damage. The two outcomes are simultaneous.
+Suppose the opponent attacks TM for 3, MR for 4 and BM for 5, and has defense 2 in TM only. The player suffers `(3−1) + (4−1) + (5−4) = 6` damage. The opponent suffers `5−2 = 3` damage. The two outcomes are simultaneous.
 
 Persistent example with a five-energy reserve: Horse Form (2 energy) produces persistent ML/MR. Wide Attack (base 2) then costs 0 because both cells overlap. Double Palm (base 2) also costs 0: Wide Attack's immediate BM output did not erase Horse Form's persistent effect. There are still 3 energy, but at most three cards remain in the base six-card hand. This is the kind of sequence worth building a deck around.
 
 ## 7. Ability catalog and progression
 
-`ability.csv` contains 157 designs: nine starter designs, 66 common, 53 uncommon and 29 rare. The starter deck contains 12 physical cards:
+`ability.csv` contains 163 designs: 12 starter designs, 69 common, 53 uncommon and 29 rare. The starter deck contains one copy of each of these techniques:
 
-| Card | Copies |
+| Card | Base energy |
 |---|---:|
-| Basic Guard | 2 |
+| Left Gate Guard | 1 |
+| Right Gate Guard | 1 |
+| Centerline Guard | 2 |
+| Checking Palm | 1 |
+| Left Cross Punch | 2 |
+| Right Cross Punch | 2 |
 | Low Block | 1 |
 | High Block | 1 |
-| Parry | 2 |
-| Straight Punch | 2 |
-| High Chop | 1 |
-| Wide Attack | 1 |
-| Low Sweep | 1 |
-| Jump | 1 |
+| High Chop | 2 |
+| Wide Attack | 2 |
+| Low Sweep | 2 |
+| Jump | 3 |
 
-Basic Guard, Parry and Straight Punch cost 2 energy and have stronger values than earlier prototypes. Duck (3 energy, TM affinity) mirrors Jump: defense 3 in TL/TM/TR and immediate synergy BL/BM/BR.
+Every starter gives synergy that another starter can use. When a starter gives multiple zones, each can feed a distinct follow-up card; all nine zones occur in both affinities and outgoing synergy, and all starters are connected through chains. For example, Checking Palm → Centerline Guard → High Chop costs 1 + 1 + 1 energy. Basic Guard, Parry and Straight Punch are now common cards; existing saved decks retain them. Duck (3 energy, TM affinity) mirrors Jump: defense 3 in TL/TM/TR and immediate synergy BL/BM/BR.
 
-The other 148 techniques are learnable through travel or shops. Categories are descriptive except for combat-long stances. They support future design and browser filtering.
+The other 151 techniques are learnable through travel or shops. Categories are descriptive except for combat-long stances. They support future design and browser filtering.
 
 | Category | Purpose | Example |
 |---|---|---|
@@ -288,7 +291,7 @@ Start with a single **Face** track: public reputation, credibility and recogniti
 
 Face is capped at 10 and cannot be spent. At Face 6 or higher, receive a one-gold discount on each shop purchase or service (minimum price 1). Low Face has no extra shop surcharge. Face 0 does not end the run. This makes sparring and social events useful without imposing another resource economy.
 
-**Face requirements (v0.2.3).** Individual A and B options may require an inclusive minimum and/or maximum Face. Show locked options and their requirements rather than hiding them. The player may pick another legal option or road; if none are legal and affordable, continue uneventfully. Some techniques have Face requirements at acquisition (reward or purchase), including named offers. Once a technique is owned, it remains playable, upgradeable and removable at any Face. Do not check these requirements during combat or undo. Technique offers may include locked cards so players can inspect what different reputations unlock; learning is optional. Six of 157 techniques have such requirements:
+**Face requirements (v0.2.3).** Individual A and B options may require an inclusive minimum and/or maximum Face. Show locked options and their requirements rather than hiding them. The player may pick another legal option or road; if none are legal and affordable, continue uneventfully. Some techniques have Face requirements at acquisition (reward or purchase), including named offers. Once a technique is owned, it remains playable, upgradeable and removable at any Face. Do not check these requirements during combat or undo. Technique offers may include locked cards so players can inspect what different reputations unlock; learning is optional. Six of 163 techniques have such requirements:
 
 | Technique | Face to learn |
 |---|---:|
@@ -328,7 +331,7 @@ Face discount applies to the purchase prices, not non-shop fees. Do not charge f
 
 The files are UTF-8, comma-separated, with a single header line. Use a proper CSV parser rather than splitting on commas; descriptive text may contain commas and is quoted as needed. Empty fields mean not applicable. All IDs use stable lower-case snake_case. No external dependencies are required to read the files. A browser importer should convert numeric fields to integers and retain blank fields as null or empty strings.
 
-### `ability.csv` (157 rows of card designs)
+### `ability.csv` (163 rows of card designs)
 
 | Column | Meaning |
 |---|---|

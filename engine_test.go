@@ -19,7 +19,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 157 || len(c.Encounters) != 116 || len(c.Items) != 27 {
+	if len(c.Abilities) != 163 || len(c.Encounters) != 116 || len(c.Items) != 27 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -38,10 +38,68 @@ func TestCatalogueSynergyBalance(t *testing.T) {
 			if (a.Next | a.Persistent | a.StanceSynergy).has(i) { given[i]++ }
 		}
 	}
-	want := [9]int{17, 44, 17, 31, 43, 31, 15, 45, 15}
+	want := [9]int{18, 45, 18, 32, 44, 32, 16, 46, 16}
 	if used != want || given != want {
 		t.Fatalf("base synergy incidence changed: used %v, given %v, want %v", used, given, want)
 	}
+}
+
+// Every offered zone must feed a different other starter when several
+// zones are offered. The complete directed graph must also be connected.
+func TestStarterSynergyCircle(t *testing.T) {
+    c := testCatalog(t)
+    s := c.newRun(1)
+    starters := map[string]Ability{}
+    var used, given Mask
+    for _, card := range s.Deck {
+        a := c.ability(card)
+        if _, exists := starters[a.ID]; exists || a.Starter != 1 || a.Rarity != "starter" {
+            t.Fatal("duplicate or nonstarter in new deck", card)
+        }
+        starters[a.ID] = a
+        used |= a.Affinity
+        given |= a.Next
+    }
+    if len(starters) != 12 || used.count() != 9 || given.count() != 9 { t.Fatal("incomplete starter coverage", used, given) }
+    for id, a := range starters {
+        if a.Next == 0 { t.Fatal("starter has no follow-up", id) }
+        var match func(int, map[string]bool) bool
+        match = func(z int, assigned map[string]bool) bool {
+            if z == len(zones) { return true }
+            if !a.Next.has(z) { return match(z+1, assigned) }
+            for k,b := range starters {
+                if k==id || assigned[k] || !b.Affinity.has(z) { continue }
+                assigned[k]=true
+                if match(z+1,assigned) { return true }
+                delete(assigned,k)
+            }
+            return false
+        }
+        if !match(0,map[string]bool{}) { t.Fatal("not enough distinct follow-ups",id) }
+        reached := map[string]bool{id:true}
+        for {
+            before := len(reached)
+            for k,b := range starters {
+                if reached[k] { continue }
+                for j := range reached {
+                    if starters[j].Next & b.Affinity != 0 { reached[k]=true; break }
+                }
+            }
+            if len(reached)==before { break }
+        }
+        if len(reached)!=len(starters) { t.Fatal("disconnected starter",id,reached) }
+    }
+    for _, id := range []string{"basic_guard","parry","straight_punch"} {
+        if a := c.Abilities[id]; a.Starter != 0 || a.Rarity != "common" { t.Fatal("old technique missing or still a starter",id) }
+    }
+    p := freshTurn()
+    p.Energy=3
+    for _, id := range []string{"checking_palm","centerline_guard","high_chop"} {
+        a:=c.Abilities[id]
+        if p.price(a)!=1 { t.Fatal("incorrect starter chain price",id,p.price(a)) }
+        if err:=p.play(a,Card{Ability:id},"");err!=nil { t.Fatal(err) }
+    }
+    if p.Energy!=0 || p.Attack!=(Grid{0,4,0,0,1}) || p.Defense!=(Grid{0,2,0,1,5,1,0,3}) { t.Fatal("incorrect starter chain grids",p) }
 }
 
 func TestNewSynergyCombos(t *testing.T) {
@@ -84,10 +142,11 @@ func TestNewSynergyCombos(t *testing.T) {
 func TestJumpCombo(t *testing.T) {
 	c := testCatalog(t)
 	p := freshTurn()
+	p.Energy = 4
 	for _, x := range []struct {
 		id, target string
 		cost       int
-	}{{"jump", "", 3}, {"high_chop", "", 1}, {"somersault_kick", "TM", 1}} {
+	}{{"jump", "", 3}, {"high_chop", "", 1}, {"somersault_kick", "TM", 0}} {
 		a := c.Abilities[x.id]
 		if p.price(a) != x.cost {
 			t.Fatalf("%s price %d", x.id, p.price(a))
@@ -96,7 +155,7 @@ func TestJumpCombo(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	if p.Energy != 0 || p.Attack != (Grid{0, 4, 0, 0, 0, 0, 0, 0, 0}) || p.Defense != (Grid{1, 1, 1, 1, 1, 1, 4, 4, 4}) {
+	if p.Energy != 0 || p.Attack != (Grid{0, 5, 0, 0, 0, 0, 0, 0, 0}) || p.Defense != (Grid{1, 1, 1, 1, 1, 1, 4, 4, 4}) {
 		t.Fatalf("wrong combo: %+v", p)
 	}
 }
@@ -147,6 +206,8 @@ func TestDamage(t *testing.T) {
 func TestUpgradeCopies(t *testing.T) {
 	c := testCatalog(t)
 	s := c.newRun(2)
+	// Explicitly make two copies; the new starter deck has no duplicates.
+	s.Deck[1].Ability = s.Deck[0].Ability
 	a := s.Deck[0]
 	b := s.Deck[1]
 	if e := c.changeCard(s, "upgrade", a.ID); e != nil {
@@ -1050,7 +1111,7 @@ func TestUpgradedEnemyPatterns(t *testing.T) {
 		t.Fatal("upgraded fixed enemy technique", p, err)
 	}
 	p, err = c.pattern([]string{"jump+", "high_chop+", "somersault_kick+@TM"}, 4)
-	if err != nil || p.Attack[1] != 6 || p.Energy != 0 || len(p.Played) != 3 || p.Played[2].Target != "TM" || !p.Played[2].Card.Upgraded {
+	if err != nil || p.Attack[1] != 7 || p.Energy != 1 || len(p.Played) != 3 || p.Played[2].Target != "TM" || !p.Played[2].Card.Upgraded {
 		t.Fatal("upgraded and targeted enemy technique", p, err)
 	}
 	// Every regular mid/late pattern must actually spend the extra budget,

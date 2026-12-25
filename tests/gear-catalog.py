@@ -103,8 +103,52 @@ for key, attack_grid, defense_grid, cost, affinity, synergy in (
             assert result["defense"] == sum(grid(defense_grid))
             assert result["spent"] == 1
 
+# Twelve distinct starters, with all outgoing zones playable by distinct
+# other starting cards; the directed discount graph must be strongly connected.
+starters = {k:a for k,a in abilities.items() if int(a["starter_copies"])}
+expected_starters = {
+    "left_gate_guard", "right_gate_guard", "centerline_guard", "checking_palm",
+    "left_cross_punch", "right_cross_punch", "low_block", "high_block",
+    "high_chop", "wide_attack", "low_sweep", "jump",
+}
+assert set(starters) == expected_starters
+assert all(a["starter_copies"]=="1" and a["rarity"]=="starter" for a in starters.values())
+assert set().union(*(mask(a["affinity"]) for a in starters.values())) == set(ZONES)
+assert set().union(*(mask(a["next_synergy"]) for a in starters.values())) == set(ZONES)
+def match_distinct(options, used=frozenset()):
+    return not options or any(match_distinct(options[1:], used|{card}) for card in options[0]-used)
+for ident,a in starters.items():
+    outgoing=mask(a["next_synergy"])
+    assert outgoing, ident
+    options=[{k for k,b in starters.items() if k!=ident and z in mask(b["affinity"])} for z in outgoing]
+    assert match_distinct(options), (ident,outgoing,options)
+    reached={ident}
+    while True:
+        extended=reached | {k for k,b in starters.items() if any(mask(starters[j]["next_synergy"]) & mask(b["affinity"]) for j in reached)}
+        if extended==reached:break
+        reached=extended
+    assert reached==set(starters), (ident,reached)
+for key,atk,df,cost in (
+    ("left_gate_guard","000/000/000","200/310/100",1),
+    ("right_gate_guard","000/000/000","002/013/001",1),
+    ("centerline_guard","000/000/000","020/141/020",2),
+    ("checking_palm","000/010/000","000/010/010",1),
+    ("left_cross_punch","000/230/000","000/000/000",2),
+    ("right_cross_punch","000/032/000","000/000/000",2),
+    ("high_chop","040/000/000","000/000/000",2),
+):
+    a=starters[key]
+    assert (a["attack_grid"],a["defense_grid"],int(a["cost"]))==(atk,df,cost)
+    result=evaluate_pattern(abilities,key+"+",cost)
+    assert result["attack"]+result["defense"]==sum(grid(atk))+sum(grid(df))+1
+for key in ("basic_guard","parry","straight_punch"):
+    assert abilities[key]["rarity"]=="common" and abilities[key]["starter_copies"]=="0"
+assert evaluate_pattern(abilities,"checking_palm>centerline_guard>high_chop",3)=={
+    "attack":5,"defense":12,"spent":3,"moves":3,"upgrades":0,"upgraded_attacks":0}
+print("Validated the twelve unique starters, all nine zones, distinct follow-ups and connected chains.")
+
 counts = synergy_counts(abilities)
-expected = (17,44,17,31,43,31,15,45,15)
+expected = (18,45,18,32,44,32,16,46,16)
 assert tuple(counts[z]["used"] for z in ZONES) == expected
 assert tuple(counts[z]["given"] for z in ZONES) == expected
 # Independently execute the new cross-zone combos and a targeted refinement.

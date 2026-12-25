@@ -15,7 +15,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.28 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.29 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -481,7 +481,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
   <p>History-based techniques must select a zone already in history before they are played. History resets each round, seeded by the active stance and, in the first round only, opening gear synergy.</p>
   <div class="rules-example">
     <strong>Example: Jump → High Chop → Somersault Kick</strong>
-    <p>With 5 available energy, unupgraded cards and no pre-existing synergy, Jump costs 3 and supplies immediate TL, TM and TR synergy. High Chop has TM affinity, so it costs 1 instead of 2. It deals 3 attack at TM and clears that immediate synergy. Somersault Kick costs the last 1 energy and can still target TM because TM remains in history. The result is 4 attack at TM, defense 4 across the low row and defense 1 in every other zone.</p>
+    <p>With 4 available energy, unupgraded cards and no pre-existing synergy, Jump costs 3 and supplies immediate TL, TM and TR synergy. High Chop has TM affinity, so it costs 1 instead of 2. It deals 4 attack at TM and replaces the immediate synergy with BM. Somersault Kick has BM affinity and costs 0; it can still target TM because TM remains in history. The result is 5 attack at TM, defense 4 across the low row and defense 1 in every other zone.</p>
   </div>
   <div class="rules-example">
     <strong>Example: Horse Form → Wide Attack</strong>

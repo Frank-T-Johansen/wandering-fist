@@ -310,9 +310,9 @@ def self_test(cards):
     hand = lambda *ids: [index[x] for x in ids]
     rng = Random64(1)
     # Jump discounts High Chop; history makes the Somersault target eligible.
-    a, d, played, e = play_hand(cards, hand("jump", "high_chop", "somersault_kick"), rng, budget=5)
-    assert e == 0 and sum(a) == 4 and d == [1,1,1,1,1,1,4,4,4]
-    assert [cost for _, cost in played] == [3, 1, 1]
+    a, d, played, e = play_hand(cards, hand("jump", "high_chop", "somersault_kick"), rng, budget=4)
+    assert e == 0 and sum(a) == 5 and d == [1,1,1,1,1,1,4,4,4]
+    assert [cost for _, cost in played] == [3, 1, 0]
     # The second stance replaces the first; only its defensive/synergy bonus remains.
     a, d, played, e = play_hand(cards, hand("tiger_prowl_stance", "rooted_horse_stance", "wide_attack"), rng, budget=5)
     assert [cost for _, cost in played] == [2, 2, 1]

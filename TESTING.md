@@ -734,3 +734,20 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   ranked high-score submission after a lethal defeat and server restart.
   Go and real browser tests could not be executed in this workspace;
   the Go suite runs during Ansible deployment.
+
+## v0.4.29 — starter deck and synergy chains
+
+- The independent catalogue test asserts exactly 12 distinct starter cards,
+  the revised grids/costs/upgrades, nine-zone coverage, separate follow-ups
+  for each offered zone, and reachability between all twelve techniques.
+  It also checks exact equality of catalogue-wide outgoing and affinity
+  incidence per zone, all 168 enemy patterns, and the three-card starter
+  chain at 3 energy.
+- Updated Go catalogue, combo, upgrade-copy and enemy-pattern regressions,
+  reference simulator examples and HTTP frontend smoke expectations.
+- Offline frontend, tutorial, localization, music, mobile, gear/catalogue,
+  deployment configuration and reference-simulator self-tests passed.
+  Go and live HTTP tests remain to be run by the Ansible test gate.
+- An exploratory one-round comparison over 1,000 paired six-card hands
+  against chapter-one enemy patterns at 3 and 4 energy motivated cheaper
+  1-energy side guards. It is not a whole-journey difficulty simulation.

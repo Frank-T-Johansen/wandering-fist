@@ -1,6 +1,6 @@
-# The Wandering Fist — browser prototype v0.4.28
+# The Wandering Fist — browser prototype v0.4.29
 
-A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 157 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
+A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 163 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
 **[Play online](https://wander.ymera.com/)** · **[Self-hosting and installation](INSTALL.md)** · **[Testing](TESTING.md)** · **[Asset credits](ASSETS.md)**
 
@@ -468,3 +468,21 @@ rewards, known techniques, named rewards and shop stock rules are unchanged.
   status. Ranking rules version 1 is unchanged. A ranked journey ending in
   death can submit the points earned; legacy and custom-seed practice
   journeys cannot be promoted retroactively.
+
+
+### v0.4.29 — a varied, connected starter deck
+
+- Twelve different starter techniques replace the former duplicated cards.
+  Left Gate Guard and Right Gate Guard cost 1 energy; Centerline Guard costs
+  2. Checking Palm is a weak 1-energy hybrid. Left Cross Punch and Right
+  Cross Punch cost 2 and attack the center and corresponding side.
+- High Chop now deals 4 damage in TM and gives BM immediate synergy.
+- Each starter's outgoing zones can feed distinct other starters; every
+  starter can reach every other through follow-up chains. All nine zones
+  are represented; catalogue-wide affinity and outgoing counts remain equal
+  in every zone.
+- Basic Guard, Parry and Straight Punch remain available as common techniques
+  and keep their existing IDs. Active and saved decks are not rewritten.
+  Enemy patterns remain intact; High Chop is improved wherever it is used.
+- New cards use existing ink-wash illustrations and have names and
+  descriptions in all nine supported languages.

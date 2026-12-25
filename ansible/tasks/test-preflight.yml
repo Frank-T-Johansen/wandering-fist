@@ -1,0 +1,68 @@
+---
+# The alternate HTTPS listener reuses the production certificate, not the
+# production ACME setup or virtual host. Fail early rather than bootstrap TLS.
+- name: Verify the existing Nginx service is active
+  ansible.builtin.command: systemctl is-active nginx.service
+  changed_when: false
+
+- name: Check existing certificate and private key paths
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ wf_https_domain }}/{{ item }}"
+    follow: true
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: [fullchain.pem, privkey.pem]
+  register: wf_test_cert
+
+- name: Require existing TLS files
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - wf_test_cert.results | selectattr('stat.isreg', 'defined') | selectattr('stat.isreg', 'equalto', true) | list | length == 2
+    fail_msg: "Test HTTPS requires an existing certificate for {{ wf_https_domain }}. Deploy production HTTPS first."
+
+# On reruns, the managed test service/config may already own these ports.
+# For a first install or a port change, refuse to take an occupied port.
+- name: Recognize already configured test backend port
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -F
+      - --
+      - "-listen 127.0.0.1:{{ wf_port }} -data-dir /var/lib/wandering-fist-test -secure-cookie -test-instance"
+      - /etc/systemd/system/wandering-fist-test.service
+  register: wf_test_existing_backend
+  changed_when: false
+  failed_when: false
+
+- name: Recognize already configured test HTTPS port
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -F
+      - --
+      - "listen {{ wf_test_https_port }} ssl;"
+      - /etc/nginx/conf.d/wandering-fist-test.conf
+  register: wf_test_existing_proxy
+  changed_when: false
+  failed_when: false
+
+- name: Require unused test backend port for a new listener
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ wf_port | int }}"
+    state: stopped
+    connect_timeout: 1
+    timeout: 3
+  when: wf_test_existing_backend.rc != 0
+
+- name: Require unused test HTTPS port for a new listener
+  ansible.builtin.wait_for:
+    host: "{{ item }}"
+    port: "{{ wf_test_https_port | int }}"
+    state: stopped
+    connect_timeout: 1
+    timeout: 3
+  loop: "{{ ['127.0.0.1', '::1'] if wf_nginx_ipv6 | bool else ['127.0.0.1'] }}"
+  when: wf_test_existing_proxy.rc != 0

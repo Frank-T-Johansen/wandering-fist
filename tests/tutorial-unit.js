@@ -143,3 +143,19 @@ active('enemy');assert(t.detailsVisible());ok('enemy');assert(!t.detailsVisible(
 t.setCombatDetails(true);cookie='';t.resetTutorial();active('enemy');ok('enemy');assert(t.detailsVisible());
 t.setCombatDetails(false);
 console.log('Portrait tutorial detail expansion is temporary; manual disclosure choice preserved.');
+
+// TCP ports share browser cookies: a test page uses its own tutorial key.
+document.documentElement={dataset:{instance:'test'}};
+const testCtx=vm.createContext({document,console});
+vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.')),testCtx);
+assert.equal(vm.runInContext('testInstance',testCtx),true);
+assert.equal(vm.runInContext('tutorialCookie',testCtx),'wf_tutorial_test');
+cookie='wf_tutorial=v1.skip; wf_tutorial_test=v1.welcome';
+assert.equal(vm.runInContext('readTutorialCookie().seen.has("welcome")',testCtx),true);
+assert.equal(vm.runInContext('readTutorialCookie().skipped',testCtx),false);
+cookie='wf_tutorial=v1.skip';
+assert.equal(vm.runInContext('readTutorialCookie()',testCtx),null);
+vm.runInContext('tutorialProgress.skipped=true;saveTutorialProgress();setupLanguage();',testCtx);
+assert.match(lastWrite,/^wf_tutorial_test=v1.skip;/);
+assert.match(document.title,/Test instance/);
+console.log('Test instance uses independent tutorial cookie and visible environment title.');

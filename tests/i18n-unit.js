@@ -192,3 +192,9 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized loss/draw and synergy preview labels passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    assert.notEqual(t('Test instance'),'Test instance',code);
+}
+i18n.set('en');

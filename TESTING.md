@@ -814,3 +814,20 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
 - `node tests/tutorial-unit.js`: short contextual synergy topics; additional topics appear only when the relevant card is present, and acknowledged topics remain one-time.
 - `CHROMIUM_PATH=/usr/bin/chromium node tests/tutorial-browser.js`: hover/tap preview, actual Play cost unchanged, dismissal and no API request from previews.
 - `node tests/i18n-unit.js` and `python3 tests/locale-catalog.py`: all nine languages, including loss/draw and tutorial strings.
+
+## v0.4.35 — isolated HTTPS test instance
+
+- `python3 tests/deploy-config.py`: production defaults unchanged, test instance
+  variables and separate systemd unit/state directory, invalid shared paths
+  and ports rejected, independent proxy and log names, production ACME tasks
+  excluded for test mode, cookie forwarding, TLS health marker, config rollback.
+- `go test -count=1 ./...`: HTTP regression checks simultaneous production and
+  test cookies on the same hostname, separate journey saves and high scores,
+  distinct test page marker, noindex header, and health responses.
+- `node tests/tutorial-unit.js`: test tutorial cookie cannot consume or replace
+  the production cookie; test page title distinguishes the environment.
+- Live smoke test on target after deploying with `-e wf_test=true`: check
+  `systemctl status wandering-fist wandering-fist-test`, production HTTPS health
+  and test HTTPS health independently, start/resume a journey in each browser
+  tab, and verify distinct high-score lists. Check that only the test service
+  restarts on a test-only upgrade and Nginx has distinct log files.

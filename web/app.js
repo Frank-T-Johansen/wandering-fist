@@ -5,17 +5,18 @@ const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dialog'), dc=$('#di
 const i18n=typeof WF_I18N==='undefined'?null:WF_I18N;
 const music=typeof WF_MUSIC==='undefined'?null:WF_MUSIC;
 const tr=s=>i18n?i18n.t(s):s;
+const testInstance=document.documentElement?.dataset?.instance==='test';
 const localize=root=>i18n?.tree(root);
 const languageNav={home:'Home',game:'Journey',deck:'My deck',gear:'Equipment',help:'Rules',scores:'High scores',about:'About'};
 function setupLanguage(){
-  if(!i18n)return;
+  if(!i18n){if(testInstance){document.title='The Wandering Fist · Test instance';const title=$('#game-title');if(title)title.textContent=document.title;}return;}
   document.documentElement.lang=i18n.get();
-  document.title=tr('The Wandering Fist');
+  document.title=tr('The Wandering Fist')+(testInstance?' · '+tr('Test instance'):'');
   const title=$('#game-title');if(title)title.textContent=document.title;
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.34 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.35 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -631,7 +632,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
 </section>`;}
 // A browser-only tour. Stable topic IDs, independent of game save, seed and
 // rules version. Only acknowledged topics (or an explicit skip) are persisted.
-const tutorialCookie='wf_tutorial';
+const tutorialCookie=testInstance?'wf_tutorial_test':'wf_tutorial';
 const tutorialGame=phase=>view==='game'&&(phase==='intro'?!state:state?.phase===phase);
 const tutorialSteps=[
   {id:'welcome',when:()=>tutorialGame('travel'),target:'#app .heading',

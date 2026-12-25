@@ -1,0 +1,82 @@
+---
+# Test listener uses the existing Nginx and TLS setup. Only manage the
+# separately named file; a bad configuration or health probe is rolled back.
+- name: Install and verify isolated test HTTPS listener
+  block:
+    - name: Render test-only Nginx virtual host
+      ansible.builtin.template:
+        src: wandering-fist-test.nginx.conf.j2
+        dest: /etc/nginx/conf.d/wandering-fist-test.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      register: wf_test_nginx_config
+
+    - name: Validate complete Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Reload Nginx only when test configuration changed
+      ansible.builtin.systemd:
+        name: nginx.service
+        state: reloaded
+      when: wf_test_nginx_config.changed
+
+    - name: Verify TLS hostname, trust and test-instance health
+      ansible.builtin.command:
+        argv:
+          - curl
+          - --noproxy
+          - '*'
+          - --resolve
+          - "{{ wf_https_domain }}:{{ wf_test_https_port }}:127.0.0.1"
+          - --fail
+          - --silent
+          - --show-error
+          - --max-time
+          - '5'
+          - "https://{{ wf_https_domain }}:{{ wf_test_https_port }}/healthz"
+      register: wf_test_health
+      changed_when: false
+      until: >-
+        wf_test_health.rc == 0 and
+        wf_test_health.stdout | trim == '{"instance":"test","status":"ok"}'
+      retries: 5
+      delay: 2
+
+  rescue:
+    - name: Restore prior test virtual host when available
+      ansible.builtin.copy:
+        src: "{{ wf_test_nginx_config.backup_file }}"
+        dest: /etc/nginx/conf.d/wandering-fist-test.conf
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+      when: wf_test_nginx_config.changed | default(false) and wf_test_nginx_config.backup_file is defined
+
+    - name: Remove newly created test virtual host
+      ansible.builtin.file:
+        path: /etc/nginx/conf.d/wandering-fist-test.conf
+        state: absent
+      when: wf_test_nginx_config.changed | default(false) and wf_test_nginx_config.backup_file is not defined
+
+    - name: Validate restored Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      when: wf_test_nginx_config.changed | default(false)
+
+    - name: Reload restored Nginx configuration
+      ansible.builtin.systemd:
+        name: nginx.service
+        state: reloaded
+      when: wf_test_nginx_config.changed | default(false)
+
+    - name: Report original test listener failure
+      ansible.builtin.fail:
+        msg: "Test HTTPS setup failed; check the test ports and TLS certificate: {{ ansible_failed_result.stderr | default(ansible_failed_result.msg | default('see previous task')) }}"
+
+- name: Show test instance URL
+  ansible.builtin.debug:
+    msg: "Test instance: https://{{ wf_https_domain }}:{{ wf_test_https_port }}/"

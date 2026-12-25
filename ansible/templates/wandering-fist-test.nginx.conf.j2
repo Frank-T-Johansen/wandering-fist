@@ -1,0 +1,47 @@
+# Managed test-only listener. Reuses the production certificate and renewal,
+# but never handles ports 80/443 or writes the production configuration.
+limit_req_zone $binary_remote_addr zone=wf_test_requests:10m rate=15r/s;
+limit_conn_zone $binary_remote_addr zone=wf_test_connections:10m;
+
+server {
+    listen {{ wf_test_https_port }} ssl;
+{% if wf_nginx_ipv6 | bool %}
+    listen [::]:{{ wf_test_https_port }} ssl;
+{% endif %}
+    server_name {{ wf_https_domain }};
+    server_tokens off;
+    access_log /var/log/nginx/wandering-fist-test-access.log;
+    error_log /var/log/nginx/wandering-fist-test-error.log;
+    ssl_certificate /etc/letsencrypt/live/{{ wf_https_domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ wf_https_domain }}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:wf_test_tls:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    client_max_body_size 8k;
+    client_header_timeout 10s;
+    client_body_timeout 10s;
+    send_timeout 20s;
+    limit_req zone=wf_test_requests burst=30 nodelay;
+    limit_req_status 429;
+    limit_conn wf_test_connections 20;
+    limit_conn_status 429;
+
+    location / {
+        proxy_pass http://127.0.0.1:{{ wf_port }};
+        proxy_http_version 1.1;
+        # Keep the explicit public port in Host for same-origin CSRF checks.
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Connection "";
+        # Browsers send cookies across ports. Never forward the production
+        # session cookie to experimental application code.
+        proxy_set_header Cookie "wandering_fist_test=$cookie_wandering_fist_test";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 20s;
+        proxy_send_timeout 20s;
+    }
+}

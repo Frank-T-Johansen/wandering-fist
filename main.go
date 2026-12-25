@@ -24,14 +24,22 @@ type Server struct {
 	catalog *Catalog
 	dir     string
 	secure  bool
+	testInstance bool
 	mu      sync.Mutex
 	audit   *log.Logger
 }
 
 const cookieName = "wandering_fist"
+const testCookieName = "wandering_fist_test"
 
-func sessionID(r *http.Request) string {
-	c, e := r.Cookie(cookieName)
+func (s *Server) sessionCookieName() string {
+	if s.testInstance {
+		return testCookieName
+	}
+	return cookieName
+}
+func (s *Server) sessionID(r *http.Request) string {
+	c, e := r.Cookie(s.sessionCookieName())
 	if e != nil || len(c.Value) != 64 {
 		return ""
 	}
@@ -145,7 +153,7 @@ func sameOrigin(r *http.Request) bool {
 }
 func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
-	id := sessionID(r)
+	id := s.sessionID(r)
 	event := auditEvent{Event: "action", Status: 500, Reason: "internal_error", Session: auditSession(id)}
 	defer func() {
 		event.DurationMS = time.Since(started).Milliseconds()
@@ -271,7 +279,7 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	event.Selection = auditSelection(a,event.Before)
 	event.After = auditPosition(run)
 	event.Visible = auditVisible(run,a.Type)
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 90})
+	http.SetCookie(w, &http.Cookie{Name: s.sessionCookieName(), Value: id, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 90})
 	reply(w, 200, publicRun(run))
 }
 func (s *Server) handler() http.Handler {
@@ -290,7 +298,7 @@ func (s *Server) handler() http.Handler {
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		run, e := s.read(sessionID(r))
+		run, e := s.read(s.sessionID(r))
 		if e != nil {
 			s.internal(w, e)
 			return
@@ -306,11 +314,29 @@ func (s *Server) handler() http.Handler {
 	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if method(w, r, "GET") {
-			reply(w, 200, map[string]string{"status": "ok"})
+			status := map[string]string{"status": "ok"}
+			if s.testInstance {
+				status["instance"] = "test"
+			}
+			reply(w, 200, status)
 		}
 	})
 	web, _ := fs.Sub(assets, "web")
 	static := http.FileServer(http.FS(web))
+	// An explicit server-side marker, not a guessed port, distinguishes the
+	// test UI and gives browser tutorial cookies independent names.
+	var testPage string
+	if s.testInstance {
+		page, err := assets.ReadFile("web/index.html")
+		if err != nil {
+			panic(err)
+		}
+		const productionMarker = `data-instance="production"`
+		if !strings.Contains(string(page), productionMarker) {
+			panic("missing instance marker in index.html")
+		}
+		testPage = strings.Replace(string(page), productionMarker, `data-instance="test"`, 1)
+	}
 	artRoutes := map[string]string{}
 	for _, group := range s.catalog.Artwork {
 		for _, artworkURL := range group {
@@ -379,6 +405,11 @@ func (s *Server) handler() http.Handler {
 			w.Header().Set("Content-Type", iconType)
 			w.Header().Set("Cache-Control", "public, max-age=86400")
 		}
+		if s.testInstance && r.URL.Path == "/" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			http.ServeContent(w, r, "index.html", time.Time{}, strings.NewReader(testPage))
+			return
+		}
 		static.ServeHTTP(w, r)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -391,6 +422,9 @@ func (s *Server) handler() http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("X-WF-Catalog-Version", catalogVersion)
 		}
+		if s.testInstance {
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		}
 		if s.secure {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		}
@@ -401,6 +435,7 @@ func main() {
 	listen := flag.String("listen", "127.0.0.1:8080", "HTTP listen address")
 	dir := flag.String("data-dir", "./saves", "directory for server-side saves")
 	secure := flag.Bool("secure-cookie", false, "require HTTPS session cookies (behind HTTPS proxy)")
+	testInstance := flag.Bool("test-instance", false, "use test session cookie, visible test marker and noindex")
 	check := flag.Bool("check", false, "validate embedded game catalog and exit")
 	flag.Parse()
 	c, e := loadCatalog()
@@ -414,7 +449,7 @@ func main() {
 	if e = os.MkdirAll(*dir, 0700); e != nil {
 		log.Fatal(e)
 	}
-	s := &Server{catalog: c, dir: *dir, secure: *secure}
+	s := &Server{catalog: c, dir: *dir, secure: *secure, testInstance: *testInstance}
 	server := &http.Server{Addr: *listen, Handler: s.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
 	log.Printf("Wandering Fist listening on %s", *listen)
 	log.Fatal(server.ListenAndServe())

@@ -163,7 +163,78 @@ environments or separately managed proxies.
 For a lightweight local developer run without systemd or Ansible, follow
 the build commands in [README.md](README.md#developer-workflow-and-testing).
 
-## 5. Operating, updating and backing up the service
+## 5. Optional HTTPS test instance on the same server
+
+After the production HTTPS site is installed and serving a valid certificate,
+you can deploy another version of the game on the same machine without
+replacing production's application, saves or leaderboard. Run from the
+checkout containing the version you want to test:
+
+```bash
+ansible-playbook ansible/install.yml -e wf_test=true
+```
+
+Open **https://game.example.org:8443/** (replace the hostname with yours).
+Allow inbound TCP 8443 in the host and provider firewalls for the testers who
+need access. Do not expose the separate Go backend port 8081 to the internet.
+The existing certificate and renewal schedule are reused; no new certificate,
+DNS record or port-80 listener is needed. Nginx is checked and gracefully
+reloaded if the test virtual host changes; the production systemd unit is
+not restarted. The host-wide automatic OS update role is skipped during
+test deployment. For other ports, for example:
+
+```bash
+ansible-playbook ansible/install.yml -e wf_test=true -e wf_test_https_port=9443 -e wf_port=8082
+```
+
+The test mode requires HTTPS and an existing Nginx instance and TLS files.
+It checks that new listeners use distinct, unused loopback ports before installing. On a server enforcing
+SELinux, a nonstandard HTTPS port may need the administrator to configure
+the appropriate HTTP port label. The test listener uses separate rate-limit
+zones and the same security settings as the production proxy.
+
+| | Production (default) | Test |
+|---|---|---|
+| Public HTTPS | 443 | 8443 |
+| Loopback backend | 8080 | 8081 |
+| Service and account | `wandering-fist` | `wandering-fist-test` |
+| Application/source | `/opt/wandering-fist` | `/opt/wandering-fist-test` |
+| Saves/high scores | `/var/lib/wandering-fist` | `/var/lib/wandering-fist-test` |
+| Nginx configuration | `wandering-fist.conf` | `wandering-fist-test.conf` |
+| Session cookie | `wandering_fist` | `wandering_fist_test` |
+
+The test UI is labeled **Test instance** and asks search engines not to index
+it. Existing production browser sessions remain intact because the two
+instances use different session and tutorial cookies (cookies are otherwise
+shared across ports). The test proxy forwards only the test session cookie.
+This is operational isolation, not a security boundary for untrusted code:
+use a separate hostname/machine if running code you do not trust. The test
+URL is reachable by anyone who can reach its port; it is not password-protected.
+
+Nginx writes test requests to `/var/log/nginx/wandering-fist-test-access.log`
+and errors to `/var/log/nginx/wandering-fist-test-error.log`, so testing does
+not pollute the usual production access log. Check logs and health separately:
+
+```bash
+sudo systemctl status wandering-fist-test
+sudo journalctl -u wandering-fist-test -f
+curl -fsS https://game.example.org:8443/healthz
+```
+
+The health response should be `{"instance":"test","status":"ok"}`.
+To take the test site offline while preserving its data, on the server:
+
+```bash
+sudo systemctl disable --now wandering-fist-test
+sudo rm /etc/nginx/conf.d/wandering-fist-test.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Rerun the test deployment command to bring it back. To deploy a tested
+release to production, run the normal playbook **without**
+`-e wf_test=true`. Keep production and test saves independent.
+
+## 6. Operating, updating and backing up the service
 
 Run on the server:
 
@@ -236,7 +307,7 @@ settings and disk space as traffic grows. Nginx access logs remain separate
 and can be used for connection/IP investigations. Keep the journal and private
 save backups restricted to administrators.
 
-## 6. Security and independent public instances
+## 7. Security and independent public instances
 
 The application is an anonymous single-player prototype. Baseline controls
 include server-authoritative actions, request limits, strict cookies,

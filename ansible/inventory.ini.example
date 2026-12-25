@@ -7,3 +7,8 @@ wf_https_domain=game.example.org
 
 # Set ansible_port or ansible_ssh_private_key_file only if needed.
 # Normal SSH configuration, keys and ssh-agent are used by default.
+
+# Optional same-host test instance (does not change the default production deploy):
+# ansible-playbook ansible/install.yml -e wf_test=true
+# Test uses https://game.example.org:8443 and backend 127.0.0.1:8081.
+# Override the public port with -e wf_test_https_port=9443 if required.

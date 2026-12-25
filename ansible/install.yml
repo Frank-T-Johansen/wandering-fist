@@ -5,11 +5,16 @@
   # Validate inventory values before trying to connect to remote hosts.
   gather_facts: false
   vars:
-    wf_user: wandering-fist
-    wf_root: /opt/wandering-fist
-    wf_state: /var/lib/wandering-fist
+    # Opt in explicitly. The test instance never deploys production's unit,
+    # source, state directory, user, or Nginx virtual host.
+    wf_test: false
+    wf_instance: "{{ 'wandering-fist-test' if wf_test | bool else 'wandering-fist' }}"
+    wf_user: "{{ wf_instance }}"
+    wf_root: "/opt/{{ wf_instance }}"
+    wf_state: "/var/lib/{{ wf_instance }}"
     wf_listen_host: '127.0.0.1'
-    wf_port: 8080
+    wf_port: "{{ 8081 if wf_test | bool else 8080 }}"
+    wf_test_https_port: 8443
     # Public deployment is the default. Use -e wf_https=false for local testing.
     wf_https: true
     # wf_https_domain must be supplied in the private inventory or via -e.
@@ -27,6 +32,10 @@
       - ansible/templates/certbot-nginx-reload.sh.j2
       - ansible/templates/wandering-fist-certbot.service.j2
       - ansible/templates/wandering-fist-certbot.timer
+    wf_test_https_files:
+      - ansible/tasks/test-preflight.yml
+      - ansible/tasks/test-https.yml
+      - ansible/templates/wandering-fist-test.nginx.conf.j2
     wf_source_files:
       - go.mod
       - main.go
@@ -67,6 +76,8 @@
         quiet: true
         that:
           - "'=' not in inventory_hostname"
+          - (wf_test | string | lower) in ['true', 'false', 'yes', 'no', 'on', 'off', '0', '1']
+          - not (wf_test | bool) or (wf_https | bool)
           - not (wf_https | bool) or (wf_https_domain | default('')) is match('^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:[.][a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$')
         fail_msg: >-
           Invalid deployment inventory. Put host variables on the same line
@@ -85,6 +96,7 @@
         that:
           - ansible_distribution in ['Debian', 'Ubuntu', 'Fedora', 'RedHat', 'Rocky', 'AlmaLinux', 'CentOS']
           - ansible_service_mgr == 'systemd'
+          - (wf_port | string) is match('^[0-9]+$')
           - wf_port | int >= 1024
           - wf_port | int <= 65535
           - wf_listen_host is match('^[0-9A-Fa-f:.]+$')
@@ -94,9 +106,20 @@
           - not (wf_https | bool) or wf_secure_cookie | bool
           - wf_acme_webroot == '/var/www/html/wandering-fist-acme'
           - wf_user is match('^[a-z_][a-z0-9_-]*$')
-          - wf_root == '/opt/wandering-fist'
-          - wf_state == '/var/lib/wandering-fist'
-        fail_msg: Use a supported systemd-based Debian, Ubuntu, Fedora or RHEL-compatible host. HTTPS requires a loopback-only Go listener and secure cookies. Remote HTTP binding requires explicit opt-in with HTTPS disabled.
+          - wf_instance == ('wandering-fist-test' if wf_test | bool else 'wandering-fist')
+          - wf_root == '/opt/' ~ wf_instance
+          - wf_state == '/var/lib/' ~ wf_instance
+          - not (wf_test | bool) or wf_user == 'wandering-fist-test'
+          - (wf_test | bool) or wf_user != 'wandering-fist-test'
+          - not (wf_test | bool) or ((wf_test_https_port | string) is match('^[0-9]+$'))
+          - not (wf_test | bool) or (wf_test_https_port | int >= 1024 and wf_test_https_port | int <= 65535)
+          - not (wf_test | bool) or ((wf_port | int) not in [8080, (wf_test_https_port | int)])
+          - not (wf_test | bool) or (wf_https | bool)
+        fail_msg: Use a supported systemd-based Debian, Ubuntu, Fedora or RHEL-compatible host. HTTPS requires a loopback-only Go listener and secure cookies. Remote HTTP binding requires explicit opt-in with HTTPS disabled. Test deployments require HTTPS, the isolated test paths and account, and distinct high-numbered backend/public ports.
+
+    - name: Check existing TLS and reserved test ports before deployment
+      ansible.builtin.include_tasks: tasks/test-preflight.yml
+      when: wf_test | bool
 
     - name: Discover artwork on the Ansible controller
       ansible.builtin.find:
@@ -126,7 +149,7 @@
       delegate_to: localhost
       become: false
       run_once: true
-      loop: "{{ wf_source_files + ['ansible/templates/wandering-fist.service.j2'] + (wf_https_files if wf_https | bool else []) }}"
+      loop: "{{ wf_source_files + ['ansible/templates/wandering-fist.service.j2'] + (wf_test_https_files if wf_test | bool else (wf_https_files if wf_https | bool else [])) }}"
       register: wf_local_files
 
     - name: Require complete project directory before installation
@@ -327,7 +350,7 @@
     - name: Install systemd unit
       ansible.builtin.template:
         src: wandering-fist.service.j2
-        dest: /etc/systemd/system/wandering-fist.service
+        dest: "/etc/systemd/system/{{ wf_instance }}.service"
         owner: root
         group: root
         mode: '0644'
@@ -335,7 +358,7 @@
 
     - name: Enable and start the game
       ansible.builtin.systemd:
-        name: wandering-fist.service
+        name: "{{ wf_instance }}.service"
         daemon_reload: true
         enabled: true
         state: started
@@ -352,12 +375,18 @@
       register: wf_health
       retries: 5
       delay: 2
-      until: wf_health.status | default(0) == 200
+      until: >-
+        wf_health.status | default(0) == 200 and
+        (not (wf_test | bool) or ((wf_health.json | default({})).instance | default('')) == 'test')
       changed_when: false
 
     - name: Install and configure public HTTPS
       ansible.builtin.include_tasks: tasks/https.yml
-      when: wf_https | bool
+      when: wf_https | bool and not (wf_test | bool)
+
+    - name: Configure test-only HTTPS listener
+      ansible.builtin.include_tasks: tasks/test-https.yml
+      when: wf_test | bool
 
     - name: Configure automatic OS updates
       ansible.builtin.include_role:
@@ -366,11 +395,12 @@
         auto_updates_reboot: "true"
         auto_updates_reboot_with_users: "false"
         auto_updates_reboot_time: "03:30"
-      when: ansible_facts['distribution'] == 'Debian'
+      # OS maintenance is shared by both instances; never modify it on test deploys.
+      when: ansible_facts['distribution'] == 'Debian' and not (wf_test | bool)
 
   handlers:
     - name: Restart Wandering Fist
       ansible.builtin.systemd:
-        name: wandering-fist.service
+        name: "{{ wf_instance }}.service"
         daemon_reload: true
         state: restarted

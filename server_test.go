@@ -471,3 +471,105 @@ func TestMusicDelivery(t *testing.T) {
 		}
 	}
 }
+
+// Browser cookies are scoped by host, not TCP port. A user visiting both
+// instances must resume the correct journey even when both cookies arrive.
+func TestIsolatedTestInstance(t *testing.T) {
+	c := testCatalog(t)
+	prod := &Server{catalog: c, dir: t.TempDir(), secure: true}
+	test := &Server{catalog: c, dir: t.TempDir(), secure: true, testInstance: true}
+	prodHandler, testHandler := prod.handler(), test.handler()
+	request := func(h http.Handler, method, port, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "https://game.example.org"+port+path, strings.NewReader(body))
+		for _, cookie := range cookies {
+			r.AddCookie(cookie)
+		}
+		r.Header.Set("Origin", "https://game.example.org"+port)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-WF-Action", "1")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	newJourney := func(h http.Handler, port string, seed int, cookies ...*http.Cookie) *http.Cookie {
+		t.Helper()
+		w := request(h, "POST", port, "/api/action", fmt.Sprintf(`{"type":"new","revision":0,"seed":%d}`, seed), cookies...)
+		if w.Code != http.StatusOK {
+			t.Fatalf("test new journey: %d %s", w.Code, w.Body.String())
+		}
+		c := w.Result().Cookies()
+		if len(c) != 1 || !c[0].Secure || !c[0].HttpOnly {
+			t.Fatal("expected one secure, HttpOnly session cookie")
+		}
+		return c[0]
+	}
+	prodCookie := newJourney(prodHandler, "", 123)
+	if prodCookie.Name != cookieName {
+		t.Fatal("production cookie name changed")
+	}
+	if w := request(testHandler, "GET", ":8443", "/api/state", "", prodCookie); w.Code != 200 || strings.TrimSpace(w.Body.String()) != "null" {
+		t.Fatal("test read production session")
+	}
+	testCookie := newJourney(testHandler, ":8443", 456, prodCookie)
+	if testCookie.Name != testCookieName {
+		t.Fatal("test did not issue its own cookie")
+	}
+	for _, tc := range []struct {
+		h http.Handler
+		port string
+		seed int64
+	}{
+		{prodHandler, "", 123},
+		{testHandler, ":8443", 456},
+	} {
+		w := request(tc.h, "GET", tc.port, "/api/state", "", prodCookie, testCookie)
+		var run Run
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &run) != nil || run.Seed != tc.seed {
+			t.Fatalf("wrong journey on port %s: %s", tc.port, w.Body.String())
+		}
+	}
+	if w := request(prodHandler, "GET", "", "/api/state", "", testCookie); w.Code != 200 || strings.TrimSpace(w.Body.String()) != "null" {
+		t.Fatal("production read test session")
+	}
+	if run, err := prod.read(testCookie.Value); err != nil || run != nil {
+		t.Fatal("test save found in production directory")
+	}
+	// Separate storage also applies to the leaderboard: a test score cannot
+	// appear on or overwrite the production list.
+	if err := prod.saveScores([]HighScore{{ID: "prod", Initials: "PRD", Ranked: true, RulesVersion: campaignRulesVersion, Score: 10}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := test.saveScores([]HighScore{{ID: "test", Initials: "TST", Ranked: true, RulesVersion: campaignRulesVersion, Score: 999}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		h    http.Handler
+		port string
+		name string
+	}{
+		{prodHandler, "", "PRD"},
+		{testHandler, ":8443", "TST"},
+	} {
+		w := request(tc.h, "GET", tc.port, "/api/scores", "", prodCookie, testCookie)
+		var scores []HighScore
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &scores) != nil || len(scores) != 1 || scores[0].Initials != tc.name {
+			t.Fatalf("leaderboard not isolated on %s: %s", tc.port, w.Body.String())
+		}
+	}
+	w := request(testHandler, "GET", ":8443", "/", "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `data-instance="test"`) || w.Header().Get("X-Robots-Tag") != "noindex, nofollow" {
+		t.Fatal("missing test environment marker or noindex")
+	}
+	w = request(prodHandler, "GET", "", "/", "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `data-instance="production"`) || w.Header().Get("X-Robots-Tag") != "" {
+		t.Fatal("production unexpectedly marked as test")
+	}
+	w = request(testHandler, "GET", ":8443", "/healthz", "")
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"instance":"test","status":"ok"}` {
+		t.Fatal("test health endpoint did not identify instance")
+	}
+	w = request(prodHandler, "GET", "", "/healthz", "")
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"status":"ok"}` {
+		t.Fatal("production health endpoint changed")
+	}
+}

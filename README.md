@@ -562,3 +562,12 @@ availability requirements, or journey length.
 - Hover over a playable combat card (or tap its body on a phone) to preview the matching affinity squares and other cards' next energy costs. Dashed outlines distinguish hypothetical changes from active discounts. Playing, undoing or leaving the hand clears the preview.
 - Split synergy tutorial explanations into short, contextual topics; advanced round-long and history-based techniques are explained when relevant cards appear.
 - Encounter penalties are labeled **Loss or draw** instead of **Non-win**. All nine supported languages are updated. Combat and ranking rules are unchanged.
+
+### v0.4.35 — optional isolated test deployment
+
+Deploy a test version alongside an existing production HTTPS instance with
+`ansible-playbook ansible/install.yml -e wf_test=true`. Test HTTPS uses port
+8443 (loopback Go port 8081) and reuses the existing certificate. Test files,
+systemd service, account, saves, scores and session/tutorial cookies are
+separate. See [INSTALL.md](INSTALL.md#5-optional-https-test-instance-on-the-same-server).
+The standard production command and combat/ranking rules are unchanged.

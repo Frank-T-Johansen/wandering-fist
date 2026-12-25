@@ -701,7 +701,7 @@ function testThemes(){
     assert.equal(page.innerHTML,'Current hand');
     const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
     const css=fs.readFileSync(path.join(__dirname,'../web/style.css'),'utf8');
-    assert.match(index,/<html lang="en" data-theme="light">/);
+    assert.match(index,/<html lang="en" data-theme="light" data-instance="production">/);
     assert.match(index,/<meta name="color-scheme" content="only light">[\s\S]*<link rel="stylesheet"/);
     assert.match(css,/:root\s*\{[^}]*color-scheme:only dark/);
     assert.match(css,/:root\[data-theme="light"\]\s*\{[^}]*color-scheme:only light/);

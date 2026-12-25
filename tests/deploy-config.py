@@ -37,11 +37,32 @@ assert {"web/favicon.ico", "web/apple-touch-icon.png"}.issubset(defaults["wf_sou
 assert defaults["wf_listen_host"] == "127.0.0.1"
 assert defaults["wf_https"] is True
 assert defaults["wf_allow_remote_http"] is False
-env = Environment(loader=FileSystemLoader(ansible / "templates"), undefined=StrictUndefined)
-env.filters["bool"] = bool
+env = Environment(loader=FileSystemLoader(ansible / "templates"), undefined=StrictUndefined, trim_blocks=True)
+env.filters["bool"] = lambda value: str(value).lower() in ("true", "yes", "1", "on")
 env.filters["difference"] = lambda a, b: list(set(a) - set(b))
 env.filters["regex_replace"] = lambda value, pattern, replacement: re.sub(pattern, replacement, value)
 env.tests["match"] = lambda value, pattern: bool(re.match(pattern, value))
+# Resolve the profile-derived play variables as Ansible does for normal
+# booleans and command-line string values. Extra vars take precedence.
+raw_defaults = defaults.copy()
+expr = lambda template: env.compile_expression(template.strip()[2:-2].strip())
+def profile(test=False, **overrides):
+    ctx = {**raw_defaults, "wf_test": test, **overrides}
+    for key in ("wf_instance", "wf_user", "wf_root", "wf_state", "wf_port"):
+        value = ctx[key]
+        if isinstance(value, str) and "{{" in value:
+            if value.startswith("{{") and value.endswith("}}"):
+                ctx[key] = expr(value)(**ctx)
+            else:
+                ctx[key] = env.from_string(value).render(ctx)
+    return ctx
+
+defaults = profile()
+test_defaults = profile("true")
+assert (defaults["wf_instance"], defaults["wf_user"], defaults["wf_root"], defaults["wf_state"], defaults["wf_port"]) == (
+    "wandering-fist", "wandering-fist", "/opt/wandering-fist", "/var/lib/wandering-fist", 8080)
+assert (test_defaults["wf_instance"], test_defaults["wf_user"], test_defaults["wf_root"], test_defaults["wf_state"], test_defaults["wf_port"], test_defaults["wf_test_https_port"]) == (
+    "wandering-fist-test", "wandering-fist-test", "/opt/wandering-fist-test", "/var/lib/wandering-fist-test", 8081, 8443)
 params = next(t["ansible.builtin.assert"]["that"] for t in play["pre_tasks"]
               if t["name"] == "Verify deployment parameters")
 # Inventory mistakes must fail before any remote connection or source scan.
@@ -82,7 +103,6 @@ for flag in ("get_checksum", "get_attributes", "get_mime"):
     assert source_stat["ansible.builtin.stat"][flag] is False
 check = next(t for t in rest if t["name"] == "Require complete project directory before installation")
 assert "loop" not in check and check["ansible.builtin.assert"]["quiet"] is True
-expr = lambda template: env.compile_expression(template.strip()[2:-2].strip())
 valid_files = expr(check["vars"]["wf_valid_files"])
 missing_files = expr(check["vars"]["wf_missing_files"])
 results = [{"item": "app.js", "stat": {"exists": True, "isreg": True}},
@@ -114,6 +134,46 @@ assert expr(prune["loop"])(**ctx) == []
 assert all(t["ansible.builtin.assert"]["quiet"] for t in play["pre_tasks"] if "ansible.builtin.assert" in t)
 
 assert env.from_string(defaults["wf_secure_cookie"]).render(wf_https=True) == "True"
+def valid(ctx):
+    args = {**ctx,"ansible_distribution":"Debian","ansible_service_mgr":"systemd","wf_secure_cookie":ctx["wf_https"]}
+    return all(env.compile_expression(rule)(**args) for rule in params)
+assert valid(defaults)
+assert valid(test_defaults)
+assert valid(profile("true", wf_port="8082", wf_test_https_port="9443"))
+for overrides in (
+    {"wf_instance":"wandering-fist"}, {"wf_root":"/opt/wandering-fist"},
+    {"wf_state":"/var/lib/wandering-fist"}, {"wf_user":"wandering-fist"},
+    {"wf_port":8080}, {"wf_port":8443}, {"wf_test_https_port":443},
+    {"wf_test_https_port":"bad"}, {"wf_https":False},
+    {"wf_listen_host":"0.0.0.0"}, {"wf_allow_remote_http":True},
+    {"wf_test_https_port":65536}, {"wf_port":"8081.5"},
+):
+    assert not valid(profile("true", **overrides)), overrides
+assert not valid(profile(False, wf_root="/opt/wandering-fist-test"))
+assert not valid(profile(False, wf_user="wandering-fist-test"))
+test_preflight = next(t for t in play["pre_tasks"] if t["name"] == "Check existing TLS and reserved test ports before deployment")
+assert env.compile_expression(test_preflight["when"])(**test_defaults)
+assert not env.compile_expression(test_preflight["when"])(**defaults)
+prod_https = next(t for t in play["tasks"] if t["name"] == "Install and configure public HTTPS")
+test_https = next(t for t in play["tasks"] if t["name"] == "Configure test-only HTTPS listener")
+# The host-wide auto-update policy must not change during a test deployment.
+os_updates = next(t for t in play["tasks"] if t["name"] == "Configure automatic OS updates")
+for distribution in ("Debian", "Ubuntu", "Fedora"):
+    for ctx, test in ((defaults, False), (test_defaults, True)):
+        assert env.compile_expression(os_updates["when"])(**ctx, ansible_facts={"distribution": distribution}) == (distribution == "Debian" and not test)
+for ctx, test in ((defaults, False), (test_defaults, True)):
+    assert env.compile_expression(prod_https["when"])(**ctx) == (not test)
+    assert env.compile_expression(test_https["when"])(**ctx) == test
+    unit = next(t for t in play["tasks"] if t["name"] == "Install systemd unit")
+    assert env.from_string(unit["ansible.builtin.template"]["dest"]).render(ctx) == "/etc/systemd/system/"+ctx["wf_instance"]+".service"
+    handler = play["handlers"][0]["ansible.builtin.systemd"]["name"]
+    assert env.from_string(handler).render(ctx) == ctx["wf_instance"]+".service"
+    health = next(t for t in play["tasks"] if t["name"] == "Confirm HTTP health endpoint")
+    check = env.compile_expression(health["until"])
+    assert check(**ctx,wf_health={"status":200,"json":{"status":"ok","instance":"test"}})
+    assert check(**ctx,wf_health={"status":200,"json":{"status":"ok"}}) == (not test)
+    assert not check(**ctx,wf_health={"status":503})
+
 for ipv6 in (False, True):
     for tls in (False, True):
         context = {**defaults, "wf_tls_ready": tls, "wf_nginx_ipv6": ipv6}
@@ -136,6 +196,36 @@ for secure in (False, True):
     service = env.get_template("wandering-fist.service.j2").render({**defaults, "wf_secure_cookie": secure})
     assert "-listen 127.0.0.1:8080" in service
     assert ("-secure-cookie" in service) == secure
+    assert "-test-instance" not in service
+    assert "StateDirectory=wandering-fist\n" in service
+    assert "Description=The Wandering Fist browser card game\nAfter=network.target" in service
+test_unit = env.get_template("wandering-fist.service.j2").render({**test_defaults, "wf_secure_cookie": True})
+assert "User=wandering-fist-test\nGroup=wandering-fist-test" in test_unit
+assert "StateDirectory=wandering-fist-test\n" in test_unit
+assert "SyslogIdentifier=wandering-fist-test\n" in test_unit
+assert "Description=The Wandering Fist browser card game (TEST)\nAfter=network.target" in test_unit
+assert "ExecStart=/opt/wandering-fist-test/wandering-fist -listen 127.0.0.1:8081 -data-dir /var/lib/wandering-fist-test -secure-cookie -test-instance\n" in test_unit
+for ipv6 in (False, True):
+    conf = env.get_template("wandering-fist-test.nginx.conf.j2").render({**test_defaults,"wf_nginx_ipv6":ipv6})
+    assert "listen 8443 ssl;" in conf and "listen 443" not in conf and "listen 80;" not in conf
+    assert ("listen [::]:8443 ssl;" in conf) == ipv6
+    assert "proxy_pass http://127.0.0.1:8081;" in conf
+    assert "proxy_set_header Host $http_host;" in conf
+    assert 'proxy_set_header Cookie "wandering_fist_test=$cookie_wandering_fist_test";' in conf
+    assert "zone=wf_test_requests" in conf and "zone=wf_requests" not in conf
+    assert "/etc/letsencrypt/live/game.example.org/fullchain.pem" in conf
+    assert "ssl_session_cache shared:wf_test_tls" in conf
+    assert "access_log /var/log/nginx/wandering-fist-test-access.log;" in conf
+    assert "error_log /var/log/nginx/wandering-fist-test-error.log;" in conf
+test_tasks = (ansible/"tasks/test-https.yml").read_text()
+assert "/etc/nginx/conf.d/wandering-fist.conf" not in test_tasks
+assert "certbot" not in test_tasks and "state: restarted" not in test_tasks
+assert "/etc/nginx/conf.d/wandering-fist-test.conf" in test_tasks and "backup: true" in test_tasks
+assert '"https://{{ wf_https_domain }}:{{ wf_test_https_port }}/healthz"' in test_tasks
+assert '{"instance":"test","status":"ok"}' in test_tasks
+preflight = (ansible/"tasks/test-preflight.yml").read_text()
+assert preflight.count("state: stopped") == 2 and "systemctl is-active nginx.service" in preflight
+
 hook = env.get_template("certbot-nginx-reload.sh.j2").render(defaults)
 subprocess.run(["sh", "-n"], input=hook, text=True, check=True)
 renewal = env.get_template("wandering-fist-certbot.service.j2").render(defaults)

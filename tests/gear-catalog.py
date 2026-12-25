@@ -77,6 +77,32 @@ assert (abilities["feint_high"]["cost"], abilities["feint_high"]["affinity"],
 for sequence in ("feint_high", "feint_high+"):
     result = evaluate_pattern(abilities, sequence, 1)
     assert result["defense"] == 3 and result["attack"] == 0 and result["spent"] == 1
+# Light protection and a central opening make these setup tools useful
+# even when the following technique cannot benefit from their synergy.
+for key, attack_grid, defense_grid, cost, affinity, synergy in (
+    ("feint_low", "000/000/000", "000/000/111", "1", "BM", "TL TM TR"),
+    ("open_the_gate", "000/010/000", "000/101/000", "1", "MM", "ML MM MR"),
+    ("hidden_blade_hand", "000/000/000", "010/010/000", "2", "TL TR", "BM"),
+):
+    a = abilities[key]
+    assert (a["attack_grid"], a["defense_grid"], a["cost"],
+            a["affinity"], a["next_synergy"]) == (
+                attack_grid, defense_grid, cost, affinity, synergy)
+    for upgraded in ("", "+"):
+        if key == "hidden_blade_hand":
+            # Preserve its existing flexible attack and damage refinement.
+            assert a["target_rule"] == "choose_mask"
+            assert mask(a["target_mask"]) == {"TL", "TM", "TR"}
+            for target in ("TL", "TM", "TR"):
+                result = evaluate_pattern(abilities, key+upgraded+"@"+target, 2)
+                assert result["attack"] == 4+bool(upgraded)
+                assert result["defense"] == 2 and result["spent"] == 2
+        else:
+            result = evaluate_pattern(abilities, key+upgraded, 1)
+            assert result["attack"] == sum(grid(attack_grid))
+            assert result["defense"] == sum(grid(defense_grid))
+            assert result["spent"] == 1
+
 counts = synergy_counts(abilities)
 expected = (17,44,17,31,43,31,15,45,15)
 assert tuple(counts[z]["used"] for z in ZONES) == expected

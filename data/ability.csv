@@ -44,7 +44,7 @@ crane_stance,Crane Form,form,common,0,2,TM,,TM,000/000/000,121/010/000,fixed,,0,
 open_hand_ready,Open Hand Ready,form,common,0,1,MM,TM,MM,000/000/000,000/010/000,fixed,,0,defense,MM,1,,fundamentals,Relax the fingers and align the centerline.,,,,,,palm hand-form balance
 circle_step,Circle Step,movement,common,0,2,ML MR,BL BR,,000/000/000,101/222/101,fixed,,0,cost,,-1,,bagua-inspired,Walk around the opponent's line of force.,,,,,,footwork flow evasion
 feint_high,Feint High,setup,common,0,1,TM,BL BM BR,,000/000/000,111/000/000,fixed,,0,next,,,ML,fundamentals,Invite the opponent to guard high.,,,,,,feint guard
-feint_low,Feint Low,setup,common,0,1,BM,TL TM TR,,000/000/000,000/000/000,fixed,,0,next,,,MR,fundamentals,Draw attention toward the legs.,,,,,,feint
+feint_low,Feint Low,setup,common,0,1,BM,TL TM TR,,000/000/000,000/000/111,fixed,,0,next,,,MR,fundamentals,Draw attention toward the legs.,,,,,,feint
 brush_knee,Brush Knee,hybrid,common,0,2,ML BM,MR,,000/020/000,000/100/220,fixed,,0,attack,MM,1,,taiji-inspired,Brush away low pressure and send the palm forward.,,,,,,palm arm counter
 rolling_forearms,Rolling Forearms,guard,common,0,2,MM,TM BM,,000/000/000,121/232/010,fixed,,0,defense,MM,1,,kung fu-inspired,Maintain a moving shield of forearms.,,,,,,arm guard flow
 cloud_hands,Cloud Hands,guard,uncommon,0,2,ML MR,TM,,000/000/000,111/323/111,fixed,,0,defense,TM,1,,taiji-inspired,Circle the arms to cover changing attack lines.,,,,,,arm palm guard flow
@@ -81,9 +81,9 @@ dragon_coils,Dragon Coils,form,uncommon,0,2,MM,BM,TM MM,000/000/000,010/111/010,
 heron_balance,Heron Balance,form,uncommon,0,2,TM,BL BR,TL TR,000/000/000,121/010/000,fixed,,0,defense,TM,1,,kung fu-inspired,Balance high while keeping the upper corners available.,,,,,,balance footwork
 empty_stance,Empty Form,form,uncommon,0,1,BM,MM,BM,000/000/000,000/010/010,fixed,,0,next,,,TM,karate-inspired,Keep weight off the lead foot and remain ready to change.,,,,,,balance footwork evasion
 silk_reeling,Silk Reeling,setup,uncommon,0,2,ML MR,TM BM,MM,000/000/000,000/111/000,fixed,,0,defense,MM,1,,taiji-inspired,Maintain a spiral through successive movements.,,,,,,arm flow
-open_the_gate,Open the Gate,setup,uncommon,0,1,MM,ML MM MR,,000/000/000,000/000/000,fixed,,0,next,,,BM,kung fu-inspired,Create a broad opening across the middle.,,,,,,arm feint flow
+open_the_gate,Open the Gate,setup,uncommon,0,1,MM,ML MM MR,,000/010/000,000/101/000,fixed,,0,next,,,BM,kung fu-inspired,Create a broad opening across the middle.,,,,,,arm feint flow
 find_the_opening,Find the Opening,strike,uncommon,0,2,MM,BM,,000/000/000,000/000/000,synergy_history,,4,target_amount,,1,,fundamentals,Exploit a line made available earlier this round.,,,,,,precision counter
-hidden_blade_hand,Hidden Blade Hand,strike,uncommon,0,2,TL TR,BM,,000/000/000,000/000/000,choose_mask,TL TM TR,4,target_amount,,1,,karate-inspired,Conceal which upper opening the hand will strike.,,,,,,hand-form feint precision
+hidden_blade_hand,Hidden Blade Hand,strike,uncommon,0,2,TL TR,BM,,000/000/000,010/010/000,choose_mask,TL TM TR,4,target_amount,,1,,karate-inspired,Conceal which upper opening the hand will strike.,,,,,,hand-form feint precision
 sweeping_dragon_tail,Sweeping Dragon Tail,strike,rare,0,4,BM BL BR,TM MM,,000/101/535,000/000/000,fixed,,0,attack,BM,1,,kung fu-inspired,Sweep across the entire lower line with sweeping force.,,,,,,sweep footwork power
 heavenly_axe,Heavenly Axe,strike,rare,0,4,TM,BL BR,,090/030/000,000/000/000,fixed,,0,attack,TM,1,,taekwondo-inspired,Commit fully to a crushing downward kick.,,,,,,kick power
 nine_gates_palm,Nine Gates Palm,strike,rare,0,5,MM TM BM,ML MR,,222/252/222,000/000/000,fixed,,0,attack,MM,1,,kung fu-inspired,Spread pressure across every gate before the central strike.,,,,,,palm power precision

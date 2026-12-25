@@ -688,3 +688,22 @@ French uses HG/HM/HD, MG/MM/MD, BG/BM/BD with localized accessible hover names.
   unavailable in this workspace, so real HTTP/browser verification remains
   to be run by the deployment test gate and on a device. No gameplay or
   balance changes.
+
+## v0.4.27 — small technique balance adjustments
+
+- Feint Low now defends all three lower zones by 1, mirroring Feint High.
+- Open the Gate now attacks the middle-center zone by 1 and defends the
+  two middle-side zones by 1 each.
+- Hidden Blade Hand now defends the top-center and middle-center zones
+  by 1 each. Its existing choosing of a top-row target for 4 attack
+  (5 when refined) is unchanged.
+- Costs, affinities, synergy masks, refinements, tags, rarities and
+  reward pools are unchanged. The shared technique data also applies
+  when opponents play these cards.
+- Catalog regression checks cover the exact grids, energy costs,
+  synergies, normal and refined variants, and all three legal Hidden
+  Blade Hand targets. All 168 enemy sequences remain legal; global
+  synergy usage and distribution are unchanged. Frontend, tutorial,
+  localization, music, mobile and offline deployment checks pass.
+  The Go toolchain is unavailable here; Go tests remain part of the
+  Ansible deployment gate.

@@ -961,3 +961,15 @@ identifiers; never import it into a live player's save directory.
   This patch environment had no Go compiler or Chromium binary; run the
   deployment's Go test gate and the optional browser regression before
   production rollout.
+
+## v0.4.43 — archived equipment
+
+- `TestScoreSubmissionHTTP` records refined gear, unequipped inventory,
+  renewing armor, opening synergy and effective equipped totals; it then changes
+  the item catalogue and verifies the original snapshot through the score API.
+- `TestRankedDeathScoreAfterReload` checks that a newly submitted journey with
+  no gear has an empty item list and base stats. Older scores retain a missing
+  equipment field.
+- `node tests/frontend-unit.js` checks detailed score rendering including
+  historical armor, equipped and unequipped items, base stats for an empty
+  inventory, legacy scores and escaped item names.

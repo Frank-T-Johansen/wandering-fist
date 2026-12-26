@@ -46,6 +46,19 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 	if w:=submit("ABC");w.Code!=400 { t.Fatal("unfinished score accepted",w.Code) }
 	run.Phase="finished";run.Chapter=4;run.FinalResult="Victory";run.Outcome="Victory"
 	run.Log=[]Entry{{"First road","Draw"},{"Last duel","Victory"}}
+	// Equip a refined chest item, leave the other chest item in inventory,
+	// and include renewing armor and additional hand size.
+	c.acquire(run,"breathing_vest")
+	c.acquire(run,"padded_vest")
+	c.acquire(run,"cloudwalker_boots")
+	c.acquire(run,"woven_headband")
+	c.acquire(run,"crane_gloves")
+	run.RefinedItems = []string{"breathing_vest"}
+	expected := c.gear(run)
+	if expected.Armor[4]!=2 || expected.RegenEnergy!=baseRegenEnergy+1 ||
+		expected.HandSize!=handSize+1 || expected.MaxVitality!=maxVitality ||
+		!expected.RenewingArmor.has(7) || !expected.OpeningSynergy.has(5) ||
+		expected.RoundHeal!=1 || expected.TravelHeal!=1 || expected.MaxEnergy!=baseMaxEnergy+1 { t.Fatal("fixture gear",expected) }
 	if e=s.save(id,run);e!=nil { t.Fatal(e) }
 	for _,bad:=range []string{"","AB","ABCD","A1B","<X>","ÅBC"," A ","A\nB"} {
 		if w:=submit(bad);w.Code!=400 { t.Fatal("invalid initials accepted",bad,w.Code) }
@@ -57,12 +70,32 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 	if w:=submit("abc");w.Code!=200 { t.Fatal(w.Code,w.Body.String()) }
 	if w:=submit("XYZ");w.Code!=409 { t.Fatal("stale replay accepted") }
 	if w:=req(h,"POST","/api/action",`{"type":"submit_score","revision":8,"initials":"XYZ"}`,"",true);w.Code!=400 { t.Fatal("second submission accepted") }
+	// A later rebalance must not alter the recorded item or totals.
+	changed := c.Items["breathing_vest"]
+	changed.Armor[4] = 8
+	changed.RegenEnergy = 0
+	c.Items[changed.ID] = changed
 	restarted:=(&Server{catalog:c,dir:s.dir}).handler()
 	w:=req(restarted,"GET","/api/scores","","",false)
 	var scores []HighScore
 	if w.Code!=200 || json.Unmarshal(w.Body.Bytes(),&scores)!=nil || len(scores)!=1 { t.Fatal(w.Code,w.Body.String()) }
 	entry:=scores[0]
 	if !entry.Ranked || entry.Initials!="ABC" || entry.Score!=finalVictoryPoints+1 || len(entry.Journey)!=2 || entry.Journey[1].Points!=finalVictoryPoints || strings.Contains(w.Body.String(),id) { t.Fatal(entry) }
+	equipment := entry.Equipment
+	if equipment==nil || equipment.Totals!=expected || len(equipment.Items)!=5 {
+		t.Fatal("equipment snapshot missing or changed",equipment)
+	}
+	breathing,padded,boots,headband := equipment.Items[0],equipment.Items[1],equipment.Items[2],equipment.Items[3]
+	if breathing.ID!="breathing_vest" || !breathing.Equipped || !breathing.Upgraded ||
+		breathing.Armor[4]!=2 || breathing.RegenEnergy!=1 ||
+		padded.ID!="padded_vest" || padded.Equipped || padded.Upgraded || padded.MaxVitality!=2 ||
+		!boots.Equipped || !boots.Renewing || !headband.Equipped || headband.HandSize!=1 {
+		t.Fatal("wrong historical item values",equipment.Items)
+	}
+	if !strings.Contains(w.Body.String(),`"equipment":{"items":`) ||
+		!strings.Contains(w.Body.String(),`"totals":{"maxEnergy":`) {
+		t.Fatal("unexpected equipment JSON field names",w.Body.String())
+	}
 }
 
 func TestRankedDeathScoreAfterReload(t *testing.T) {
@@ -91,6 +124,9 @@ func TestRankedDeathScoreAfterReload(t *testing.T) {
 	if w.Code!=200 { t.Fatal(w.Code,w.Body.String()) }
 	scores,err:=restarted.readScores()
 	if err!=nil || len(scores)!=1 || !scores[0].Ranked || scores[0].Outcome!="Death" || scores[0].Score!=2 { t.Fatal("ranked death did not retain score",scores,err) }
+	if gear:=scores[0].Equipment; gear==nil || gear.Items==nil || len(gear.Items)!=0 || gear.Totals!=c.gear(run) {
+		t.Fatal("empty final equipment should still have recorded base stats",gear)
+	}
 }
 
 // The rebalance separates comparable ranked scores from older results without
@@ -120,7 +156,7 @@ func TestScoringRebalancePreservesVersionOneRecords(t *testing.T) {
 		loaded.EntryPoints[1] != legacyFinalVictoryPoints { t.Fatal("old final victory re-scored",loaded,err) }
 	if err := server.saveScores([]HighScore{{ID:"v1",Ranked:true,RulesVersion:1,Score:151,Journey:[]ScoredEntry{{Name:"Final",Outcome:"Victory",Points:150}}}}); err != nil { t.Fatal(err) }
 	entries,err := server.readScores()
-	if err != nil || len(entries)!=1 || entries[0].Ranked || entries[0].Score!=151 || entries[0].Journey[0].Points!=150 {
+	if err != nil || len(entries)!=1 || entries[0].Ranked || entries[0].Score!=151 || entries[0].Journey[0].Points!=150 || entries[0].Equipment!=nil {
 		t.Fatal("archived score changed",entries,err)
 	}
 }

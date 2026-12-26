@@ -36,9 +36,15 @@ type Item struct {
 }
 
 type gearStats struct {
-	MaxEnergy, RegenEnergy, TravelHeal, RoundHeal, HandSize, MaxVitality int
-	Armor Grid
-	RenewingArmor, OpeningSynergy Mask
+	MaxEnergy int `json:"maxEnergy"`
+	RegenEnergy int `json:"regenEnergy"`
+	TravelHeal int `json:"travelHeal"`
+	RoundHeal int `json:"roundHeal"`
+	HandSize int `json:"handSize"`
+	MaxVitality int `json:"maxVitality"`
+	Armor Grid `json:"armor"`
+	RenewingArmor Mask `json:"renewingArmor"`
+	OpeningSynergy Mask `json:"openingSynergy"`
 }
 
 func (c *Catalog) loadItems() error {

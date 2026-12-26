@@ -819,6 +819,7 @@ async function testScoreAndVitalityUI(){
     assert.match(statsElement.innerHTML,/laurel\.webp/);
     assert.match(t.finished(),/153 victory points/);
     assert.match(t.finished(),/maxlength="3"/);
+    assert.match(t.finished(),/journey statistics and final equipment will be publicly visible/);
     final.mode='practice';
     assert.match(t.finished(),/Not eligible for ranked high scores/);
     assert.doesNotMatch(t.finished(),/data-action="submit_score"/);
@@ -841,17 +842,46 @@ async function testScoreAndVitalityUI(){
     assert.match(t.itemCard(c.items.boots),/\+1 healing per combat round/);
     delete c.items.boots.roundHeal;
     const entry={id:'testid',ranked:true,initials:'ABC',score:153,outcome:'Victory',date:'2026-12-23T12:00:00Z',
-        journey:[{name:'<script>bad</script>',outcome:'Victory',points:150}]};
-    ctx.fetch=async (url,opts)=>{assert.equal(url,'/api/scores');return {ok:true,json:async()=>[entry,{...entry,id:'legacyid',ranked:false,initials:'OLD'}]};};
+        journey:[{name:'<script>bad</script>',outcome:'Victory',points:150}],
+        equipment:{items:[
+            {...boots,name:'Historical Boots',armor:[0,0,0,0,0,0,0,3,0],upgraded:true,equipped:true,renewing:true},
+            {...boots,id:'other_boots',name:'<script>Spare Boots</script>',maxVitality:6,equipped:false,upgraded:false}
+        ],totals:{maxVitality:20,maxEnergy:5,regenEnergy:3,handSize:6,travelHeal:1,roundHeal:0,
+            armor:[0,0,0,0,0,0,0,3,0],renewingArmor:128,openingSynergy:128}}};
+    ctx.fetch=async (url,opts)=>{assert.equal(url,'/api/scores');return {ok:true,json:async()=>[entry,{...entry,id:'legacyid',ranked:false,initials:'OLD',equipment:undefined},{...entry,id:'emptygear',initials:'EMP',equipment:{items:[],totals:{maxVitality:20,maxEnergy:4,regenEnergy:3,handSize:6,travelHeal:0,roundHeal:0,armor:zero(),renewingArmor:0,openingSynergy:0}}}]};};
     await t.openScores();
     assert.match(appElement.innerHTML,/ABC/);
     assert.match(appElement.innerHTML,/153/);
     assert.match(appElement.innerHTML,/Legacy scores/);
     assert.match(appElement.innerHTML,/OLD/);
+    // A current-player upgrade cannot change the archived armor or name.
+    final.inventory=['boots'];final.refinedItems=['boots'];
     vm.runInContext("scoreSelection='testid';render();",ctx);
+    const archived=appElement.innerHTML;
+    assert.match(archived,/Final equipment/);
+    assert.match(archived,/1\/5 slots equipped/);
+    assert.match(archived,/Maximum vitality<\/small><strong>20/);
+    assert.match(archived,/Maximum energy<\/small><strong>5/);
+    assert.match(archived,/Historical Boots \+<\/h3>/);
+    assert.doesNotMatch(archived,/Historical Boots \+ \+|Test Boots|data-action="equip"/);
+    assert.match(archived,/Other equipment/);
+    assert.match(archived,/&lt;script&gt;Spare Boots&lt;\/script&gt;/);
+    assert.match(archived,/\+6 maximum vitality/);
+    assert.match(archived,/Combined starting armor/);
+    assert.match(archived,/Renewing armor/);
+    assert.match(archived,/Opening synergy/);
+    assert.match(archived,/title="Low center: 3"/i);
     assert.match(appElement.innerHTML,/&lt;script&gt;bad&lt;\/script&gt;/);
     assert.doesNotMatch(appElement.innerHTML,/<script>/);
     assert.match(appElement.innerHTML,/>150<\/td>/);
+    vm.runInContext("scoreSelection='legacyid';render();",ctx);
+    assert.match(appElement.innerHTML,/Final equipment was not recorded for this journey/);
+    assert.doesNotMatch(appElement.innerHTML,/Maximum vitality<\/small>/);
+    vm.runInContext("scoreSelection='emptygear';render();",ctx);
+    assert.match(appElement.innerHTML,/0\/5 slots equipped/);
+    assert.match(appElement.innerHTML,/Maximum energy<\/small><strong>4/);
+    assert.equal((appElement.innerHTML.match(/>Empty slot<\/p>/g)||[]).length,5);
+    assert.doesNotMatch(appElement.innerHTML,/Final equipment was not recorded/);
     vm.runInContext("view='game';scoreSelection=null;",ctx);
     t.set(c,s);
     console.log('Victory points, initials UI, leaderboard, public journey escaping and vitality checks passed.');

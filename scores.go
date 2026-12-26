@@ -23,10 +23,41 @@ type ScoredEntry struct {
 	Note string `json:"note,omitempty"`
 }
 
+// Record effective item values, not catalogue references. Later balance
+// changes must not rewrite the equipment used in a completed journey.
+type ScoredGearItem struct {
+	Item
+	Equipped bool `json:"equipped"`
+	Upgraded bool `json:"upgraded"`
+}
+
+type ScoreEquipment struct {
+	Items []ScoredGearItem `json:"items"`
+	Totals gearStats `json:"totals"`
+}
+
+func (c *Catalog) finalEquipment(run *Run) *ScoreEquipment {
+	snapshot := &ScoreEquipment{
+		Items: make([]ScoredGearItem,0,len(run.Inventory)),
+		Totals: c.gear(run),
+	}
+	for _,id := range run.Inventory {
+		i,ok := c.Items[id]
+		if !ok { continue }
+		upgraded := contains(run.RefinedItems,id)
+		i.Armor = refinedArmor(i,upgraded)
+		snapshot.Items = append(snapshot.Items,ScoredGearItem{
+			Item:i, Equipped:run.Equipped[i.Slot]==id, Upgraded:upgraded,
+		})
+	}
+	return snapshot
+}
+
 type HighScore struct {
 	Ranked bool `json:"ranked"`
 	RulesVersion int `json:"rulesVersion,omitempty"`
 	Stats *JourneyStats `json:"stats,omitempty"`
+	Equipment *ScoreEquipment `json:"equipment,omitempty"`
 	ID string `json:"id"`
 	Initials string `json:"initials"`
 	Score int `json:"score"`
@@ -116,7 +147,7 @@ func (s *Server) submitScore(id string, run *Run, initials string) error {
 	for _,entry:=range scores {
 		if entry.ID==key { run.ScoreSubmitted=true;return nil }
 	}
-	scores=append(scores,HighScore{Ranked:true,RulesVersion:campaignRulesVersion,Stats:&run.Stats,ID:key,Initials:strings.ToUpper(initials),Score:score,Outcome:run.Outcome,Date:time.Now().UTC().Format(time.RFC3339),Journey:journey})
+	scores=append(scores,HighScore{Ranked:true,RulesVersion:campaignRulesVersion,Stats:&run.Stats,Equipment:s.catalog.finalEquipment(run),ID:key,Initials:strings.ToUpper(initials),Score:score,Outcome:run.Outcome,Date:time.Now().UTC().Format(time.RFC3339),Journey:journey})
 	sort.SliceStable(scores,func(i,j int)bool{return scores[i].Score>scores[j].Score})
 	// Keep every existing legacy entry. Old scores never
 	// displace newly ranked journeys. Old files have Ranked=false.

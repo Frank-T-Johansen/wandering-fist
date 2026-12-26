@@ -683,3 +683,10 @@ html[data-layout="portrait"] .ability .upgrade-preview-trigger{min-height:44px;p
 .guide-popup[data-side="bottom"]::after{bottom:100%;left:var(--guide-arrow);transform:translateX(-50%);border-bottom-color:var(--gold)}
 .guide-target-note{margin:.5rem 0}
 html[data-layout="portrait"] .guide-card-note{font-size:.77rem;padding:.4rem}
+
+/* Read-only gear snapshots on the high-score detail page. */
+.score-equipment{margin:1rem 0 1.5rem}
+.score-equipment .stats{margin-bottom:.65rem}
+.score-equipment .score-gear-grids{margin-bottom:1rem}
+.score-gear-grids .grid-label{white-space:normal;overflow-wrap:anywhere}
+.score-equipment h4{margin:1rem 0 .5rem}

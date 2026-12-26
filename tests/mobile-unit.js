@@ -139,3 +139,11 @@ assert.ok(css.includes('#main-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
 assert.ok(css.includes('#main-nav>:not([data-view="game"]):not([data-view="gear"]):not([data-view="deck"]){display:none}'));
 assert.ok(css.includes('#main-nav>:is([data-view="game"],[data-view="deck"]){display:none}'));
 console.log('Equipment navigation visible in the collapsed mobile header.');
+
+// The service chooser uses explicit dialog styling, not :has support.
+// Two columns in portrait with an independently scrollable content area.
+assert.match(css,/#dialog\.service-dialog\[open\]\{[^}]*display:flex;flex-direction:column;overflow:hidden/);
+assert.match(css,/#dialog\.service-dialog #dialog-content\{[^}]*overflow-y:auto/);
+assert.match(css,/html\[data-layout="portrait"\] #dialog \.service-card-collection\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css,/\.deck-synergy-filter \.cell\{[^}]*min-height:44px/);
+console.log('Responsive shop selector and touch-sized deck synergy filter styles passed.');

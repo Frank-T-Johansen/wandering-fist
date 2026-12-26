@@ -993,3 +993,9 @@ failing because it still expected seven stance designs. The revised test
 covers the normal hand-size limit, one beyond it, the full current stance
 catalogue and the full catalogue plus two duplicate instances, for twelve
 seeds in each case. The rest of the checks are unchanged.
+
+## v0.4.46 — deck and reward inspection
+
+- `node tests/frontend-unit.js`: deck shortcut, zone filter matches either affinity or any outgoing synergy duration, upgraded copy counts, combinations with search, unfiltered combat/synergy totals, and read-only previews for exact rewards (including locked choices and the catalogue).
+- `python3 tests/gear-catalog.py` and `python3 tests/locale-catalog.py`: validate encounter definitions and all new opponent labels in all supported languages.
+- In a browser, click the Deck stat, toggle each zone and combine it with a search. Verify the card count changes but the deck-wide totals do not. On a shop visit, inspect and cancel the technique upgrade chooser at desktop and portrait phone widths; confirm that it wraps into columns and the cancel button remains visible. Preview a fixed technique and a fixed equipment reward before accepting an encounter.

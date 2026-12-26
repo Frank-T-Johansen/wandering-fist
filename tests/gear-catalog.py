@@ -393,3 +393,19 @@ assert struct.unpack_from(">II", apple, 16) == (180, 180)
 assert meta.links["icon"]["href"].startswith("/favicon.ico?v=")
 assert meta.links["apple-touch-icon"]["href"].startswith("/apple-touch-icon.png?v=")
 print("Validated browser-tab favicon and mobile bookmark icon.")
+
+# Equipment challenge names are encounter-specific rather than borrowed
+# from the enemy pattern templates.
+expected_reward_opponents = {
+    "gift_springstep": "Springstep disciple",
+    "gift_silk": "River school student",
+    "gift_crane_gloves": "Crane courtyard champion",
+    "gift_iron_thread": "Iron thread contender",
+    "gift_jade_cuirass": "Jade guardian",
+    "gift_crown": "Crown guardian",
+    "gift_lightning": "Lightning school adept",
+    "gift_woven_cap": "Watchman challenger",
+}
+for encounter_id, opponent in expected_reward_opponents.items():
+    assert encounters[encounter_id]["opponent"] == opponent, encounter_id
+print("Verified distinct equipment challenge opponent names.")

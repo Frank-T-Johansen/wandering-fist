@@ -11,7 +11,7 @@ const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, 
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const storage=new Map();
 const ctx = vm.createContext({ localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}, document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,synergyPreview,pileEntries,pileHTML,grid,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,synergyPreview,pileEntries,pileHTML,grid,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,synergyZoneMatches,deckCombatTotals,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 assert.equal(vm.runInContext("view",ctx),"home");
 vm.runInContext("view='game';",ctx);
@@ -341,6 +341,66 @@ assert.match(t.collection(true),/Synergy overview · 3 cards/);
 assert.match(t.collection(true),/Synergies used/);
 assert.match(t.collection(true),/Synergies given/);
 assert.match(t.collection(false),/Synergy overview · 2 designs/);
+assert.match(t.collection(true),/Deck combat totals/);
+assert.match(t.collection(true),/Total attack/);
+assert.match(t.collection(true),/Total defense/);
+assert.doesNotMatch(t.collection(false),/Deck combat totals|deck-synergy-filter/);
+assert.match(t.collection(true),/data-zone="3" aria-pressed="false"[^>]*>3<\/button>/);
+assert.match(t.collection(true),/data-zone="7" aria-pressed="false"[^>]*>1<\/button>/);
+vm.runInContext("filter.synergyZone=7",ctx);
+assert.match(t.collection(true),/data-zone="7" aria-pressed="true"/);
+assert.match(t.collection(true),/1 shown/);
+assert.match(t.collection(true),/Synergy overview · 3 cards/);
+assert.doesNotMatch(t.collection(true),/Tiger Prowl Stance/);
+assert.match(t.collection(false),/2 shown/);
+vm.runInContext("filter.synergyZone=0",ctx);
+assert.match(t.collection(true),/No matching cards/);
+vm.runInContext("filter.synergyZone=5",ctx);
+assert.match(t.collection(true),/3 shown/);
+vm.runInContext("filter.q='Tiger'",ctx);
+assert.match(t.collection(true),/1 shown/);
+vm.runInContext("filter.q='';filter.synergyZone=-1",ctx);
+// Exercise the click handler without making any API calls or re-rendering
+// the outer view (preserving the user's scroll position).
+{
+    const savedView=vm.runInContext("view",ctx);
+    const replacements=[];
+    ctx.document.createElement=()=>({innerHTML:'',querySelector(id){return {id};}});
+    for(const id of ['#collection-items','#collection-count','#deck-synergy-filter']){
+        elements[id]={replaceWith(node){replacements.push(node.id);},querySelector(){return {focus(){}};}};
+    }
+    vm.runInContext("view='deck'",ctx);
+    const clickZone=zone=>listeners.click({target:{closest(){return {dataset:{action:'deck_synergy_filter',zone:String(zone)}};}}});
+    clickZone(7);assert.equal(vm.runInContext("filter.synergyZone",ctx),7);
+    clickZone(7);assert.equal(vm.runInContext("filter.synergyZone",ctx),-1);
+    clickZone(3);clickZone(-1);assert.equal(vm.runInContext("filter.synergyZone",ctx),-1);
+    assert.equal(replacements.length,12);
+    for(const id of ['#collection-items','#collection-count','#deck-synergy-filter'])delete elements[id];
+    delete ctx.document.createElement;
+    vm.runInContext("view="+JSON.stringify(savedView),ctx);
+}
+const totals=t.deckCombatTotals([
+    ...s.deck.map(t.actual),
+    {...strike,attack:zero(),defense:[1,0,0,0,0,0,0,0,0],targetRule:'choose_mask',targetAmount:4},
+    {...strike,attack:zero(),defense:zero(),targetRule:'synergy_history',targetAmount:6},
+    {...strike,upgradeKind:'attack',upgradeCell:4,upgradeAmount:1,attack:[0,0,0,0,3,0,0,0,0]},
+]);
+assert.equal(totals.attack.join(','),'0,0,0,4,3,4,0,0,0');
+assert.equal(totals.defense.join(','),'1,0,0,0,0,0,0,0,0');
+assert.equal(totals.flexibleAttack,10);
+const fixedRoad={...road,kind:'training',aEffects:'learn_named:wide',aFace:{min:9}};
+assert.match(t.roadCard(fixedRoad,true),/data-action="preview_reward" data-ability="wide"/);
+assert.match(t.roadCard(fixedRoad),/Locked · Requires Face 9\+/);
+assert.match(t.roadCard(fixedRoad),/data-action="preview_reward" data-ability="wide"\s*>/);
+assert.doesNotMatch(t.roadCard({...fixedRoad,aEffects:'learn:common:3'},true),/preview_reward/);
+const beforeFixed=JSON.stringify(s);
+listeners.click({target:{closest(){return {dataset:{action:'preview_reward',ability:'wide'}};}}});
+assert.match(dialogContent.innerHTML,/Reward preview/);
+assert.match(dialogContent.innerHTML,/Wide Attack/);
+assert.match(dialogContent.innerHTML,/card-grids/);
+assert.doesNotMatch(dialogContent.innerHTML,/data-action=/);
+assert.equal(JSON.stringify(s),beforeFixed);
+console.log('Deck synergy filter, full deck totals, and read-only fixed reward previews passed.');
 assert.match(t.effects('learn:rare:3'),/1 rare, 1 uncommon, 1 common/);
 assert.match(t.effects('learn:uncommon:3'),/1 uncommon, 2 common/);
 assert.match(t.effects('learn:common:3'),/3 common techniques/);
@@ -484,7 +544,15 @@ async function testEncounterCompletion(){
     assert.match(appElement.innerHTML,/Requires Face 2\+/);
     assert.match(appElement.innerHTML,/Accept the public humiliation · Free/);
     assert.match(appElement.innerHTML,/Breathing Vest/);
-    assert.doesNotMatch(appElement.innerHTML,/Already owned|data-action=|Unavailable during a forced challenge|face-req locked/);
+    assert.doesNotMatch(appElement.innerHTML,/Already owned|data-action="(?!preview_reward")|Unavailable during a forced challenge|face-req locked/);
+    assert.match(appElement.innerHTML,/data-action="preview_reward" data-item="breathing_vest"/);
+    const beforePreview=JSON.stringify(t.getState());
+    listeners.click({target:{closest(){return {dataset:{action:'preview_reward',item:'breathing_vest'}};}}});
+    assert.match(dialogContent.innerHTML,/Reward preview/);
+    assert.match(dialogContent.innerHTML,/Breathing Vest/);
+    assert.match(dialogContent.innerHTML,/Energy|energy/);
+    assert.doesNotMatch(dialogContent.innerHTML,/data-action=/);
+    assert.equal(JSON.stringify(t.getState()),beforePreview);
     nav('equipment-catalog');
     assert.match(appElement.innerHTML,/All equipment · 3 designs/);
     assert.match(appElement.innerHTML,/class="item-art"/);
@@ -834,6 +902,7 @@ async function testScoreAndVitalityUI(){
     assert.match(statsElement.innerHTML,/24\/26/);
     assert.match(statsElement.innerHTML,/title="Face \(honor\)"/);
     assert.match(statsElement.innerHTML,/title="Gold"/);
+    assert.match(statsElement.innerHTML,/<button[^>]*class="stat stat-nav" data-view="deck"[^>]*title="Open my deck"/);
     assert.match(statsElement.innerHTML,/title="Victory points"/);
     assert.match(statsElement.innerHTML,/laurel\.webp/);
     assert.match(t.finished(),/153 victory points/);

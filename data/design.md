@@ -31,7 +31,7 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 | Chapters | 3 + final challenge |
 | Encounters resolved per chapter | 16 |
 | Total encounters in a normal run | 49 |
-| Ability designs | 163 |
+| Ability designs | 167 |
 | Travel card designs | 110 |
 | Equipment designs | 27 |
 
@@ -141,7 +141,7 @@ Grid values add normally across played cards, including multiple strikes or bloc
 
 ### 5.5 Combat-long stances and damage
 
-Former stance cards are now **forms**: they still offer round-long transitions but are ordinary recyclable cards. Seven new stance designs establish a sustained position. Each grants exactly one combat-long synergy square and a mask of +1 attack OR +1 defense locations. Add +1 defense to each marked defense square only if at least one technique provides positive base defense there. Armor alone never activates this bonus. Add +1 attack to a marked attack square only if its base cumulative attack is already positive; the stance itself cannot hit. A bonus is applied once per zone per round, not once per technique. Only one stance can be active. A new stance immediately replaces all previous stance bonuses and synergy. Earlier synergy remains in history for this round. Replaced cards remain exhausted until the next combat. All effects begin in the round the stance is played. Undo removes that stance's effects until the play is committed at End round. All stance cards are guaranteed in the opening hand. Played stance cards are removed from the combat draw/discard cycle, while unplayed stance cards recycle normally. At the next fight the full deck is shuffled again, and all stance effects reset. A stance upgrade extends its bonus mask.
+Former stance cards are now **forms**: they still offer round-long transitions but are ordinary recyclable cards. Eleven stance designs establish a sustained position. Each grants exactly one combat-long synergy square and marked +1 attack and/or +1 defense locations. Four hybrid stances cover the four corners. Add +1 defense to each marked defense square only if at least one technique provides positive base defense there. Armor alone never activates this bonus. Add +1 attack to a marked attack square only if its base cumulative attack is already positive; the stance itself cannot hit. A bonus is applied once per zone per round, not once per technique. Only one stance can be active. A new stance immediately replaces all previous stance bonuses and synergy. Earlier synergy remains in history for this round. Replaced cards remain exhausted until the next combat. All effects begin in the round the stance is played. Undo removes that stance's effects until the play is committed at End round. All stance cards are guaranteed in the opening hand. Played stance cards are removed from the combat draw/discard cycle, while unplayed stance cards recycle normally. At the next fight the full deck is shuffled again, and all stance effects reset. A stance upgrade extends its bonus mask.
 
 For each side, compute effective attack and defense totals with these bonuses before calculating damage:
 
@@ -181,7 +181,7 @@ Persistent example with a five-energy reserve: Horse Form (2 energy) produces pe
 
 ## 7. Ability catalog and progression
 
-`ability.csv` contains 163 designs: 12 starter designs, 69 common, 53 uncommon and 29 rare. The starter deck contains one copy of each of these techniques:
+`ability.csv` contains 167 designs: 12 starter designs, 70 common, 55 uncommon and 30 rare. The starter deck contains one copy of each of these techniques:
 
 | Card | Base energy |
 |---|---:|
@@ -200,7 +200,7 @@ Persistent example with a five-energy reserve: Horse Form (2 energy) produces pe
 
 Every starter gives synergy that another starter can use. When a starter gives multiple zones, each can feed a distinct follow-up card; all nine zones occur in both affinities and outgoing synergy, and all starters are connected through chains. For example, Checking Palm → Centerline Guard → High Chop costs 1 + 1 + 1 energy. Basic Guard, Parry and Straight Punch are now common cards; existing saved decks retain them. Duck (3 energy, TM affinity) mirrors Jump: defense 3 in TL/TM/TR and immediate synergy BL/BM/BR.
 
-The other 151 techniques are learnable through travel or shops. Categories are descriptive except for combat-long stances. They support future design and browser filtering.
+The other 155 techniques are learnable through travel or shops. Categories are descriptive except for combat-long stances. They support future design and browser filtering.
 
 | Category | Purpose | Example |
 |---|---|---|
@@ -331,7 +331,7 @@ Face discount applies to the purchase prices, not non-shop fees. Do not charge f
 
 The files are UTF-8, comma-separated, with a single header line. Use a proper CSV parser rather than splitting on commas; descriptive text may contain commas and is quoted as needed. Empty fields mean not applicable. All IDs use stable lower-case snake_case. No external dependencies are required to read the files. A browser importer should convert numeric fields to integers and retain blank fields as null or empty strings.
 
-### `ability.csv` (163 rows of card designs)
+### `ability.csv` (167 rows of card designs)
 
 | Column | Meaning |
 |---|---|
@@ -353,7 +353,7 @@ The files are UTF-8, comma-separated, with a single header line. Use a proper CS
 | `upgrade_amount` | Signed integer delta for attack, defense, cost, or target_amount |
 | `upgrade_mask` | Zone mask to union into the specified synergy output on upgrade |
 | `inspiration`, `flavor` | Thematic labels and descriptive copy; not mechanical instructions |
-| `stance_synergy`, `stance_attack`, `stance_defense` | Combat-long masks for stances only; one synergy zone and either an attack or defense bonus mask |
+| `stance_synergy`, `stance_attack`, `stance_defense` | Combat-long masks for stances only; one synergy zone and attack and/or defense bonus masks |
 | `min_face`, `max_face` | Optional inclusive Face bounds for acquisition only; blank = unrestricted |
 
 For `fixed`, all attack values come from `attack_grid`. For other target rules the current dataset has an all-zero fixed attack grid and the dynamic amount supplies the attack. The target amount adds to the chosen zone; it is not spread across the eligible mask. To apply an upgrade, copy the base record into a card instance, modify the appropriate field and mark the instance as upgraded. `upgrade_cell` and `upgrade_mask` are blank when irrelevant. Display synergy from data, not by interpreting the flavor text.

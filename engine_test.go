@@ -20,7 +20,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 163 || len(c.Encounters) != 116 || len(c.Items) != 27 {
+	if len(c.Abilities) != 167 || len(c.Encounters) != 116 || len(c.Items) != 27 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -39,7 +39,7 @@ func TestCatalogueSynergyBalance(t *testing.T) {
 			if (a.Next | a.Persistent | a.StanceSynergy).has(i) { given[i]++ }
 		}
 	}
-	want := [9]int{18, 45, 18, 32, 44, 32, 16, 46, 16}
+	want := [9]int{19, 45, 19, 32, 44, 32, 17, 46, 17}
 	if used != want || given != want {
 		t.Fatalf("base synergy incidence changed: used %v, given %v, want %v", used, given, want)
 	}
@@ -980,6 +980,82 @@ func TestCombatStances(t *testing.T) {
 		t.Fatal("duplicate stance stacked")
 	}
 	if a.upgraded().StanceAttack.count() != a.StanceAttack.count()+1 { t.Fatal("stance upgrade missing") }
+}
+
+// Hybrid stances cover only one corner each and both conditional bonus masks.
+func TestHybridCornerStances(t *testing.T) {
+	c := testCatalog(t)
+	cases := []struct{id, rarity, corner, affinity string; energy int}{
+		{"swallow_wing_stance","common","TL","BL",2},
+		{"mantis_hook_stance","uncommon","TR","TL",2},
+		{"coiled_leopard_stance","uncommon","BL","BR",2},
+		{"black_tortoise_stance","rare","BR","TR",3},
+	}
+	var corners Mask
+	for _,tc := range cases {
+		a := c.Abilities[tc.id]
+		t.Run(tc.id,func(t *testing.T) {
+			if a.Category!="stance" || a.Rarity!=tc.rarity || a.Starter!=0 || a.Cost!=tc.energy ||
+				a.StanceSynergy != Mask(1<<zone(tc.corner)) || a.Affinity!=Mask(1<<zone(tc.affinity)) ||
+				a.StanceAttack==0 || a.StanceDefense==0 {
+				t.Fatal("wrong hybrid stance identity",a)
+			}
+			p := freshTurn()
+			p.Armor = Grid{1,1,1,1,1,1,1,1,1}
+			if err:=p.play(a,Card{ID:1,Ability:a.ID},"");err!=nil { t.Fatal(err) }
+			if p.Energy!=energy-a.Cost || p.effectiveAttack()!=(Grid{}) || p.effectiveDefense()!=p.Armor ||
+				!p.History.has(zone(tc.corner)) || p.price(Ability{Cost:1,Affinity:a.StanceSynergy})!=0 {
+				t.Fatal("stance generated damage/defense or missed its corner discount",p)
+			}
+			for i:=range p.Attack { p.Attack[i]=2; p.Defense[i]=2 }
+			wantAttack,wantDefense:=p.Attack,p.Defense.add(p.Armor)
+			for i:=range wantAttack {
+				if a.StanceAttack.has(i) { wantAttack[i]++ }
+				if a.StanceDefense.has(i) { wantDefense[i]++ }
+			}
+			p.applyStance(a) // does not stack with itself
+			if p.effectiveAttack()!=wantAttack || p.effectiveDefense()!=wantDefense {
+				t.Fatal("hybrid stance missed or stacked bonuses")
+			}
+			u:=a.upgraded()
+			if (u.StanceAttack.count()+u.StanceDefense.count())!=(a.StanceAttack.count()+a.StanceDefense.count()+1) ||
+				u.StanceSynergy!=a.StanceSynergy || u.Cost!=a.Cost {
+				t.Fatal("incorrect hybrid stance upgrade")
+			}
+			p.applyStance(c.Abilities["rooted_horse_stance"])
+			if p.StanceAttack!=0 || p.StanceSynergy!=c.Abilities["rooted_horse_stance"].StanceSynergy {
+				t.Fatal("new stance did not replace hybrid masks")
+			}
+		})
+		corners |= a.StanceSynergy
+	}
+	if corners!=Mask(1<<0|1<<2|1<<6|1<<8) { t.Fatal("missing corner synergy",corners) }
+
+	// Exercise both masks across actual play, undo and a committed round.
+	s:=c.newRun(42)
+	s.Deck=[]Card{{ID:1,Ability:"black_tortoise_stance"},{ID:2,Ability:"right_gate_guard"},{ID:3,Ability:"right_cross_punch"}}
+	e:=c.Encounters["bridge_toll_bully"]
+	s.Encounter=e.ID
+	if err:=c.startCombat(s,e);err!=nil { t.Fatal(err) }
+	f:=s.Combat
+	f.MaxEnergy,f.RoundStartEnergy,f.Player.Energy=5,5,5
+	before:=undoSnapshot(t,s)
+	if err:=c.play(s,1,"");err!=nil { t.Fatal(err) }
+	if err:=c.undo(s);err!=nil || undoSnapshot(t,s)!=before { t.Fatal("hybrid undo failed",err) }
+	for _,id:=range []int{1,2,3} { if err:=c.play(s,id,"");err!=nil { t.Fatal(err) } }
+	if f.Player.effectiveAttack()!=(Grid{0,0,0,0,3,3}) ||
+		f.Player.effectiveDefense()!=(Grid{0,0,2,0,2,3,0,0,2}) {
+		t.Fatal("hybrid bonuses not applied to technique grids",f.Player)
+	}
+	f.Enemy.Attack=Grid{}
+	f.EnemyVitality=100
+	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+	a:=c.Abilities["black_tortoise_stance"]
+	if f.Round!=2 || f.Player.StanceSynergy!=a.StanceSynergy || f.Player.StanceAttack!=a.StanceAttack ||
+		f.Player.StanceDefense!=a.StanceDefense || f.Player.effectiveAttack()!=(Grid{}) ||
+		f.Player.effectiveDefense()!=(Grid{}) || len(f.Stances)!=1 || len(f.Hand)!=2 {
+		t.Fatal("hybrid stance did not persist or returned to hand")
+	}
 }
 
 func TestForcedRoads(t *testing.T) {

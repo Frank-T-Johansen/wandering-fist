@@ -178,6 +178,25 @@ assert.doesNotMatch(gearHTML,/class="flavor"|class="upgrade-info"/);
 assert.match(t.cardHTML(strike),/class="flavor"/);
 assert.match(t.cardHTML(strike),/class="upgrade-info"/);
 assert.match(t.cardHTML(ability,{compact:true}),/Replaces stance/);
+// Hybrid stances keep both bonus grids, with upgrade highlights restricted to
+// the changed attack or defense mask and a single combat-long corner.
+{
+    const hybrid={...ability,id:'hybrid',name:'Black Tortoise Stance',cost:3,affinity:4,
+        stanceSynergy:256,stanceAttack:32|256,stanceDefense:16|128|256,
+        upgradeKind:'stance_attack',upgradeMask:128};
+    const art=t.cardHTML(hybrid);
+    assert.match(art,/Attack bonus/);
+    assert.match(art,/Defense bonus/);
+    assert.match(art,/Combat synergy/);
+    assert.match(art,/Low right: persistent/);
+    assert.equal((art.match(/upgrade-change upgrade-atk/g)||[]).length,1);
+    assert.doesNotMatch(art,/upgrade-change upgrade-def/);
+    const turn={attack:[0,0,0,0,3,2,0,0,0],defense:[0,0,2,0,1,3,0,0,1],
+        armor:zero(),stanceAttack:hybrid.stanceAttack,stanceDefense:hybrid.stanceDefense};
+    assert.deepEqual(Array.from(t.effectiveAttack(turn)),[0,0,0,0,3,3,0,0,0]);
+    assert.deepEqual(Array.from(t.effectiveDefense(turn)),[0,0,2,0,2,3,0,0,2]);
+}
+
 assert.match(t.cardHTML(ability,{compact:true}),/Opening hand/);
 assert.match(t.cardHTML(ability),/always in your opening hand/);
 assert.doesNotMatch(t.cardHTML(strike,{compact:true}),/Opening hand/);

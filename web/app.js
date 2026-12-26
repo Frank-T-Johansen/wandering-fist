@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.43 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.44 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -758,7 +758,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
   <h3 id="rules-stances">Stances</h3>
   <p>Stances are special techniques guaranteed in the opening hand. Drawing a stance does not activate it: you must pay its current energy cost and play it. Unlike a Form, a stance supplies effects that can last the entire combat.</p>
   <ul>
-    <li>Each stance provides one combat-long synergy zone and either +1 attack or +1 defense in its marked bonus zones, shown on its Attack bonus and Defense bonus grids. Stances can be upgraded to extend those bonus locations.</li>
+    <li>Each stance provides one combat-long synergy zone and +1 attack, +1 defense, or both in its marked bonus zones, shown on its Attack bonus and Defense bonus grids. Stances can be upgraded to extend those bonus locations.</li>
     <li><strong>Defense bonus:</strong> adds +1 to each marked zone where your techniques have already provided positive defense. Armor alone does not trigger it. Adds once per zone per round, not once per card.</li>
     <li><strong>Attack bonus:</strong> adds +1 to each marked zone where you already have a positive attack. It does not generate an attack by itself and applies once per zone, not once per card.</li>
     <li><strong>Only one stance can be active.</strong> Playing a new one immediately replaces all the previous stance’s combat synergy and bonuses. The current stance determines the final bonuses on the round’s accumulated attack and defense, including cards played earlier. The old stance’s synergy remains in history until round end, but no longer discounts cards unless another active source supplies the same zone.</li>

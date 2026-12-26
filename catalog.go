@@ -378,7 +378,7 @@ func loadCatalog() (c *Catalog, err error) {
 			return fmt.Errorf("bad upgrade type")
 		}
 		if a.Category == "stance" {
-			if a.StanceSynergy.count() != 1 || (a.StanceAttack == 0) == (a.StanceDefense == 0) ||
+			if a.StanceSynergy.count() != 1 || (a.StanceAttack == 0 && a.StanceDefense == 0) ||
 				a.Attack != (Grid{}) || a.Defense != (Grid{}) || a.TargetRule != "fixed" || a.Next != 0 || a.Persistent != 0 {
 				return fmt.Errorf("invalid combat stance %s", a.ID)
 			}

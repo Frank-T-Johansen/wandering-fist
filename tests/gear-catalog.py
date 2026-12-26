@@ -148,9 +148,26 @@ assert evaluate_pattern(abilities,"checking_palm>centerline_guard>high_chop",3)=
 print("Validated the twelve unique starters, all nine zones, distinct follow-ups and connected chains.")
 
 counts = synergy_counts(abilities)
-expected = (18,45,18,32,44,32,16,46,16)
+expected = (19,45,19,32,44,32,17,46,17)
 assert tuple(counts[z]["used"] for z in ZONES) == expected
 assert tuple(counts[z]["given"] for z in ZONES) == expected
+# Four hybrid corner stances extend the catalogue without breaking reciprocity.
+corners = {"swallow_wing_stance": ("TL", "BL", "common", 2),
+           "mantis_hook_stance": ("TR", "TL", "uncommon", 2),
+           "coiled_leopard_stance": ("BL", "BR", "uncommon", 2),
+           "black_tortoise_stance": ("BR", "TR", "rare", 3)}
+for id, (corner, affinity, rarity, cost) in corners.items():
+    a = abilities[id]
+    assert a["category"] == "stance" and a["rarity"] == rarity
+    assert int(a["cost"]) == cost and int(a["starter_copies"]) == 0
+    assert mask(a["stance_synergy"]) == {corner} and mask(a["affinity"]) == {affinity}
+    assert mask(a["stance_attack"]) and mask(a["stance_defense"])
+    assert grid(a["attack_grid"]) == grid(a["defense_grid"]) == [0] * 9
+    assert a["target_rule"] == "fixed" and not (a["next_synergy"] or a["round_synergy"])
+    key = a["upgrade_kind"]
+    assert key in {"stance_attack", "stance_defense"}
+    assert len(mask(a["upgrade_mask"]) - mask(a[key])) == 1
+print("Validated four hybrid corner stances and one new affinity/output in each corner.")
 # Independently execute the new cross-zone combos and a targeted refinement.
 for seq, budget, attack in (
     ("jump>left_ridge_hand>straight_punch",4,9),

@@ -973,3 +973,15 @@ identifiers; never import it into a live player's save directory.
 - `node tests/frontend-unit.js` checks detailed score rendering including
   historical armor, equipped and unequipped items, base stats for an empty
   inventory, legacy scores and escaped item names.
+
+## v0.4.44 — hybrid corner stances
+
+- `TestHybridCornerStances` checks all four affinities, one corner each,
+  both conditional bonus masks, non-stacking, upgrades, replacement, actual
+  combat play/Undo and committed round persistence.
+- The catalogue incidence gate requires equal used/given counts in every
+  zone: 19/45/19, 32/44/32, 17/46/17.
+- `tests/gear-catalog.py` independently checks the four designs, upgrades,
+  artwork, enemy legality and themed reward pools.
+- `tests/frontend-unit.js` verifies both grids, corner synergy and the
+  upgrade highlight without changing the played values.

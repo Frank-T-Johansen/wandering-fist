@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.41
+# The Wandering Fist — browser prototype v0.4.42
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 163 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -647,3 +647,16 @@ The standard production command and combat/ranking rules are unchanged.
 - The sanitized Proud Apprentice round-two save is now a regression fixture.
   The original failure was not reproduced by offline rendering tests.
 - No changes to combat, scoring, save format or ranked eligibility.
+
+### v0.4.42 — clearer, adaptive guided lessons
+
+- The next recommended technique has a callout attached to the Play button,
+  with its explanation, actual energy cost, synergy saving and projected damage
+  before and after playing it. On phones, Locate centers the action between the
+  sticky boards and follows subsequent recommendations.
+- The guided mode checks whether the remaining authored combo is legal from
+  the current round state. If the learner has less carryover energy than
+  expected, it considers legal combinations from the current hand or suggests
+  ending the round. An experimental lesson can still be restarted if needed.
+- The ordinary game, tutorial checkpoints, combat rules and ranking rules
+  are unchanged.

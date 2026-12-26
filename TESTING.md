@@ -940,3 +940,24 @@ identifiers; never import it into a live player's save directory.
   transition, reload and next Play click in desktop and portrait layouts.
   Go and real Chromium were unavailable in the patch environment: run these
   checks on a suitable machine, and deploy to the test listener first.
+
+## v0.4.42 — guided combat carryover and mobile callouts
+
+- `TestTutorialReducedCarryover` recreates the reported practice fight:
+  High Block, Checking Palm and Right Cross Punch consume round-one energy
+  and leave vitality 14/20 versus 11/12. Left Gate Guard, Wide Attack and
+  Low Sweep then leave zero energy with predicted damage of 7 dealt and 4
+  received in round two. The guide must recommend End round, not Left Cross
+  Punch, and remain usable in the unscripted third round.
+- `TestTutorialReplay` still requires the full authored sequence to succeed
+  without adaptive advice, and every recommended play to have legal cost and
+  an explanation. The adaptive planner is bounded, read-only and tutorial-only.
+- `node tests/frontend-unit.js` checks the exact recommended card, predicted
+  damage, disabled-card guard, sticky-bar positioning and target selection.
+- Optional `node tests/tutorial-browser.js` checks the last card in a
+  horizontal hand on desktop and phone, Locate without POST, and following
+  the next recommendation after Play.
+- Independent catalogue arithmetic reproduced the exact screenshot values.
+  This patch environment had no Go compiler or Chromium binary; run the
+  deployment's Go test gate and the optional browser regression before
+  production rollout.

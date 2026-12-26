@@ -36,7 +36,7 @@ func publicPile(cards []Card) []publicPileEntry {
 	return entries
 }
 
-func publicRun(run *Run) interface{} {
+func publicRun(run *Run, c *Catalog) interface{} {
 	if run == nil { return nil }
 	view := map[string]interface{}{
 		"version": run.Version, "revision": run.Revision,
@@ -54,7 +54,7 @@ func publicRun(run *Run) interface{} {
 	if run.Mode == modePractice { view["seed"] = run.Seed }
 	if run.Mode == modeTutorial {
 		view["tutorialTotal"] = len(tutorialLessons)
-		view["tutorialHint"] = tutorialRecommendation(run)
+		view["tutorialHint"] = tutorialRecommendation(c,run)
 		// Current road only: the encounter preview must describe the fixed
 		// tutorial reward, not the normal random selection.
 		if lesson := run.tutorialLesson(); run.Phase == "travel" && lesson != nil && lesson.Learn != "" {

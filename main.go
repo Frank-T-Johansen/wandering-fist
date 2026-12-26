@@ -301,7 +301,7 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 	event.After = auditPosition(run)
 	event.Visible = auditVisible(run,a.Type)
 	http.SetCookie(w, &http.Cookie{Name: s.slotCookieName(r), Value: id, Path: "/", HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 90})
-	reply(w, 200, publicRun(run))
+	reply(w, 200, publicRun(run,s.catalog))
 }
 func (s *Server) handler() http.Handler {
 	// The catalogue is immutable for the lifetime of this handler. Hash it once
@@ -325,7 +325,7 @@ func (s *Server) handler() http.Handler {
 			return
 		}
 		if !slotMatches(run,r) { fail(w,409,"Saved journey belongs to a different game mode."); return }
-		reply(w, 200, publicRun(run))
+		reply(w, 200, publicRun(run,s.catalog))
 	})
 	mux.HandleFunc("/api/action", s.action)
 	mux.HandleFunc("/api/scores", s.highScores)

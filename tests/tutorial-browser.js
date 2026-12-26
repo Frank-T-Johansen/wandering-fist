@@ -35,6 +35,8 @@ const server=http.createServer(async(req,res)=>{
                 else if(a.type==='play'&&a.revision===99&&a.card===2){
                     const f=state.combat,p=f.player,card=f.hand.find(c=>c.id===2),ability=softlock.catalog.abilities[card.ability];
                     state={...state,revision:100,combat:{...f,hand:f.hand.filter(c=>c.id!==2),player:{...p,energy:2,defense:ability.defense,immediate:ability.next,history:ability.next,played:[{card,cost:1}]}}};
+                    if(state.mode==='tutorial')state.tutorialHint={title:'The first lesson',text:'Check the predicted damage and end the round.',action:{type:'end_round'}};
+
                 }else {res.writeHead(400);res.end(JSON.stringify({error:'Unexpected reported-save mock POST'}));return;}
             }
             else if(a.type==='new')state=travel;
@@ -515,6 +517,40 @@ const server=http.createServer(async(req,res)=>{
                 await player.waitForFunction(()=>!document.querySelector('.hand [data-action="play"][data-card="2"]'));
                 assert.deepEqual(posts.slice(before),[{type:'end_round',revision:98},{type:'play',revision:99,card:2}]);
             }finally{await saved.close();}
+        }
+        // The last card of a horizontally scrolling hand must be the
+        // clearly indicated action, with its reason and Play button visible.
+        for(const viewport of [{width:1440,height:850},{width:390,height:700}]){
+            state=structuredClone(softlock.roundTwo);
+            state.mode='tutorial';state.tutorialTotal=8;
+            state.combat.hand.push(state.combat.hand.shift());
+            state.tutorialHint={title:'The first lesson',text:'Defend the exposed right zone.',action:{type:'play',card:2},preview:{cost:1,saved:0,dealBefore:0,dealAfter:0,receiveBefore:9,receiveAfter:6}};
+            const guided=await browser.newContext({locale:'en-US',viewport,hasTouch:viewport.width<500,isMobile:viewport.width<500});
+            try{
+                await guided.addInitScript(()=>sessionStorage.setItem('wf-journey-slot','tutorial'));
+                const player=await guided.newPage();player.on('pageerror',e=>errors.push(e.message));
+                const before=posts.length;
+                await player.goto(url);
+                await player.getByRole('button',{name:'Continue lessons →'}).click();
+                const note=player.locator('[data-hand-card="2"] .guide-card-note'),button=player.locator('[data-hand-card="2"] [data-guide-action]');
+                assert.match(await note.textContent(),/Recommended: Right Gate Guard.*Defend the exposed right zone/);
+                await player.locator('[data-action="guide_locate"]').click();
+                assert.equal(posts.length,before);
+                // Inspect before Playwright can auto-scroll the button, to
+                // catch a misplaced callout behind either sticky combat bar.
+                await player.waitForFunction(()=>{
+                    const b=document.querySelector('[data-hand-card="2"] [data-guide-action]');
+                    const r=b?.getBoundingClientRect();
+                    if(!r)return false;
+                    return b.contains(document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2));
+                });
+                const bounds=await button.boundingBox();
+                assert.ok(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1);
+                await button.click();
+                await player.locator('[data-action="end_round"][data-guide-action]').waitFor();
+                assert.deepEqual(posts.slice(before),[{type:'play',revision:99,card:2}]);
+                assert.equal(await player.locator('.guide-card-note').count(),0);
+            }finally{await guided.close();}
         }
         softlock=null;
         assert.deepEqual(errors,[]);

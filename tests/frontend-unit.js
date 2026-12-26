@@ -1310,7 +1310,63 @@ async function testReportedSoftlock(){
     console.log('Reported Proud Apprentice save renders six playable cards; stalled response recovers via GET without replaying the POST.');
 }
 
-testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(testReportedSoftlock).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+// Guided advice must be on the actual recommended card, not merely at the
+// top of the combat screen. Check the mobile positioning against both sticky
+// combat bars, and that a disabled card cannot receive the callout.
+function testGuidedCardCallout(){
+    const {catalog,roundTwo}=require('./softlock-fixtures').fixture();
+    const state={...roundTwo,mode:'tutorial',tutorialTotal:8,tutorialHint:{title:'The first lesson',text:'Defend the exposed zone.',action:{type:'play',card:2},preview:{cost:1,saved:0,dealBefore:0,dealAfter:0,receiveBefore:9,receiveAfter:6}}};
+    const cardHTMLByID=(html,id)=>html.split('<article class="ability').find(x=>x.includes('data-hand-card="'+id+'"'));
+    t.set(catalog,state);
+    let html=t.combat();
+    const advised=cardHTMLByID(html,2);
+    assert.match(advised,/id="guide-card-note"/);
+    assert.match(advised,/Recommended: Right Gate Guard/);
+    assert.match(advised,/Defend the exposed zone/);
+    assert.match(advised,/Energy cost: 1/);
+    assert.match(advised,/Damage received: 9 → 6/);
+    assert.match(advised,/data-guide-action aria-describedby="guide-card-note" data-action="play" data-card="2"/);
+    assert.equal((html.match(/id="guide-card-note"/g)||[]).length,1);
+    assert.doesNotMatch(cardHTMLByID(html,5),/guide-card-note/);
+    state.combat.player.energy=0;
+    html=t.combat();
+    assert.doesNotMatch(html,/id="guide-card-note"/);
+    assert.match(html,/data-action="play" data-card="2" disabled/);
+    state.tutorialHint={title:'The first lesson',text:'No affordable technique remains. End the round to regenerate energy.',action:{type:'end_round'}};
+    html=t.combat();
+    assert.match(html,/data-guide-action[^>]*data-action="end_round"/);
+    // No additional POST from merely locating an action.
+    const oldWindow=ctx.document.defaultView,oldRoot=ctx.document.documentElement,oldQuery=appElement.querySelector;
+    const scrolls=[],alignments=[];
+    ctx.document.documentElement={dataset:{layout:'portrait'}};
+    ctx.document.defaultView={innerHeight:700,scrollBy:(x,y)=>scrolls.push([x,y])};
+    appElement.querySelector=selector=>selector==='.combat-plan'?{getBoundingClientRect:()=>({top:0,bottom:180})}:selector==='.combat-toolbar'?{getBoundingClientRect:()=>({top:560,bottom:700})}:null;
+    const target={scrollIntoView:opts=>alignments.push(opts),getBoundingClientRect:()=>({top:540,bottom:584}),closest:()=>null};
+    const note={getBoundingClientRect:()=>({top:390})};
+    ctx.scrollTarget=target;ctx.scrollNote=note;
+    vm.runInContext('scrollGuidedTarget(scrollTarget,scrollNote)',ctx);
+    assert.equal(alignments[0].inline,'center');
+    assert.deepEqual(scrolls,[[0,117]]);
+    ctx.document.defaultView=oldWindow;ctx.document.documentElement=oldRoot;appElement.querySelector=oldQuery;
+    delete ctx.scrollTarget;delete ctx.scrollNote;
+    // Select a dynamic target: its dialog includes the actual target zone,
+    // explanation, and strongly marked choice without another modal.
+    const somersault={id:14,ability:'somersault_kick',upgraded:false};
+    state.deck.push(somersault);state.combat.hand.push(somersault);
+    state.combat.player.energy=3;state.combat.player.history=128;
+    state.tutorialHint={title:'The challenger',text:'Choose low center in the history grid.',action:{type:'play',card:14,target:'BM'}};
+    t.set(catalog,state);ctx.targetCard=somersault;
+    vm.runInContext('targetDialog(targetCard)',ctx);
+    assert.match(dialogContent.innerHTML,/guide-target-note/);
+    assert.match(dialogContent.innerHTML,/Recommended: Low center/);
+    assert.match(dialogContent.innerHTML,/data-guide-action[^>]*data-action="play_target"[^>]*data-target="BM"/);
+    delete ctx.targetCard;
+    dialog.close();
+    t.set(c,s);
+    console.log('Guided card callout, exact button, actual damage preview, sticky-bar positioning, disabled cards and target dialog passed.');
+}
+
+testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(testReportedSoftlock).then(testGuidedCardCallout).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
 
 // The first nonempty symbol, not merely the rendered grid, gates its tutorial.
 assert.doesNotMatch(t.grid('Immediate',{help:'immediate'}),/data-grid-active/);

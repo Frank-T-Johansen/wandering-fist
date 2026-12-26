@@ -37,7 +37,7 @@ func TestEncounterMessagesStayScoped(t *testing.T) {
 	if !contains(s.Messages,"Gold +5") || !contains(s.Messages,"Learned Slip Left") || !contains(s.Messages,"Travel message") {
 		t.Fatal("rolling history lost")
 	}
-	view:=publicRun(s).(map[string]interface{})
+	view:=publicRun(s,c).(map[string]interface{})
 	if msgs,ok:=view["encounterMessages"].([]string);!ok || len(msgs)!=1 || msgs[0]!=want {
 		t.Fatal("private scope not reflected correctly in public view",view)
 	}

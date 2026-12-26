@@ -17,9 +17,15 @@ func replayTutorial(t *testing.T, c *Catalog, s *Run, stopStep int) {
 	t.Helper()
 	for i:=0; i<160; i++ {
 		if s.Step>=stopStep || s.Phase=="finished" { return }
-		hint:=tutorialRecommendation(s)
+		hint:=tutorialRecommendation(c,s)
 		if hint.Action==nil || hint.Action.Type=="restart_lesson" || hint.Action.Type=="undo" {
 			t.Fatalf("lesson %d %s round guide stopped: %+v, state=%+v",s.Step+1,s.Phase,hint,s.Combat)
+		}
+		if strings.HasPrefix(hint.Text,"Adapt the sequence:") || strings.HasPrefix(hint.Text,"No affordable technique") || strings.HasPrefix(hint.Text,"End the round. No further") {
+			t.Fatalf("unchanged tutorial should follow its authored script: lesson %d: %s",s.Step+1,hint.Text)
+		}
+		if hint.Action.Type=="play" && (hint.Preview==nil || hint.Preview.Cost>s.Combat.Player.Energy || hint.Text=="") {
+			t.Fatal("missing or unaffordable combat advice",hint)
 		}
 		if err:=c.act(s,*hint.Action);err!=nil {
 			t.Fatalf("lesson %d %s, action %+v: %v",s.Step+1,s.Phase,*hint.Action,err)
@@ -66,12 +72,12 @@ func TestTutorialCheckpointAndDeviation(t *testing.T) {
 	c:=testCatalog(t)
 	s,err:=c.newTutorialRun();if err!=nil { t.Fatal(err) }
 	initialDeck:=append([]Card{},s.Deck...)
-	if err=c.act(s,*tutorialRecommendation(s).Action);err!=nil { t.Fatal(err) }
+	if err=c.act(s,*tutorialRecommendation(c,s).Action);err!=nil { t.Fatal(err) }
 	wrong:=tutorialCard(s,"right_cross_punch",false)
 	if err=c.act(s,Action{Type:"play",Card:wrong});err!=nil { t.Fatal(err) }
-	if a:=tutorialRecommendation(s).Action;a==nil||a.Type!="undo" { t.Fatal("guide did not offer undo") }
+	if a:=tutorialRecommendation(c,s).Action;a==nil||a.Type!="undo" { t.Fatal("guide did not offer undo") }
 	if err=c.act(s,Action{Type:"undo"});err!=nil { t.Fatal(err) }
-	if a:=tutorialRecommendation(s).Action;a==nil||a.Card!=tutorialCard(s,"high_block",false) { t.Fatal("guide did not resume") }
+	if a:=tutorialRecommendation(c,s).Action;a==nil||a.Card!=tutorialCard(s,"high_block",false) { t.Fatal("guide did not resume") }
 	s.Revision=22;s.AuditID="test-checkpoint"
 	if err=c.act(s,Action{Type:"restart_lesson"});err!=nil { t.Fatal(err) }
 	if s.Phase!="travel" || s.Combat!=nil || s.Step!=0 || s.Revision!=22 || s.AuditID!="test-checkpoint" || !reflect.DeepEqual(s.Deck,initialDeck) { t.Fatal("invalid checkpoint restoration") }
@@ -79,10 +85,10 @@ func TestTutorialCheckpointAndDeviation(t *testing.T) {
 	replayTutorial(t,c,s,3)
 	if s.Step!=3 || s.Phase!="travel" { t.Fatal("did not reach shop") }
 	gold,deckSize,logLength:=s.Gold,len(s.Deck),len(s.Log)
-	if err=c.act(s,*tutorialRecommendation(s).Action);err!=nil { t.Fatal(err) }
+	if err=c.act(s,*tutorialRecommendation(c,s).Action);err!=nil { t.Fatal(err) }
 	if err=c.act(s,Action{Type:"shop",Choice:"leave"});err!=nil { t.Fatal(err) }
 	if err=c.act(s,Action{Type:"continue"});err==nil { t.Fatal("skipped required shop lesson") }
-	if a:=tutorialRecommendation(s).Action;a==nil||a.Type!="restart_lesson" { t.Fatal("no recovery guidance") }
+	if a:=tutorialRecommendation(c,s).Action;a==nil||a.Type!="restart_lesson" { t.Fatal("no recovery guidance") }
 	if err=c.act(s,Action{Type:"restart_lesson"});err!=nil { t.Fatal(err) }
 	if s.Gold!=gold || len(s.Deck)!=deckSize || len(s.Log)!=logLength || s.Shop!=nil || s.Step!=3 { t.Fatal("retry lost earlier lessons") }
 	replayTutorial(t,c,s,len(tutorialLessons))
@@ -206,4 +212,52 @@ func TestTutorialHTTPSFirstBout(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Reproduce the mobile report: a learner spends all three energy in round
+// one rather than saving one, then follows the opening three round-two plays.
+// The old guide asked for an unaffordable Left Cross Punch at this point.
+func TestTutorialReducedCarryover(t *testing.T) {
+	c:=testCatalog(t)
+	s,err:=c.newTutorialRun();if err!=nil { t.Fatal(err) }
+	act:=func(a Action) { t.Helper(); if err:=c.act(s,a);err!=nil { t.Fatalf("%+v: %v",a,err) } }
+	play:=func(id string) { t.Helper(); act(Action{Type:"play",Card:tutorialCard(s,id,false)}) }
+	act(*tutorialRecommendation(c,s).Action)
+	play("high_block")
+	play("checking_palm")
+	play("right_cross_punch")
+	if s.Combat.Player.Energy!=0 { t.Fatal("test needs zero energy carryover") }
+	act(Action{Type:"end_round"})
+	if s.Combat.Round!=2 || s.Combat.Player.Energy!=3 || s.Vitality!=14 || s.Combat.EnemyVitality!=11 { t.Fatal("test needs the reported second round") }
+	// The fallback may recommend an alternative even at the beginning of
+	// this round. Verify recommendation generation does not mutate the save.
+	before,_:=json.Marshal(s)
+	h:=tutorialRecommendation(c,s)
+	after,_:=json.Marshal(s)
+	if !reflect.DeepEqual(before,after) || h.Action==nil { t.Fatal("guide altered its source state") }
+	clone:=new(Run)
+	if err:=json.Unmarshal(before,clone);err!=nil { t.Fatal(err) }
+	if err:=c.act(clone,*h.Action);err!=nil { t.Fatal("unusable alternative at start of second round",err) }
+	play("left_gate_guard")
+	play("wide_attack")
+	play("low_sweep")
+	if s.Combat.Player.Energy!=0 { t.Fatal("test needs zero remaining energy") }
+	_, deal := damage(s.Combat.Player.effectiveAttack(),s.Combat.Enemy.effectiveDefense())
+	_, receive := damage(s.Combat.Enemy.effectiveAttack(),s.Combat.Player.effectiveDefense())
+	if deal != 7 || receive != 4 { t.Fatalf("expected reported projections 7/4, got %d/%d",deal,receive) }
+	h=tutorialRecommendation(c,s)
+	if h.Action==nil || h.Action.Type!="end_round" || h.Preview!=nil {
+		t.Fatalf("expected End round rather than disabled punch: %+v",h)
+	}
+	act(*h.Action)
+	// A third round is outside the authored two-round script. A learner can
+	// still receive legal advice and continue; failure can be restarted.
+	for i:=0;i<20 && s.Phase=="combat";i++ {
+		h=tutorialRecommendation(c,s)
+		if h.Action==nil || h.Action.Type=="restart_lesson" || h.Action.Type=="undo" { t.Fatalf("guide stuck in combat: %+v",h) }
+		if h.Action.Type=="play" && (h.Preview==nil || h.Preview.Cost>s.Combat.Player.Energy) { t.Fatal("unaffordable third-round play") }
+		act(*h.Action)
+	}
+	if s.Phase=="combat" { t.Fatal("did not exit practice bout") }
+	if h=tutorialRecommendation(c,s);h.Action==nil { t.Fatal("missing post-fight recommendation") }
 }

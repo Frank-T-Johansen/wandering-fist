@@ -234,15 +234,130 @@ type tutorialHint struct {
 	Title string `json:"title"`
 	Text string `json:"text"`
 	Action *Action `json:"action,omitempty"`
+	Preview *tutorialPlayPreview `json:"preview,omitempty"`
 }
 
-func tutorialRecommendation(s *Run) tutorialHint {
+type tutorialPlayPreview struct {
+	Cost int `json:"cost"`
+	Saved int `json:"saved"`
+	DealBefore int `json:"dealBefore"`
+	DealAfter int `json:"dealAfter"`
+	ReceiveBefore int `json:"receiveBefore"`
+	ReceiveAfter int `json:"receiveAfter"`
+}
+
+// The same Turn.play validation used by the engine, on a detached copy.
+// In particular, do not append to the saved Played slice's backing array.
+func tutorialSimulate(t Turn, a Ability, card Card, target string) (Turn, bool) {
+	t.Played = nil
+	err := t.play(a, card, target)
+	return t, err == nil
+}
+
+func tutorialPreview(c *Catalog, f *Combat, a Action) *tutorialPlayPreview {
+	if f == nil || a.Type != "play" { return nil }
+	for _, card := range f.Hand {
+		if card.ID != a.Card { continue }
+		ability := c.ability(card)
+		next, ok := tutorialSimulate(f.Player, ability, card, a.Target)
+		if !ok { return nil }
+		_, beforeDeal := damage(f.Player.effectiveAttack(), f.Enemy.effectiveDefense())
+		_, beforeReceive := damage(f.Enemy.effectiveAttack(), f.Player.effectiveDefense())
+		_, afterDeal := damage(next.effectiveAttack(), f.Enemy.effectiveDefense())
+		_, afterReceive := damage(f.Enemy.effectiveAttack(), next.effectiveDefense())
+		cost := f.Player.price(ability)
+		return &tutorialPlayPreview{cost, ability.Cost-cost, beforeDeal, afterDeal, beforeReceive, afterReceive}
+	}
+	return nil
+}
+
+// A scripted combination is useful only when every remaining move is
+// affordable and has its target available in the actual unresolved round.
+func tutorialScript(c *Catalog, t Turn, hand []Card, moves []tutorialMove) (*Action, bool) {
+	used := make([]bool, len(hand))
+	var first *Action
+	for _, move := range moves {
+		found := false
+		for i, card := range hand {
+			if used[i] || card.Ability != move.Ability { continue }
+			next, ok := tutorialSimulate(t, c.ability(card), card, move.Target)
+			if !ok { continue }
+			if first == nil { first = &Action{Type:"play", Card:card.ID, Target:move.Target} }
+			used[i], found, t = true, true, next
+			break
+		}
+		if !found { return nil, false }
+	}
+	return first, true
+}
+
+// When the learner changes their preceding round (e.g. spends the energy
+// intended for carryover), use the actual visible hand instead. Bounded
+// search considers chains as well as single plays; it uses no future draws
+// or RNG, never mutates the save, and is exclusive to unranked tutorials.
+func tutorialAlternative(c *Catalog, s *Run) *Action {
+	f := s.Combat
+	if f == nil { return nil }
+	e := c.Encounters[f.Encounter]
+	maxHP := c.gear(s).MaxVitality
+	type quality struct { alive, knockout, balance, nextEnergy int }
+	rate := func(t Turn) quality {
+		_, deal := damage(t.effectiveAttack(), f.Enemy.effectiveDefense())
+		_, receive := damage(f.Enemy.effectiveAttack(), t.effectiveDefense())
+		q := quality{balance:min(deal,f.EnemyVitality)*maxHP-min(receive,s.Vitality)*e.Vitality,
+			nextEnergy:min(f.MaxEnergy,t.Energy+f.RegenEnergy)}
+		if receive < s.Vitality { q.alive = 1; if deal >= f.EnemyVitality { q.knockout = 1 } }
+		return q
+	}
+	better := func(a,b quality) bool {
+		if a.alive != b.alive { return a.alive > b.alive }
+		if a.knockout != b.knockout { return a.knockout > b.knockout }
+		if a.balance != b.balance { return a.balance > b.balance }
+		return a.nextEnergy > b.nextEnergy
+	}
+	best := rate(f.Player)
+	var result *Action
+	used := make([]bool,len(f.Hand))
+	budget := 6000
+	var walk func(Turn,*Action)
+	walk = func(t Turn, first *Action) {
+		if budget == 0 { return }
+		budget--
+		if q := rate(t); first != nil && better(q,best) {
+			best, result = q, first
+		}
+		for i, card := range f.Hand {
+			if used[i] || budget == 0 { continue }
+			a := c.ability(card)
+			if a.ID == "" || t.price(a) > t.Energy { continue }
+			choices := []string{""}
+			if a.TargetRule != "fixed" {
+				choices = nil
+				for z, label := range zones { if t.targets(a).has(z) { choices = append(choices,label) } }
+			}
+			for _, target := range choices {
+				if budget == 0 { break }
+				next, ok := tutorialSimulate(t,a,card,target)
+				if !ok { continue }
+				start := first
+				if start == nil { start = &Action{Type:"play",Card:card.ID,Target:target} }
+				used[i] = true
+				walk(next,start)
+				used[i] = false
+			}
+		}
+	}
+	walk(f.Player,nil)
+	return result
+}
+
+func tutorialRecommendation(c *Catalog, s *Run) tutorialHint {
 	if s.TutorialVersion != tutorialVersion {
 		return tutorialHint{Title:"Tutorial updated", Text:"The lessons have changed. Start a new tutorial; your regular journey is unaffected.", Action:&Action{Type:"new_tutorial"}}
 	}
 	lesson := s.tutorialLesson()
 	if lesson == nil { return tutorialHint{Title:"Tutorial complete"} }
-	hint := func(text string, a Action) tutorialHint { return tutorialHint{lesson.Title,text,&a} }
+	hint := func(text string, a Action) tutorialHint { return tutorialHint{Title:lesson.Title,Text:text,Action:&a,Preview:tutorialPreview(c,s.Combat,a)} }
 	retry := func() tutorialHint {
 		return hint("Restart this lesson to return to the planned exercise.", Action{Type:"restart_lesson"})
 	}
@@ -251,24 +366,54 @@ func tutorialRecommendation(s *Run) tutorialHint {
 		return hint(lesson.Introduce, Action{Type:"encounter", Encounter:lesson.Encounter, Choice:"a"})
 	case "combat":
 		f := s.Combat
-		if f == nil || f.Round < 1 || f.Round > len(lesson.Rounds) { return retry() }
-		moves := lesson.Rounds[f.Round-1]
-		n := len(f.Player.Played)
-		for i, p := range f.Player.Played {
-			if i >= len(moves) || p.Card.Ability != moves[i].Ability || p.Target != moves[i].Target {
-				return hint("Undo the last play to return to the recommended combination, or restart the lesson.", Action{Type:"undo"})
+		if f == nil || f.Round < 1 { return retry() }
+		if f.Round <= len(lesson.Rounds) {
+			moves := lesson.Rounds[f.Round-1]
+			n := len(f.Player.Played)
+			matching := n <= len(moves)
+			for i, p := range f.Player.Played {
+				if i >= len(moves) || p.Card.Ability != moves[i].Ability || p.Target != moves[i].Target { matching = false; break }
+			}
+			if matching {
+				if n == len(moves) {
+					if s.Step == 0 && f.Round == 1 && f.Player.Energy > 0 {
+						return hint("End the round now. Save the remaining energy for the next round; it carries over up to your energy limit.",Action{Type:"end_round"})
+					}
+					return hint("Check the predicted damage and end the round. Both attacks resolve simultaneously.", Action{Type:"end_round"})
+				}
+				if next, ok := tutorialScript(c,f.Player,f.Hand,moves[n:]); ok {
+					return hint(moves[n].Explain,*next)
+				}
+			} else {
+				// Undo is useful only if the planned chain is actually possible
+				// from the start of this round, with this round's energy.
+				hand := append([]Card(nil),f.Hand...)
+				for _, p := range f.Player.Played { hand = append(hand,p.Card) }
+				if _, ok := tutorialScript(c,c.roundWithStances(f),hand,moves); ok {
+					return hint("Undo the last play to return to the recommended combination, or restart the lesson.",Action{Type:"undo"})
+				}
 			}
 		}
-		if n == len(moves) {
-			return hint("Check the predicted damage and end the round. Both attacks resolve simultaneously.", Action{Type:"end_round"})
+		if a := tutorialAlternative(c,s); a != nil {
+			p := tutorialPreview(c,f,*a)
+			if p.ReceiveAfter < p.ReceiveBefore && p.DealAfter > p.DealBefore {
+				return hint("Adapt the sequence: this technique adds damage and reduces incoming damage.",*a)
+			}
+			if p.ReceiveAfter < p.ReceiveBefore {
+				return hint("Adapt the sequence: this defense reduces incoming damage.",*a)
+			}
+			if p.DealAfter > p.DealBefore {
+				return hint("Adapt the sequence: attack the opponent's exposed zones.",*a)
+			}
+			return hint("Adapt the sequence: prepare a synergy for an affordable follow-up.",*a)
 		}
-		move := moves[n]
 		for _, card := range f.Hand {
-			if card.Ability == move.Ability {
-				return hint(move.Explain, Action{Type:"play", Card:card.ID, Target:move.Target})
+			a := c.ability(card)
+			if f.Player.price(a) <= f.Player.Energy && (a.TargetRule == "fixed" || f.Player.targets(a) != 0) {
+				return hint("End the round. No further affordable combination improves your current attack and defense.",Action{Type:"end_round"})
 			}
 		}
-		return retry()
+		return hint("No affordable technique remains. End the round to regenerate energy.",Action{Type:"end_round"})
 	case "reward":
 		if s.Reward == nil { return retry() }
 		if s.Reward.Kind == "learn" && lesson.Learn != "" && contains(s.Reward.Offers, lesson.Learn) {

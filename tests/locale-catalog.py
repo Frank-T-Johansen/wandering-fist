@@ -79,6 +79,7 @@ guide_keys = [m[0] or m[1] for m in re.findall(
 assert len(guide_keys) >= 50
 for key in guide_keys + ["Learn the Way", "Lesson {0} of {1}", "Return to regular journey",
                          "Restart lesson", "Restart tutorial", "Continue lessons →",
-                         "Recommended", "Show recommended action", "Tutorial journeys are not ranked."]:
+                         "Recommended", "Show recommended action", "Tutorial journeys are not ranked.",
+                         "Energy cost: {0}", "Synergy saves {0} energy"]:
     assert key in rows, ("Untranslated guide", key)
 print(f"{len(guide_keys)} authored guided lesson strings covered in all nine languages")

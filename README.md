@@ -1,6 +1,6 @@
-# The Wandering Fist — browser prototype v0.4.50
+# The Wandering Fist — browser prototype v0.4.51
 
-A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 ability designs, 116 encounters and 27 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
+A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 116 encounters and 27 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
 **[Play online](https://wander.ymera.com/)** · **[Self-hosting and installation](INSTALL.md)** · **[Testing](TESTING.md)** · **[Asset credits](ASSETS.md)**
 
@@ -222,7 +222,7 @@ In v0.3.20 all 56 strike designs are illustrated, bringing the total to 61
 illustrated techniques (including the five non-strike starter techniques).
 In v0.3.21 all 27 guard and all 18 movement designs are illustrated,
 bringing the technique total to 101 of 157. In v0.3.22 the remaining 56
-technique designs are illustrated, completing all 157 abilities, 110 encounters
+technique designs are illustrated, completing all 157 techniques, 110 encounters
 and 27 equipment cards. Four additional transparent status symbols show
 Face, gold, vitality and victory points.
 
@@ -267,7 +267,7 @@ The installer runs the Go tests before replacing the live application. See
   progress are preserved, but they cannot submit new scores. Existing high scores
   remain visible in a separate legacy table. The ranked table has its own top 100.
 - Both state and action responses are built from an explicit allowlist.
-  Future ability/road order, private random state, and pending internal effects
+  Future technique/road order, private random state, and pending internal effects
   remain on the server. Current hands, enemy intent, available choices, deck
   composition and pile counts are still visible as before.
 - The server remains authoritative for actions and score calculations. No new
@@ -590,7 +590,7 @@ The standard production command and combat/ranking rules are unchanged.
 - Click the draw or discard pile to see grouped card copies, including upgrades,
   and expand any entry to inspect its technique. The draw display is shuffled
   independently of gameplay; the server discloses only order-independent
-  ability/upgrade counts, not the actual order or card IDs.
+  technique/upgrade counts, not the actual order or card IDs.
 - No combat, save, scoring or ranking rule changes.
 
 ### v0.4.37 — progressively reveal combat mechanics
@@ -717,3 +717,9 @@ The standard production command and combat/ranking rules are unchanged.
 
 - In town and capital shops, hover the armor upgrade description or enabled purchase button to preview the increased value in the exact armor-grid cell. Tap the separate preview description on touchscreens to toggle the same highlight.
 - Previewing is free and does not change the item, inventory or score. Refined items display their actual upgraded armor without suggesting a second upgrade.
+
+### v0.4.51 — technique terminology
+
+- Rename the equipment exchange to "Exchange for a technique upgrade"; explicitly explain the permanent loss of the item and the free upgrade at confirmation. Update the resulting message, preserving translations of earlier saved messages.
+- Use technique for a learned action/design and card for an individual copy in the public documentation. Keep technical identifiers (including ability.csv and API fields) unchanged.
+- No mechanics, score, ranked eligibility or save format changes.

@@ -1015,3 +1015,7 @@ The frontend regression checks the offered base item against a refined item in t
 ## v0.4.50 — armor upgrade highlighting
 
 The frontend regression verifies the single highlighted armor zone, before/after values, unchanged other cells, read-only touch preview, insufficient gold, already upgraded items and roadside shop restrictions. The preview shares the technique upgrade grid and hover CSS. In a town or capital shop, hover the armor upgrade description and the purchase control; tap the description in portrait mode to toggle the preview without spending gold.
+
+## v0.4.51 — equipment exchange terminology
+
+The frontend test verifies the new action label and confirmation without changing the save. The Go equipment-service regression checks the new success message while retaining the existing upgrade transaction. The localization test checks the current action, confirmation, success message and older saved message in every supported language.

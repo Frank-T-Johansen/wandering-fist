@@ -31,7 +31,7 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 | Chapters | 3 + final challenge |
 | Encounters resolved per chapter | 16 |
 | Total encounters in a normal run | 49 |
-| Ability designs | 167 |
+| Technique designs | 167 |
 | Travel card designs | 110 |
 | Equipment designs | 27 |
 
@@ -50,9 +50,9 @@ Low     BL     BM     BR
 
 The attack grid is interpreted in the **defender's own reference frame**. Defense uses the defending character's own grid. TL always matches TL when comparing an attack against a defense; do not mirror columns. This prevents a physical layout ambiguity. These are broad abstract lines of attack, rather than literal injury locations or a footwork map.
 
-An ability can attack several squares, defend several squares, both attack and defend, or neither. A synergy symbol represents a transition into a line of technique, not necessarily the location attacked. For example, Jump has affinity BM but prepares all three top zones; Low Block has affinity BM but prepares TM. This separation creates combinations beyond merely repeating attacks at the same location.
+A technique can attack several squares, defend several squares, both attack and defend, or neither. A synergy symbol represents a transition into a line of technique, not necessarily the location attacked. For example, Jump has affinity BM but prepares all three top zones; Low Block has affinity BM but prepares TM. This separation creates combinations beyond merely repeating attacks at the same location.
 
-## 4. Anatomy of an ability card
+## 4. Anatomy of a technique card
 
 Each card has a name, base energy cost, category, rarity, affinity mask, attack grid, defense grid, immediate synergy mask, persistent synergy mask, one upgrade and optional target-selection rule. Affinity is the card's incoming synergy requirement; its output masks are what it offers to following techniques. A mask can contain more than one zone.
 
@@ -91,7 +91,7 @@ You may voluntarily stop even with energy remaining. Unused energy carries into 
 
 ### 5.2 Synergy: the signature mechanic
 
-Every ability belongs to one or more cells in the affinity grid. There are three types of output:
+Every technique belongs to one or more cells in the affinity grid. There are three types of output:
 
 - **Immediate (non-underlined):** available only to the very next card played by that combatant, whether that card uses the bonus or not. Playing any card replaces the immediate mask with that card's immediate output. A card without such output clears it.
 - **Persistent (underlined):** available to every subsequent card played by that combatant in the same round. Persistent masks accumulate as a union until the round ends.
@@ -179,7 +179,7 @@ Suppose the opponent attacks TM for 3, MR for 4 and BM for 5, and has defense 2 
 
 Persistent example with a five-energy reserve: Horse Form (2 energy) produces persistent ML/MR. Wide Attack (base 2) then costs 0 because both cells overlap. Double Palm (base 2) also costs 0: Wide Attack's immediate BM output did not erase Horse Form's persistent effect. There are still 3 energy, but at most three cards remain in the base six-card hand. This is the kind of sequence worth building a deck around.
 
-## 7. Ability catalog and progression
+## 7. Technique catalog and progression
 
 `ability.csv` contains 167 designs: 12 starter designs, 70 common, 55 uncommon and 30 rare. The starter deck contains one copy of each of these techniques:
 
@@ -234,11 +234,11 @@ The CSV encodes only one upgrade per design to limit printed rules overhead. An 
 
 ## 8. Opponents and fight outcomes
 
-All 55 combat encounters contain scripted sequences using actual ability IDs, including the same energy and synergy rules as the player. This avoids needing a separate enemy rules system or a full second deck in the first prototype.
+All 55 combat encounters contain scripted sequences using actual technique IDs, including the same energy and synergy rules as the player. This avoids needing a separate enemy rules system or a full second deck in the first prototype.
 
 At combat start, begin with the first listed pattern from the encounter's `opponent_patterns`. Advance cyclically through its listed patterns each round, wrapping to the start. A pattern is the complete enemy turn. The enemy has its own listed energy budget: five for Chapter 1, seven for Chapter 2, eight for Chapter 3 and eight for final bosses; shared encounters retain their listed budgets. It plays its listed techniques in order, without drawing a hand. All listed patterns are legal and fit the energy budget. Chapter 2 patterns include one upgraded attacking technique; Chapter 3 patterns include two. They also use longer sequences, spending at least five and six energy respectively. A trailing + on a card ID applies its normal refinement before calculating its cost and effects. Early, shared and final patterns remain unchanged. Patterns do not use combat-long stances.
 
-**Default solo intent:** reveal the chosen pattern and compute its final attack and defense totals before the player's turn. This deliberately resembles telegraphed intent in a deckbuilder, avoids hidden bookkeeping in a physical game and is suitable for testing combat arithmetic. A future difficulty mode could reveal only the dominant attack row, only the opening technique, or hide the entire pattern. The browser can support these modes without changing the ability data.
+**Default solo intent:** reveal the chosen pattern and compute its final attack and defense totals before the player's turn. This deliberately resembles telegraphed intent in a deckbuilder, avoids hidden bookkeeping in a physical game and is suitable for testing combat arithmetic. A future difficulty mode could reveal only the dominant attack row, only the opening technique, or hide the entire pattern. The browser can support these modes without changing the technique data.
 
 For a target-selecting scripted card, `@TM` (for example) names its chosen attack square. Where the suffix is omitted, select the first legal square in TL-to-BR order. The selection never changes the card's affinity. In multiplayer or RPG play, a human opponent chooses their own cards and targets instead.
 
@@ -255,7 +255,7 @@ The base player maximum vitality is 20, increased by equipped gear; each opponen
 
 ## 9. The road and the encounter deck
 
-The travel deck is completely separate from the player's ability deck. There are four independent travel decks, plus a separate final challenge selection.
+The travel deck is completely separate from the player's technique deck. There are four independent travel decks, plus a separate final challenge selection.
 
 | Deck | Encounters | Fights |
 |---|---:|---:|
@@ -308,7 +308,7 @@ Gold buys learning, upgrades, deck thinning and recovery. It is gained from enco
 
 ### Shops
 
-A shop action opens a menu. Draw three distinct technique offers according to its profile; offers are sampled from the ability catalog with the specified rarity counts. Each named offer is purchasable once per visit. Each listed service is also usable at most once per visit. A player can buy multiple items if affordable, or leave without buying. No stock rerolls in v0.1.
+A shop action opens a menu. Draw three distinct technique offers according to its profile; offers are sampled from the technique catalog with the specified rarity counts. Each named offer is purchasable once per visit. Each listed service is also usable at most once per visit. A player can buy multiple items if affordable, or leave without buying. No stock rerolls in v0.1.
 
 | Profile | Technique offers | Available services |
 |---|---|---|
@@ -473,7 +473,7 @@ Display hand, draw/discard counts, health, energy, enemy intent, both cumulative
 
 ### Tabletop RPG version
 
-Use the same ability and combat data as a modular martial-combat subsystem. The deck represents trained techniques from character advancement, while ordinary roleplaying controls travel and social encounters. The GM can replace scripted enemy patterns with enemy hands or a human-controlled sequence. For two human combatants, default to hidden simultaneous planning: independently commit ordered card sequences and dynamic targets, verify energy and then reveal together. No reaction interrupts are supported yet. A physical screen or a browser commit/reveal interface is sufficient. RPG initiative, multiple combatants, range, armor, injury, weapons, magical effects and how skill ranks modify abilities require further design; they are not assumed to work under the solo rules.
+Use the same technique and combat data as a modular martial-combat subsystem. The deck represents trained techniques from character advancement, while ordinary roleplaying controls travel and social encounters. The GM can replace scripted enemy patterns with enemy hands or a human-controlled sequence. For two human combatants, default to hidden simultaneous planning: independently commit ordered card sequences and dynamic targets, verify energy and then reveal together. No reaction interrupts are supported yet. A physical screen or a browser commit/reveal interface is sufficient. RPG initiative, multiple combatants, range, armor, injury, weapons, magical effects and how skill ranks modify techniques require further design; they are not assumed to work under the solo rules.
 
 ## 12. Balance questions and next playtest
 

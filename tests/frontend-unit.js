@@ -298,11 +298,19 @@ assert.match(t.shop(),/data-choice="item" data-item="boots"/);
     const pants={...boots,id:'pants',name:'Reed Weave Trousers',slot:'pants',armor:[0,0,0,0,0,0,2,0,3]};
     const unarmored={...boots,id:'unarmored',name:'Unarmored Gloves',slot:'gloves',armor:zero()};
     const catalogue={...c,items:{...c.items,vest,headband,pants,unarmored}};
-    const owned={...s,face:3,gold:10,shop:{profile:'town',item:'boots',offers:[],used:[]},
+    const owned={...s,face:3,gold:10,deck:[{id:1,ability:'wide',upgraded:false}],shop:{profile:'town',item:'boots',offers:[],used:[]},
         inventory:['vest','headband','pants','unarmored'],equipped:{chest:'vest',helmet:'headband',pants:'pants'},refinedItems:[]};
     t.set(catalogue,owned);
     const gearCard=(id,html=t.shop())=>html.split('<article class="ability gear-card').find(card=>card.includes('data-choice="refine_item" data-item="'+id+'"'));
     let html=t.shop();
+    assert.match(gearCard('unarmored',html),/data-choice="trade_training" data-item="unarmored" >Exchange for a technique upgrade/);
+    assert.doesNotMatch(html,/Exchange for a lesson/);
+    assert.doesNotMatch(gearCard('vest',html),/data-choice="trade_training"/);
+    const beforeExchangePrompt=JSON.stringify(owned);
+    listeners.click({target:{closest(sel){return sel==='button'?{dataset:{action:'gear_service_prompt',choice:'trade_training',item:'unarmored'}}:null;}}});
+    assert.match(dialogContent.innerHTML,/The selected equipment will be permanently removed\. You may choose one technique to upgrade without spending gold\./);
+    assert.match(dialogContent.innerHTML,/data-action="shop" data-choice="trade_training" data-item="unarmored"/);
+    assert.equal(JSON.stringify(owned),beforeExchangePrompt,'confirmation alone does not exchange equipment');
     assert.match(gearCard('vest',html),/Armor upgrade · Middle center: <strong>1 → 2<\/strong>/);
     assert.match(gearCard('headband',html),/Armor upgrade · High center: <strong>1 → 2<\/strong>/);
     assert.match(gearCard('pants',html),/Armor upgrade · Low left: <strong>2 → 3<\/strong>/);

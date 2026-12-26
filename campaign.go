@@ -272,7 +272,7 @@ func (c *Catalog) gearService(s *Run,a Action) error {
 		// Complete the service before returning to the same shop.
 		c.removeItem(s,i);sh.Used=append(sh.Used,a.Choice)
 		s.Reward=&Reward{Kind:"upgrade",Count:1};s.Phase="reward"
-		s.msg("Exchanged "+i.Name+" for a lesson.")
+		s.msg("Exchanged "+i.Name+" for a technique upgrade.")
 		return nil
 	default: return errors.New("Unknown gear service.")
 	}

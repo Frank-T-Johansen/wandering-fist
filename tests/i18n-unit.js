@@ -228,3 +228,12 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized gear reward comparisons and chapter/progress hints passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Exchange for a technique upgrade','Exchanged Pilgrim Boots for a technique upgrade.','The selected equipment will be permanently removed. You may choose one technique to upgrade without spending gold.','This permanently removes the selected equipment from your inventory.','Exchanged Pilgrim Boots for a lesson.']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+}
+i18n.set('en');
+console.log('Localized equipment exchange label, confirmation and current/legacy messages passed.');

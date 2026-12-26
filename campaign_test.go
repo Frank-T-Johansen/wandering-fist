@@ -225,6 +225,7 @@ func TestGearServicesAndSpecialTraining(t *testing.T) {
 	c.acquire(s,"springstep_boots");c.acquire(s,"pilgrim_boots")
 	if err:=c.shop(s,Action{Choice:"trade_training",Item:"pilgrim_boots"});err!=nil { t.Fatal(err) }
 	if s.Phase!="reward" || s.Reward.Kind!="upgrade" || contains(s.Inventory,"pilgrim_boots") { t.Fatal("exchange for training") }
+	if got,want:=s.Messages[len(s.Messages)-1],"Exchanged "+c.Items["pilgrim_boots"].Name+" for a technique upgrade.";got!=want { t.Fatalf("exchange message = %q, want %q",got,want) }
 	if err:=c.reward(s,Action{Card:s.Deck[0].ID});err!=nil || s.Phase!="shop" || !s.Deck[0].Upgraded { t.Fatal("training did not return to shop",err) }
 	if err:=c.shop(s,Action{Choice:"leave"});err!=nil { t.Fatal(err) }
 	if err:=c.effects(s,"replace:common:3");err!=nil { t.Fatal(err) }

@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.48 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.49 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -382,7 +382,7 @@ function fightBadge(kind,e=null){const t=fightTypes[kind]||fightTypes.duel;
 const objectiveNames={swift:'Win within 3 rounds',no_rare:'Win without playing a rare technique',three_rows:'Win after blocking attacks in all three rows',chain:'Win after playing 5 or more techniques in one round'};
 function objectiveText(e){return objectiveNames[e.objective]?objectiveNames[e.objective]+' · '+(e.aPoints<3?'+1 victory point':'+1 Face'):'';}
 function scoreIcon(value){return `<div class="stat score-stat" role="img" title="Victory points" aria-label="${esc(value)} victory points"><span class="laurel-score"><img src="/art/ui/laurel.webp" alt=""><strong>${esc(value)}</strong></span></div>`;}
-function stats(){if(view==='home'||!state){$('#stats').innerHTML='';return;}const chap=['','Wanderer','Disciple','Adept','Final challenge'][state.chapter];$('#stats').innerHTML=statIcon('heart','Vitality/Health',`${state.vitality}/${maxHP()}`,'hp')+statIcon('gold','Gold',state.gold,'gold')+statIcon('face','Face (honor)',`${state.face}/10`)+scoreIcon(state.score||0)+`<button type="button" class="stat stat-nav" data-view="deck" title="Open my deck" aria-label="Open my deck"><small>Deck</small><strong>${state.deck.length}</strong></button>`+[[state.mode==='tutorial'?'Lesson':'Chapter',state.mode==='tutorial'?`${Math.min(state.step+1,journeyTotal())}/${journeyTotal()}`:`${state.chapter===4?'Final':state.chapter+' · '+chap}`],['Progress',`${journeyProgress()}/${journeyTotal()}`]].map(([l,v])=>`<div class="stat"><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`).join('');}
+function stats(){if(view==='home'||!state){$('#stats').innerHTML='';return;}const chap=['','Wanderer','Disciple','Adept','Final challenge'][state.chapter];$('#stats').innerHTML=statIcon('heart','Vitality/Health',`${state.vitality}/${maxHP()}`,'hp')+statIcon('gold','Gold',state.gold,'gold')+statIcon('face','Face (honor)',`${state.face}/10`)+scoreIcon(state.score||0)+`<button type="button" class="stat stat-nav" data-view="deck" title="Open my deck" aria-label="Open my deck"><small>Deck</small><strong>${state.deck.length}</strong></button>`+[[state.mode==='tutorial'?'Lesson':'Chapter',state.mode==='tutorial'?`${Math.min(state.step+1,journeyTotal())}/${journeyTotal()}`:`${state.chapter===4?'Final':state.chapter+' · '+chap}`,state.mode==='tutorial'?'This shows your current tutorial lesson.':'This shows which chapter of the story you are in now.','chapter-stat'],['Progress',`${journeyProgress()}/${journeyTotal()}`,state.mode==='tutorial'?'Completed lessons; advances when you continue.':'Completed encounters; advances when you continue.','progress-stat']].map(([l,v,tip,cls])=>`<div class="stat ${cls}" title="${esc(tip)}"><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`).join('');}
 
 function learnSummary(rarity,n){
   if(n===1||rarity==='common')return `Choose 1 of ${n} ${rarity} techniques`;
@@ -399,10 +399,19 @@ function fixedRewardPreviews(fx){
   if(!fixed.length)return '';
   return `<div class="reward-previews">${fixed.map(([kind,id])=>action(kind==='learn_named'?'Preview technique':'Preview equipment','preview_reward',kind==='learn_named'?{ability:id}:{item:id},false,'reward-preview')).join('')}</div>`;
 }
+function equipmentRewardComparison(i){
+  const equipped=item(state?.equipped?.[i.slot]);
+  const worn=equipped?.slot===i.slot?equipped:null;
+  // The reward is the catalogue's base item; the worn copy has its actual upgrade.
+  const owned=arr(state?.inventory).includes(i.id);
+  return `<div class="reward-comparison"><section class="reward-comparison-pane"><h4>Offered equipment</h4>${renderItemCard(i,owned?'<p class="muted">Already owned</p>':'')}</section><section class="reward-comparison-pane"><h4>Currently equipped</h4>${worn?itemCard(worn):'<div class="panel reward-empty-slot"><p class="muted">Empty slot</p></div>'}</section></div>`;
+}
 function previewReward({ability:id,item:gearId}){
   const a=id&&catalog?.abilities?.[id],i=gearId&&item(gearId);
   if(!a&&!i)return;
-  dc.innerHTML=`<div class="fixed-reward-preview"><h3>Reward preview</h3>${a?cardHTML(a):renderItemCard(i)}</div>`;
+  const compare=!!(!a&&i&&state);
+  dlg.classList?.toggle('reward-comparison-dialog',compare);
+  dc.innerHTML=`<div class="fixed-reward-preview"><h3>Reward preview</h3>${a?cardHTML(a):compare?equipmentRewardComparison(i):renderItemCard(i)}</div>`;
   localize(dc);prepareTouchHints();dlg.showModal();
 }
 function roadOption(e,which,reference=false){
@@ -1279,7 +1288,7 @@ function touchHint(element){
   if(!title||!hint||!content||hint.open||tutorialActive)return false;
   content.textContent=title;hint.showModal();return true;
 }
-const touchHintSelector='.zone-abbr, .illustrated-stat[title], .score-stat[title], .fight-kind[title]';
+const touchHintSelector='.zone-abbr, .illustrated-stat[title], .score-stat[title], .chapter-stat[title], .progress-stat[title], .fight-kind[title]';
 function prepareTouchHints(){
   if(!document.querySelectorAll)return;
   for(const el of document.querySelectorAll(touchHintSelector)){
@@ -1365,7 +1374,7 @@ document.defaultView?.addEventListener('resize',positionGuidePopup);
 document.defaultView?.addEventListener('scroll',positionGuidePopup,true);
 document.defaultView?.addEventListener('scroll',placeTutorial,true);
 document.defaultView?.addEventListener('scroll',()=>{if(gridHelpTarget)positionCombatPopup($('#combat-grid-tooltip'),gridHelpTarget);placeSynergyPreview();},true);
-dlg?.addEventListener?.('close',()=>{dlg.classList?.remove('service-dialog');maybeTutorial();});
+dlg?.addEventListener?.('close',()=>{dlg.classList?.remove('service-dialog','reward-comparison-dialog');maybeTutorial();});
 $('#hint-dialog')?.addEventListener?.('close',maybeTutorial);
 $('#tutorial-dialog')?.addEventListener?.('close',clearClosedTutorial);
 document.addEventListener('cancel',e=>{if(e.target.id==='tutorial-dialog'){e.preventDefault();acknowledgeTutorial(true);}},true);

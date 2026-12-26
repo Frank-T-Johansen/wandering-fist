@@ -1007,3 +1007,7 @@ The frontend test checks that the two summaries share a container only on My dec
 ## v0.4.48 — leaderboard alignment
 
 The layout regression checks left alignment of the ranked and legacy result cells, no extra left inset on initials buttons, and consistent right alignment of the journey-detail points column. Verify both ranked and legacy rows in standard and portrait layouts.
+
+## v0.4.49 — reward comparison and chapter help
+
+The frontend regression checks the offered base item against a refined item in the matching slot, empty slots, already-owned rewards and catalogue previews without a save. It verifies neither inventory nor item definitions change. The current chapter and completed-encounter progress are checked independently, including the final chapter at 48/49. Mobile and localization tests cover the responsive comparison and explanatory hints. In a browser, verify both side-by-side cards, keyboard/touch tooltips, and that the dialog returns to normal width after dismissal.

@@ -219,3 +219,12 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized upgrade preview controls passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Offered equipment','Currently equipped','This shows which chapter of the story you are in now.','This shows your current tutorial lesson.','Completed encounters; advances when you continue.','Completed lessons; advances when you continue.']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+}
+i18n.set('en');
+console.log('Localized gear reward comparisons and chapter/progress hints passed.');

@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.48
+# The Wandering Fist — browser prototype v0.4.49
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 ability designs, 116 encounters and 27 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -706,3 +706,9 @@ The standard production command and combat/ranking rules are unchanged.
 ### v0.4.48 — leaderboard alignment
 
 - Align leaderboard result text and initials with their column headings in ranked and legacy tables. Right-align both the Points heading and its numeric values in journey details. Presentation only.
+
+### v0.4.49 — equipment reward comparison
+
+- Inspect a fixed equipment reward alongside the item currently equipped in the matching slot (including its armor upgrade). If the slot is empty, show that explicitly.
+- The chapter and progress statistics now have localized desktop hover, keyboard and touch help. Chapter remains the current story chapter, while progress tracks completed encounters as you continue.
+- No changes to scoring, equipment effects or saved journeys.

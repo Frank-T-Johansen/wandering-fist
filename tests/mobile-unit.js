@@ -162,3 +162,14 @@ assert.match(css,/\.result \.journey-table :is\(th,td\):last-child\{text-align:r
 assert.match(css,/\.score-table button\{[^}]*padding-inline-start:0/);
 assert.match(css,/html\[data-layout="portrait"\] \.score-table button\{min-width:0;padding:\.2rem \.2rem \.2rem 0\}/);
 console.log('Leaderboard heading and value alignment rules passed.');
+
+// Side-by-side gear comparison at ordinary phone widths, with a safe
+// single column for exceptionally narrow screens.
+assert.match(css,/#dialog\.reward-comparison-dialog\[open\]\{[^}]*display:flex;flex-direction:column;overflow:hidden/);
+assert.match(css,/\.reward-comparison\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css,/@media\(max-width:335px\)\{\.reward-comparison\{grid-template-columns:1fr\}/);
+assert.match(source,/\.chapter-stat\[title\], \.progress-stat\[title\]/);
+assert.equal(m.t.touchHint({title:'This shows which chapter of the story you are in now.',closest(){return null;}}),true);
+assert.equal(m.tipContent.textContent,'This shows which chapter of the story you are in now.');
+m.tip.close();
+console.log('Equipment reward comparison and chapter/progress touch help styles passed.');

@@ -721,3 +721,25 @@ button.stat.stat-nav small{text-decoration:underline;text-underline-offset:.15em
 .fixed-reward-preview .ability{width:min(300px,100%);max-width:100%;margin:.75rem auto 0}
 .fixed-reward-preview .matrix{margin:0}
 .fixed-reward-preview .cell{min-width:0;padding:0}
+
+/* Compare the prospective reward with the actual item in its slot. */
+#dialog.reward-comparison-dialog[open]{width:min(660px,95vw);max-width:95vw;max-height:90vh;max-height:90dvh;display:flex;flex-direction:column;overflow:hidden}
+#dialog.reward-comparison-dialog #dialog-content{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#dialog.reward-comparison-dialog .dialog-actions{flex-shrink:0;border-top:1px solid var(--line);padding-top:.65rem;margin-top:.65rem}
+.reward-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin-top:.65rem}
+.reward-comparison-pane{display:flex;flex-direction:column;min-width:0;gap:.4rem;overflow-wrap:anywhere}
+.reward-comparison-pane h4{margin:0;line-height:1.25}
+.fixed-reward-preview .reward-comparison-pane .ability{width:100%;max-width:none;margin:0;flex:1}
+.reward-comparison-pane .gear-grids>.grid-unit{flex:1 1 0;min-width:0}
+.reward-comparison-pane .grid-label{white-space:normal;overflow-wrap:anywhere}
+.reward-empty-slot{flex:1;display:grid;place-items:center;border-style:dashed;box-shadow:none}
+.reward-empty-slot p{margin:0}
+.chapter-stat[title],.progress-stat[title]{cursor:help}
+@media(max-width:600px){
+  #dialog.reward-comparison-dialog[open]{width:calc(100vw - 16px);max-width:calc(100vw - 16px);padding:.6rem}
+  .reward-comparison{gap:.45rem}
+  .reward-comparison-pane h4{min-height:2.5em}
+  .reward-comparison-pane .ability{padding:.4rem}
+  .reward-comparison-pane .gear-grids{gap:.25rem}
+}
+@media(max-width:335px){.reward-comparison{grid-template-columns:1fr}.reward-comparison-pane h4{min-height:0}}

@@ -223,6 +223,12 @@
 .deck-synergies .grid-group{margin-top:.6rem;gap:1rem}
 .deck-synergies .grid-unit{flex:0 1 130px;min-width:95px;max-width:130px}
 .deck-synergies .muted{margin-bottom:0}
+/* Keep the two deck summaries on the same row when there's room.
+   Portrait and narrow windows retain their existing stacked layout. */
+@media(min-width:800px){
+  html[data-layout="standard"] .deck-summary-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1rem}
+  html[data-layout="standard"] .deck-summary-panels>.deck-synergies{margin-top:0;min-width:0}
+}
 
 /* Completed combat: compact totals are visible; final-round details are optional. */
 .fight-summary{border:1px solid var(--line);border-radius:7px;background:var(--panel);margin:.7rem 0 1rem;padding:.8rem 1rem;min-width:0}

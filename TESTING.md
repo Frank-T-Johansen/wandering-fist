@@ -999,3 +999,7 @@ seeds in each case. The rest of the checks are unchanged.
 - `node tests/frontend-unit.js`: deck shortcut, zone filter matches either affinity or any outgoing synergy duration, upgraded copy counts, combinations with search, unfiltered combat/synergy totals, and read-only previews for exact rewards (including locked choices and the catalogue).
 - `python3 tests/gear-catalog.py` and `python3 tests/locale-catalog.py`: validate encounter definitions and all new opponent labels in all supported languages.
 - In a browser, click the Deck stat, toggle each zone and combine it with a search. Verify the card count changes but the deck-wide totals do not. On a shop visit, inspect and cancel the technique upgrade chooser at desktop and portrait phone widths; confirm that it wraps into columns and the cancel button remains visible. Preview a fixed technique and a fixed equipment reward before accepting an encounter.
+
+## v0.4.47 — desktop deck summary layout
+
+The frontend test checks that the two summaries share a container only on My deck. The mobile layout test checks that the two-column rule is restricted to standard layout at 800px or wider. In a browser, verify the two summaries sit side by side at desktop width and remain stacked in portrait mode and narrow windows.

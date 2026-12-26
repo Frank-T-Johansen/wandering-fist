@@ -147,3 +147,9 @@ assert.match(css,/#dialog\.service-dialog #dialog-content\{[^}]*overflow-y:auto/
 assert.match(css,/html\[data-layout="portrait"\] #dialog \.service-card-collection\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 assert.match(css,/\.deck-synergy-filter \.cell\{[^}]*min-height:44px/);
 console.log('Responsive shop selector and touch-sized deck synergy filter styles passed.');
+
+// Desktop summary panels share a row only in the standard layout and at a
+// wide viewport. Portrait still falls back to ordinary stacked sections.
+assert.match(css,/@media\(min-width:800px\)\{\s*html\[data-layout="standard"\] \.deck-summary-panels\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.doesNotMatch(css,/html\[data-layout="portrait"\] \.deck-summary-panels\{[^}]*display:grid/);
+console.log('Desktop deck summary columns preserve stacked portrait layout.');

@@ -307,6 +307,21 @@ assert.match(t.shop(),/data-choice="item" data-item="boots"/);
     assert.match(gearCard('headband',html),/Armor upgrade · High center: <strong>1 → 2<\/strong>/);
     assert.match(gearCard('pants',html),/Armor upgrade · Low left: <strong>2 → 3<\/strong>/);
     assert.doesNotMatch(gearCard('pants',html),/Armor upgrade · Low right:/);
+    // Exactly one changed cell, showing the actual value before hover
+    // and the improved value using the same renderer as techniques.
+    for(const [id,zone,before,after] of [['vest','Middle center',1,2],['headband','High center',1,2],['pants','Low left',2,3]]){
+        const cardHTML=gearCard(id,html);
+        assert.equal((cardHTML.match(/upgrade-change upgrade-def/g)||[]).length,1,id);
+        assert(cardHTML.includes('class="cell def upgrade-change upgrade-def" title="'+zone+': '+before+' → '+after+'"><span class="upgrade-before">'+before+'</span><span class="upgrade-after">'+after+'</span>'),id);
+        assert.match(cardHTML,/class="upgrade-preview-trigger" data-ui="upgrade-preview" aria-pressed="false"/);
+        assert.match(cardHTML,/class="secondary upgrade-confirm[^"]*"[^>]*data-choice="refine_item"/);
+    }
+    assert.match(gearCard('pants',html),/class="cell def" title="Low right: 3" aria-label="Low right 3">3/);
+    assert.doesNotMatch(gearCard('unarmored',html),/upgrade-change|upgrade-preview-trigger/);
+    assert.doesNotMatch(t.itemCard(vest),/upgrade-change|upgrade-preview-trigger/);
+    assert.doesNotMatch(t.itemCard(vest,'',false,true,true),/upgrade-change|upgrade-preview-trigger/);
+    const css=fs.readFileSync(path.join(__dirname,'../web/style.css'),'utf8');
+    assert.match(css,/\.ability:has\(\.upgrade-preview-trigger:hover,\.upgrade-confirm:hover:not\(:disabled\)\)/);
     assert.match(gearCard('vest',html),/data-choice="refine_item" data-item="vest" data-tutorial-refine="true" >Upgrade armor · 6 gold/);
     assert.match(gearCard('unarmored',html),/data-choice="refine_item" data-item="unarmored" disabled>No armor to upgrade/);
     assert.doesNotMatch(gearCard('unarmored',html),/Armor upgrade|data-tutorial-refine/);
@@ -316,19 +331,22 @@ assert.match(t.shop(),/data-choice="item" data-item="boots"/);
     owned.gold=4;
     assert.match(gearCard('vest'),/data-choice="refine_item" data-item="vest" data-tutorial-refine="true" disabled>Upgrade armor · 5 gold/);
     assert.match(gearCard('vest'),/Middle center: <strong>1 → 2/);
+    assert.match(gearCard('vest'),/data-ui="upgrade-preview" aria-pressed="false"/);
     owned.gold=10;owned.refinedItems=['vest'];owned.shop.used=['refine_item'];
     assert.match(gearCard('vest'),/Breathing Vest \+/);
     assert.match(gearCard('vest'),/aria-label="Middle center 2">2/);
     assert.match(gearCard('vest'),/Upgraded · Middle center: <strong>1 → 2/);
     assert.match(gearCard('vest'),/disabled>Armor already upgraded/);
+    assert.doesNotMatch(gearCard('vest'),/upgrade-change|upgrade-preview-trigger/);
     assert.match(gearCard('headband'),/disabled>Upgrade used this visit/);
+    assert.match(gearCard('headband'),/data-ui="upgrade-preview" aria-pressed="false"/);
     assert.doesNotMatch(t.shop(),/data-tutorial-refine/);
     assert.deepEqual(vest.armor,[0,0,0,0,1,0,0,0,0]);
     owned.shop.used=[];owned.shop.profile='capital';
     assert.match(gearCard('headband'),/data-tutorial-refine="true" >Upgrade armor · 5 gold/);
     assert.doesNotMatch(gearCard('vest'),/data-tutorial-refine/);
     owned.shop.profile='roadside';
-    assert.doesNotMatch(t.shop(),/Armor upgrade|refine_item|data-tutorial-refine/);
+    assert.doesNotMatch(t.shop(),/Armor upgrade|refine_item|data-tutorial-refine|upgrade-change|upgrade-preview-trigger/);
     t.set(c,s);
 }
 // Counts include duplicate copies, upgrades, and union of overlapping masks.

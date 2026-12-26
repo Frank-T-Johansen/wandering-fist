@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.49
+# The Wandering Fist — browser prototype v0.4.50
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 ability designs, 116 encounters and 27 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -712,3 +712,8 @@ The standard production command and combat/ranking rules are unchanged.
 - Inspect a fixed equipment reward alongside the item currently equipped in the matching slot (including its armor upgrade). If the slot is empty, show that explicitly.
 - The chapter and progress statistics now have localized desktop hover, keyboard and touch help. Chapter remains the current story chapter, while progress tracks completed encounters as you continue.
 - No changes to scoring, equipment effects or saved journeys.
+
+### v0.4.50 — equipment upgrade highlighting
+
+- In town and capital shops, hover the armor upgrade description or enabled purchase button to preview the increased value in the exact armor-grid cell. Tap the separate preview description on touchscreens to toggle the same highlight.
+- Previewing is free and does not change the item, inventory or score. Refined items display their actual upgraded armor without suggesting a second upgrade.

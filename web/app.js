@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.49 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.50 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -529,13 +529,16 @@ function equipmentServices(sh){
     if(special){
       if(!equipped)buttons.push(action('Exchange for a lesson','gear_service_prompt',{choice:'trade_training',item:i.id},used.includes('trade_training')||!state.deck.some(c=>!c.upgraded),'secondary'));
       const upgrade=armorRefinement(i),refined=arr(state.refinedItems).includes(i.id),serviceUsed=used.includes('refine_item');
-      if(upgrade)buttons.push(`<p class="gear-refinement">${refined?'Upgraded':'Armor upgrade'} · ${esc(zoneNames[upgrade.zone])}: <strong>${upgrade.before} → ${upgrade.after}</strong></p>`);
+      if(upgrade){
+        const summary=`${refined?'Upgraded':'Armor upgrade'} · ${esc(zoneNames[upgrade.zone])}: <strong>${upgrade.before} → ${upgrade.after}</strong>`;
+        buttons.push(`<p class="gear-refinement">${refined?summary:`<button type="button" class="upgrade-preview-trigger" data-ui="upgrade-preview" aria-pressed="false" title="Hover or tap to highlight the upgrade.">${summary}</button>`}</p>`);
+      }
       const label=refined?'Armor already upgraded':!upgrade?'No armor to upgrade':serviceUsed?'Upgrade used this visit':`Upgrade armor · ${price(6)} gold`;
       // Mark a genuinely refinable item, even if the player cannot afford it yet.
       const hint=upgrade&&!refined&&!serviceUsed?{'tutorial-refine':'true'}:{};
-      buttons.push(action(label,'shop',{choice:'refine_item',item:i.id,...hint},serviceUsed||refined||!upgrade||state.gold<price(6),'secondary'));
+      buttons.push(action(label,'shop',{choice:'refine_item',item:i.id,...hint},serviceUsed||refined||!upgrade||state.gold<price(6),'secondary upgrade-confirm'));
     }
-    return itemCard(i,`<div class="gear-services">${buttons.join('')}</div>`,equipped);
+    return itemCard(i,`<div class="gear-services">${buttons.join('')}</div>`,equipped,false,special);
   }).join('')}</div>`;
 }
 function mercy(){const e=encounter(state.encounter);return `<section class="panel intro">${heading('Victory',e.name,'The guards are at your mercy. Choose your reward.')}${fightSummary(state.lastFight,state.vitality)}<div class="option"><div class="option-choice">${action('Spare the guards','mercy',{choice:'spare'})}${pointMark(3+Number(!!state.mercyFlawless))}</div><p class="effect">+1 Face · No loot or training</p></div><div class="option"><div class="option-choice">${action('Finish the guards and take the loot','mercy',{choice:'loot'})}${pointMark(e.aPoints+(state.mercyBonus||0))}</div><p class="effect">${esc(effects(e.aEffects))}</p></div></section>`;}
@@ -576,14 +579,20 @@ function armorRefinement(i){
   const zone=i.armor.findIndex(v=>v>0);
   return zone<0?null:{zone,before:i.armor[zone],after:i.armor[zone]+1};
 }
-function itemCard(i,button='',equipped=false,reference=false){
+function itemCard(i,button='',equipped=false,reference=false,showUpgrade=false){
   const refined=!reference&&arr(state?.refinedItems).includes(i.id)&&arr(state?.inventory).includes(i.id);
-  if(refined){const armor=[...i.armor],upgrade=armorRefinement(i);if(upgrade)armor[upgrade.zone]=upgrade.after;i={...i,name:i.name+' +',armor};}
-  return renderItemCard(i,button,equipped,reference);
+  let preview=null;
+  if(refined||(!reference&&showUpgrade)){
+    const armor=[...i.armor],upgrade=armorRefinement(i);
+    if(upgrade)armor[upgrade.zone]=upgrade.after;
+    if(refined)i={...i,name:i.name+' +',armor};
+    else if(upgrade)preview={values:armor,changed:1<<upgrade.zone};
+  }
+  return renderItemCard(i,button,equipped,reference,preview);
 }
-function renderItemCard(i,button='',equipped=false,reference=false){
+function renderItemCard(i,button='',equipped=false,reference=false,preview=null){
   const bonuses=itemBonuses(i);
-  return `<article class="ability gear-card ${esc(i.rarity)}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}</div></div>${equipped?'<span class="equipped-mark">Equipped</span>':reference?`<span class="reference-price">${esc(i.price)} gold</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def'})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy}):''}</div><p class="mechanic">${i.renewing?'Renewing armor':'Wear-out armor'}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${button}</article>`;
+  return `<article class="ability gear-card ${esc(i.rarity)}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}</div></div>${equipped?'<span class="equipped-mark">Equipped</span>':reference?`<span class="reference-price">${esc(i.price)} gold</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def',preview})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy}):''}</div><p class="mechanic">${i.renewing?'Renewing armor':'Wear-out armor'}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${button}</article>`;
 }
 function shopGear(sh){const i=item(sh.item);if(!i)return '<p class="muted">No new equipment in stock.</p>';const sold=arr(sh.used).includes('item:'+i.id)||arr(state.inventory).includes(i.id),p=price(i.price);return itemCard(i,action(sold?'Owned':`Buy · ${p} gold`,'shop',{choice:'item',item:i.id},sold||p>state.gold));}
 function equipmentChangeAllowed(){return !!state&&['travel','shop','reward','aftermath'].includes(state.phase)&&!state.combat;}

@@ -1011,3 +1011,7 @@ The layout regression checks left alignment of the ranked and legacy result cell
 ## v0.4.49 — reward comparison and chapter help
 
 The frontend regression checks the offered base item against a refined item in the matching slot, empty slots, already-owned rewards and catalogue previews without a save. It verifies neither inventory nor item definitions change. The current chapter and completed-encounter progress are checked independently, including the final chapter at 48/49. Mobile and localization tests cover the responsive comparison and explanatory hints. In a browser, verify both side-by-side cards, keyboard/touch tooltips, and that the dialog returns to normal width after dismissal.
+
+## v0.4.50 — armor upgrade highlighting
+
+The frontend regression verifies the single highlighted armor zone, before/after values, unchanged other cells, read-only touch preview, insufficient gold, already upgraded items and roadside shop restrictions. The preview shares the technique upgrade grid and hover CSS. In a town or capital shop, hover the armor upgrade description and the purchase control; tap the description in portrait mode to toggle the preview without spending gold.

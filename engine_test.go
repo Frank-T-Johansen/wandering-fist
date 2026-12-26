@@ -864,13 +864,15 @@ func TestStancesInOpeningHand(t *testing.T) {
 			stances = append(stances, id)
 		}
 	}
-	if len(stances) != 7 {
-		t.Fatal("unexpected stance catalog size")
+	if len(stances) == 0 {
+		t.Fatal("no stances in catalogue")
 	}
-	for _, n := range []int{0, 1, 3, 6, 7, 9} {
+	// Exercise opening-hand capacity, every available design, and more
+	// instances than designs without hard-coding the catalogue size.
+	for _, n := range []int{0, 1, 3, handSize, handSize + 1, len(stances), len(stances) + 2} {
 		for seed := int64(0); seed < 12; seed++ {
 			s := c.newRun(seed)
-			// Include all seven designs, an upgraded copy, and duplicate instances.
+			// Include all stance designs, upgraded copies, and duplicate instances.
 			for i := 0; i < n; i++ {
 				s.add(stances[i%len(stances)])
 				if i%2 == 0 {

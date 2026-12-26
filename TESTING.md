@@ -985,3 +985,11 @@ identifiers; never import it into a live player's save directory.
   artwork, enemy legality and themed reward pools.
 - `tests/frontend-unit.js` verifies both grids, corner synergy and the
   upgrade highlight without changing the played values.
+
+## v0.4.45 — stance catalogue growth regression
+
+The v0.4.44 deployment log reported only `TestStancesInOpeningHand`
+failing because it still expected seven stance designs. The revised test
+covers the normal hand-size limit, one beyond it, the full current stance
+catalogue and the full catalogue plus two duplicate instances, for twelve
+seeds in each case. The rest of the checks are unchanged.

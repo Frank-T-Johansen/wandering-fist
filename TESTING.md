@@ -1003,3 +1003,7 @@ seeds in each case. The rest of the checks are unchanged.
 ## v0.4.47 — desktop deck summary layout
 
 The frontend test checks that the two summaries share a container only on My deck. The mobile layout test checks that the two-column rule is restricted to standard layout at 800px or wider. In a browser, verify the two summaries sit side by side at desktop width and remain stacked in portrait mode and narrow windows.
+
+## v0.4.48 — leaderboard alignment
+
+The layout regression checks left alignment of the ranked and legacy result cells, no extra left inset on initials buttons, and consistent right alignment of the journey-detail points column. Verify both ranked and legacy rows in standard and portrait layouts.

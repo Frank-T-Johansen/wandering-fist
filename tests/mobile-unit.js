@@ -153,3 +153,12 @@ console.log('Responsive shop selector and touch-sized deck synergy filter styles
 assert.match(css,/@media\(min-width:800px\)\{\s*html\[data-layout="standard"\] \.deck-summary-panels\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 assert.doesNotMatch(css,/html\[data-layout="portrait"\] \.deck-summary-panels\{[^}]*display:grid/);
 console.log('Desktop deck summary columns preserve stacked portrait layout.');
+
+// Text columns align with their headings in both ranking tables; numeric
+// points on the journey detail have matching right-aligned headers and cells.
+assert.match(css,/\.score-table td\{text-align:left\}/);
+assert.doesNotMatch(css,/\.result td:last-child\{text-align:right\}/);
+assert.match(css,/\.result \.journey-table :is\(th,td\):last-child\{text-align:right\}/);
+assert.match(css,/\.score-table button\{[^}]*padding-inline-start:0/);
+assert.match(css,/html\[data-layout="portrait"\] \.score-table button\{min-width:0;padding:\.2rem \.2rem \.2rem 0\}/);
+console.log('Leaderboard heading and value alignment rules passed.');

@@ -1019,3 +1019,7 @@ The frontend regression verifies the single highlighted armor zone, before/after
 ## v0.4.51 — equipment exchange terminology
 
 The frontend test verifies the new action label and confirmation without changing the save. The Go equipment-service regression checks the new success message while retaining the existing upgrade transaction. The localization test checks the current action, confirmation, success message and older saved message in every supported language.
+
+## v0.4.52 — clearer previews
+
+The frontend tests check contrast for the blue defense/armor upgrade palette, and compare the offered base item with actual worn gear only in an occupied matching slot. Empty slots and catalogue previews without a journey use one card. The comparison heading is checked in every language. In a browser, hover or tap an upgrade in each theme and compare an occupied versus empty equipment slot.

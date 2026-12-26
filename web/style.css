@@ -18,6 +18,7 @@
   --grid-bg:#ffffff06;--grid-line:#ffffff20;--grid-ink:#b1bcb3;
   --attack-bg:#51352f;--attack-ink:#ffd0c3;--attack-line:#ba6957;
   --defense-bg:#284654;--defense-ink:#e0f4ff;--defense-line:#679db4;
+  --defense-upgrade-bg:#91c8f5;--defense-upgrade-ink:#102c42;--defense-upgrade-line:#b1d9fa;
   --synergy-bg:#324d3a;--synergy-ink:#dcf8df;--synergy-line:#7aa989;
   --hit-bg:#65372e;--history-bg:#4a4029;--history-ink:#f3dfaa;--history-line:#a48e59;
   --match:var(--gold);--subtle:#ffffff30;
@@ -45,6 +46,7 @@
   --grid-bg:#33332208;--grid-line:#746f5b45;--grid-ink:#625b4a;
   --attack-bg:#e4c2b1;--attack-ink:#681e17;--attack-line:#ae6d58;
   --defense-bg:#c3d9e6;--defense-ink:#164760;--defense-line:#6b95a7;
+  --defense-upgrade-bg:#1d638e;--defense-upgrade-ink:#fff;--defense-upgrade-line:#174c74;
   --synergy-bg:#d1e3c7;--synergy-ink:#1c542f;--synergy-line:#7a9d76;
   --hit-bg:#e6c0b3;--history-bg:#e5d3ab;--history-ink:#513808;--history-line:#a48e59;
   --match:#8b6522;--subtle:#8e887b66;
@@ -657,9 +659,9 @@ html[data-layout="portrait"] #dialog .service-card-collection .ability{padding:.
 html[data-layout="portrait"] .guided-lesson{font-size:.86rem;scroll-margin-top:5rem}
 html[data-layout="portrait"] .guided-controls button{min-height:44px}
 
-/* Upgrade preview: gold is distinct from the existing attack, defense and
-   synergy colors. The usual grid and its current values do not change until
-   the player hovers the upgrade control or toggles the local preview. */
+/* Upgrade preview: defense and armor retain their blue meaning, with a
+   contrasting shade for the changed value. Other changes use gold. Current
+   values stay visible until hover or an explicit preview toggle. */
 .ability .upgrade-preview-trigger{display:block;width:100%;min-height:0;text-align:left;background:none;color:var(--gold);border:0;border-radius:3px;padding:.15rem 0;font:inherit;font-weight:650;text-decoration:underline dotted;text-underline-offset:2px;overflow-wrap:anywhere}
 .ability .upgrade-preview-trigger:hover:not(:disabled){background:var(--wash-hover);transform:none}
 .ability .upgrade-preview-trigger[aria-pressed="true"]{text-decoration:underline;color:var(--ink)}
@@ -667,6 +669,8 @@ html[data-layout="portrait"] .guided-controls button{min-height:44px}
 .ability .upgrade-after{display:var(--upgrade-after,none);font-weight:800}
 .ability .upgrade-change{outline:var(--upgrade-outline,none);outline-offset:-2px}
 .ability .upgrade-change .upgrade-after{color:var(--button-ink);background:var(--gold-fill);border-radius:2px;padding:0 .12em}
+.ability .upgrade-change.upgrade-def{outline-color:var(--defense-upgrade-line)}
+.ability .upgrade-change.upgrade-def .upgrade-after{color:var(--defense-upgrade-ink);background:var(--defense-upgrade-bg)}
 .ability .cell.upgrade-change .upgrade-after{width:100%;height:100%;display:var(--upgrade-after-cell,none);justify-content:center;align-items:center;line-height:1}
 .ability .cell.upgrade-change .upgrade-after u{display:inline;text-underline-offset:2px}
 .ability .mechanic.upgrade-change,.ability .base-cost.upgrade-change{outline-offset:1px;border-radius:2px}
@@ -732,8 +736,6 @@ button.stat.stat-nav small{text-decoration:underline;text-underline-offset:.15em
 .fixed-reward-preview .reward-comparison-pane .ability{width:100%;max-width:none;margin:0;flex:1}
 .reward-comparison-pane .gear-grids>.grid-unit{flex:1 1 0;min-width:0}
 .reward-comparison-pane .grid-label{white-space:normal;overflow-wrap:anywhere}
-.reward-empty-slot{flex:1;display:grid;place-items:center;border-style:dashed;box-shadow:none}
-.reward-empty-slot p{margin:0}
 .chapter-stat[title],.progress-stat[title]{cursor:help}
 @media(max-width:600px){
   #dialog.reward-comparison-dialog[open]{width:calc(100vw - 16px);max-width:calc(100vw - 16px);padding:.6rem}

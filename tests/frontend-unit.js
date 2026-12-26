@@ -581,7 +581,7 @@ async function testEncounterCompletion(){
     assert.doesNotMatch(dialogContent.innerHTML,/data-action=/);
     assert.equal(JSON.stringify(t.getState()),beforePreview);
     assert.match(dialogContent.innerHTML,/Offered equipment/);
-    assert.match(dialogContent.innerHTML,/Currently equipped/);
+    assert.match(dialogContent.innerHTML,/Currently worn in that slot/);
     assert.match(dialogContent.innerHTML,/Already owned/);
     assert.equal((dialogContent.innerHTML.match(/<h3>Breathing Vest<\/h3>/g)||[]).length,2);
     // Compare against the actual refined copy in the matching slot, never
@@ -593,7 +593,7 @@ async function testEncounterCompletion(){
     t.set(c,wearing);
     const beforeWearing=JSON.stringify(wearing);
     previewGear();
-    const [offered,current]=dialogContent.innerHTML.split('<h4>Currently equipped</h4>');
+    const [offered,current]=dialogContent.innerHTML.split('<h4>Currently worn in that slot</h4>');
     assert.match(offered,/<h3>Breathing Vest<\/h3>/);
     assert.doesNotMatch(offered,/Comparison Vest|Already owned|Middle center: 4/);
     assert.match(current,/<h3>Comparison Vest \+<\/h3>/);
@@ -603,12 +603,12 @@ async function testEncounterCompletion(){
     assert.equal(c.items.comparison_vest.armor[4],3);
     t.set(c,{...wearing,equipped:{boots:'boots'}});
     previewGear();
-    assert.match(dialogContent.innerHTML,/Currently equipped<\/h4>[^]*Empty slot/);
-    assert.doesNotMatch(dialogContent.innerHTML,/Comparison Vest|Test Boots/);
+    assert.match(dialogContent.innerHTML,/<h3>Breathing Vest<\/h3>/);
+    assert.doesNotMatch(dialogContent.innerHTML,/Currently worn in that slot|reward-comparison|Empty slot|Comparison Vest|Test Boots/);
     t.set(c,null);
     previewGear();
     assert.match(dialogContent.innerHTML,/<h3>Breathing Vest<\/h3>/);
-    assert.doesNotMatch(dialogContent.innerHTML,/Currently equipped|reward-comparison|Empty slot/);
+    assert.doesNotMatch(dialogContent.innerHTML,/Currently worn in that slot|reward-comparison|Empty slot/);
     t.set(c,previousState);
     delete c.items.comparison_vest;
     nav('equipment-catalog');
@@ -903,6 +903,9 @@ function testThemes(){
     assert.match(css,/\.item-art,\.encounter-art\{[^}]*filter:var\(--art-filter\)/);
     assert.match(css,/\.road\{background:var\(--card-surface\)/);
     assert.match(css,/\.ability\{[^}]*background:var\(--card-surface\)/);
+    // Upgraded defense and armor values retain their semantic blue palette.
+    assert.match(css,/\.ability \.upgrade-change\.upgrade-def\s*\{outline-color:var\(--defense-upgrade-line\)\}/);
+    assert.match(css,/\.ability \.upgrade-change\.upgrade-def \.upgrade-after\s*\{color:var\(--defense-upgrade-ink\);background:var\(--defense-upgrade-bg\)\}/);
     // Check the foreground and composited grid colors against the darkest
     // parchment endpoint and the actual dark card surface.
     const tokens=rule=>Object.fromEntries([...rule.matchAll(/(--[\w-]+):([^;\n}]+)/g)].map(m=>[m[1],m[2].trim()]));
@@ -928,7 +931,7 @@ function testThemes(){
         }
         for(const [fg,bg] of [
             ['grid-ink','grid-bg'],['attack-ink','attack-bg'],['attack-ink','hit-bg'],
-            ['defense-ink','defense-bg'],['synergy-ink','synergy-bg'],['history-ink','history-bg'],
+            ['defense-ink','defense-bg'],['defense-upgrade-ink','defense-upgrade-bg'],['synergy-ink','synergy-bg'],['history-ink','history-bg'],
             ['grid-ink','art-grid-bg'],['attack-ink','art-attack-bg'],
             ['defense-ink','art-defense-bg'],['synergy-ink','art-synergy-bg'],
             ['button-ink','gold-fill'],['button-ink','gold-hover'],
@@ -941,7 +944,7 @@ function testThemes(){
         // background underneath the card. Increase the contrast floor to 6:1.
         for(const [fg,bg] of [
             ['attack-ink','attack-bg'],['attack-ink','hit-bg'],
-            ['defense-ink','defense-bg'],['synergy-ink','synergy-bg'],
+            ['defense-ink','defense-bg'],['defense-upgrade-ink','defense-upgrade-bg'],['synergy-ink','synergy-bg'],
             ['history-ink','history-bg'],['attack-ink','art-attack-bg'],
             ['defense-ink','art-defense-bg'],['synergy-ink','art-synergy-bg']
         ]){

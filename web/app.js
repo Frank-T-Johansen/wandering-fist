@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.51 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.52 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -399,19 +399,18 @@ function fixedRewardPreviews(fx){
   if(!fixed.length)return '';
   return `<div class="reward-previews">${fixed.map(([kind,id])=>action(kind==='learn_named'?'Preview technique':'Preview equipment','preview_reward',kind==='learn_named'?{ability:id}:{item:id},false,'reward-preview')).join('')}</div>`;
 }
-function equipmentRewardComparison(i){
-  const equipped=item(state?.equipped?.[i.slot]);
-  const worn=equipped?.slot===i.slot?equipped:null;
+function equipmentRewardComparison(i,worn){
   // The reward is the catalogue's base item; the worn copy has its actual upgrade.
   const owned=arr(state?.inventory).includes(i.id);
-  return `<div class="reward-comparison"><section class="reward-comparison-pane"><h4>Offered equipment</h4>${renderItemCard(i,owned?'<p class="muted">Already owned</p>':'')}</section><section class="reward-comparison-pane"><h4>Currently equipped</h4>${worn?itemCard(worn):'<div class="panel reward-empty-slot"><p class="muted">Empty slot</p></div>'}</section></div>`;
+  return `<div class="reward-comparison"><section class="reward-comparison-pane"><h4>Offered equipment</h4>${renderItemCard(i,owned?'<p class="muted">Already owned</p>':'')}</section><section class="reward-comparison-pane"><h4>Currently worn in that slot</h4>${itemCard(worn)}</section></div>`;
 }
 function previewReward({ability:id,item:gearId}){
   const a=id&&catalog?.abilities?.[id],i=gearId&&item(gearId);
   if(!a&&!i)return;
-  const compare=!!(!a&&i&&state);
+  const worn=!a&&i?item(state?.equipped?.[i.slot]):null;
+  const compare=!!(worn&&worn.slot===i.slot);
   dlg.classList?.toggle('reward-comparison-dialog',compare);
-  dc.innerHTML=`<div class="fixed-reward-preview"><h3>Reward preview</h3>${a?cardHTML(a):compare?equipmentRewardComparison(i):renderItemCard(i)}</div>`;
+  dc.innerHTML=`<div class="fixed-reward-preview"><h3>Reward preview</h3>${a?cardHTML(a):compare?equipmentRewardComparison(i,worn):renderItemCard(i)}</div>`;
   localize(dc);prepareTouchHints();dlg.showModal();
 }
 function roadOption(e,which,reference=false){

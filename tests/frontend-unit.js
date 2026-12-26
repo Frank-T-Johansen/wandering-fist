@@ -1239,7 +1239,78 @@ console.log('Mock DOM mouse, touch, focus, dismissal and immutable cost checks p
 }
 console.log('All eight upgrade previews, unchanged actual values, already upgraded copies and local touch toggle passed.');
 
-testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+// Reported save at revision 99: round one ended successfully, but the
+// player reported being unable to proceed. Test both the preceding render
+// and the exact sanitized round-two state, using the real card catalogue.
+async function testReportedSoftlock(){
+    const {catalog,roundOne,roundTwo}=require('./softlock-fixtures').fixture();
+    const response=body=>({ok:true,status:200,json:async()=>body});
+    const savedFetch=ctx.fetch;
+    const calls=[];
+    const assertRoundTwo=()=>{
+        assert.equal(t.getState().revision,99);
+        assert.equal(t.getState().combat.player.energy,3);
+        const html=appElement.innerHTML;
+        assert.doesNotMatch(html,/undefined|NaN/);
+        for(const card of roundTwo.combat.hand)assert.match(html,new RegExp('data-action="play" data-card="'+card.id+'" >'));
+        assert.match(html,/data-action="end_round"  >/);
+        assert.equal(errorElement.hidden,true);
+    };
+    try{
+        vm.runInContext("view='game';rememberJourneySlot(false);",ctx);
+        t.set(catalog,roundOne);t.render();
+        assert.match(appElement.innerHTML,/data-action="end_round"  >/);
+        assert.deepEqual([...t.missingCatalogReferences(roundTwo,catalog)],[]);
+        ctx.fetch=async(url,opts)=>{
+            calls.push(url);assert.equal(url,'/api/action');
+            assert.deepEqual(JSON.parse(opts.body),{type:'end_round',revision:98});
+            return response(roundTwo);
+        };
+        await t.send('end_round');assertRoundTwo();
+        assert.deepEqual(calls,['/api/action']);
+        // Simulate a lost response to a POST that was already committed.
+        // The same action must not be replayed; a GET retrieves revision 99.
+        t.set(catalog,roundOne);t.render();calls.length=0;
+        ctx.AbortController=AbortController;
+        ctx.setTimeout=(fn,ms)=>{assert.equal(ms,20000);return setTimeout(fn,1);};
+        ctx.clearTimeout=clearTimeout;
+        ctx.fetch=async(url,opts)=>{
+            calls.push(url);
+            if(url==='/api/action'){
+                // Headers arrived, but the response body stalled.
+                return {ok:true,status:200,json:()=>new Promise((resolve,reject)=>{
+                    opts.signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});
+                })};
+            }
+            return response(url==='/api/catalog'?catalog:roundTwo);
+        };
+        await t.send('end_round');
+        assert.match(appElement.innerHTML,/Reload saved journey/);
+        assert.match(errorElement.textContent,/result of your action could not be received/);
+        assert.equal(vm.runInContext('busy',ctx),false);
+        await t.send('end_round');assert.deepEqual(calls,['/api/action']);
+        await t.loadGame();assertRoundTwo();
+        assert.deepEqual(calls,['/api/action','/api/state','/api/catalog']);
+        // The next card action uses the saved revision, not the previous one.
+        const after=structuredClone(roundTwo);
+        after.revision=100;after.combat.hand.shift();
+        after.combat.player.energy=2;
+        ctx.fetch=async(url,opts)=>{
+            assert.equal(url,'/api/action');
+            assert.deepEqual(JSON.parse(opts.body),{type:'play',revision:99,card:2});
+            return response(after);
+        };
+        await t.send('play',{card:2});
+        assert.equal(t.getState().revision,100);
+        assert.equal(errorElement.hidden,true);
+    }finally{
+        delete ctx.AbortController;delete ctx.setTimeout;delete ctx.clearTimeout;
+        ctx.fetch=savedFetch;t.set(c,s);
+    }
+    console.log('Reported Proud Apprentice save renders six playable cards; stalled response recovers via GET without replaying the POST.');
+}
+
+testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(testReportedSoftlock).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
 
 // The first nonempty symbol, not merely the rendered grid, gates its tutorial.
 assert.doesNotMatch(t.grid('Immediate',{help:'immediate'}),/data-grid-active/);

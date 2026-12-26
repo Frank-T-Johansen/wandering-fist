@@ -55,6 +55,7 @@
       - gear_test.go
       - engine_test.go
       - server_test.go
+      - tests/fixtures/proud_apprentice_softlock.json
       - data/ability.csv
       - data/travel.csv
       - data/item.csv
@@ -217,6 +218,8 @@
         - "{{ wf_root }}"
         - "{{ wf_root }}/src"
         - "{{ wf_root }}/src/data"
+        - "{{ wf_root }}/src/tests"
+        - "{{ wf_root }}/src/tests/fixtures"
         - "{{ wf_root }}/src/web"
         - "{{ wf_root }}/src/web/music"
 

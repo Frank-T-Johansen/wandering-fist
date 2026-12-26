@@ -918,3 +918,25 @@ and allow learners to restart the tutorial; do not invalidate ranked saves.
   Reload and confirm the tutorial combat resumes. Return to a regular journey,
   then reopen the tutorial and confirm the combat remains saved. This verifies
   the actual Nginx forwarding, which a direct Go HTTP test cannot exercise.
+
+
+## v0.4.41 — combat soft-lock recovery
+
+A reported Proud Apprentice practice fight reached round two (revision 99)
+successfully in the audit log. The fixture omits all session and audit
+identifiers; never import it into a live player's save directory.
+
+- `node tests/frontend-unit.js` renders the reconstructed round-one view
+  and reported round-two save with real catalogue values, checks six enabled
+  Play buttons, simulates a stalled response body, and verifies recovery by
+  GET, without replaying the POST. The original freeze was not reproduced.
+- `node tests/tutorial-unit.js` simulates scroll and modal-opening exceptions
+  and a native dialog closing unexpectedly; the action lock must clear.
+- `go test -run TestReportedProudApprenticeSave -count=1` loads the sanitized
+  fixture via the real save loader, plays and undoes a card, then resolves the
+  fight and continues travelling. Ansible copies this fixture before running
+  the regular Go test gate.
+- Optional `node tests/tutorial-browser.js` exercises the reported round
+  transition, reload and next Play click in desktop and portrait layouts.
+  Go and real Chromium were unavailable in the patch environment: run these
+  checks on a suitable machine, and deploy to the test listener first.

@@ -30,7 +30,7 @@ const document={
 };
 const ctx=vm.createContext({document,console});
 vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
-globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,placeTutorial,readTutorialCookie,
+globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,clearClosedTutorial,placeTutorial,readTutorialCookie,
    setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
    setView(v){view=v;},getView(){return view;},getState(){return state;},
    setGear(phase,inventory,equipped,combat=null){catalog={items:{old:{id:'old',slot:'boots'},newer:{id:'newer',slot:'boots'},helmet:{id:'helmet',slot:'helmet'}}};state={phase,inventory,equipped,combat};},
@@ -175,3 +175,25 @@ vm.runInContext('tutorialProgress.skipped=true;saveTutorialProgress();setupLangu
 assert.match(lastWrite,/^wf_tutorial_test=v1.skip;/);
 assert.match(document.title,/Test instance/);
 console.log('Test instance uses independent tutorial cookie and visible environment title.');
+
+// A failed scroll/modal setup or browser-driven close must not leave an
+// invisible tutorial action lock. Failed topics are not recorded as seen.
+document.documentElement={dataset:{layout:'standard'}};
+cookie='';t.setPhase('combat');see('enemy');
+const scroll=enemyTarget.scrollIntoView;
+enemyTarget.scrollIntoView=()=>{throw Error('simulated scroll failure');};
+t.resetTutorial();active(undefined);
+assert(!t.readTutorialCookie().seen.has('enemy'));
+t.maybeTutorial();active(undefined);
+enemyTarget.scrollIntoView=scroll;
+const show=modal.showModal;
+modal.showModal=()=>{throw Error('simulated modal failure');};
+t.resetTutorial();active(undefined);
+assert(!t.readTutorialCookie().seen.has('enemy'));
+modal.showModal=show;
+t.resetTutorial();active('enemy');
+modal.close();t.clearClosedTutorial();active(undefined);
+assert(!t.readTutorialCookie().seen.has('enemy'));
+t.maybeTutorial();active(undefined);
+t.resetTutorial();active('enemy');ok('enemy');
+console.log('Failed tutorial setup and unexpected native close release the action lock; reset retries the hint.');

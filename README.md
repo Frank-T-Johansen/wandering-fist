@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.29
+# The Wandering Fist — browser prototype v0.4.41
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 163 ability designs, 116 encounters and 27 equipment designs, including seven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -636,3 +636,14 @@ The standard production command and combat/ranking rules are unchanged.
 - Fix the test HTTPS proxy to forward the guided tutorial save cookie as well as the regular test save cookie. Both production save cookies remain excluded. Existing tutorial saves resume without being reset.
 - Add regression coverage for the test proxy's complete cookie allowlist and starting the tutorial's first practice bout with a new browser session.
 - No game, save-format or ranking rules change.
+
+
+### v0.4.41 — combat recovery and reported-save regression
+
+- A failed contextual tutorial popup releases its temporary action lock.
+- API requests time out after 20 seconds instead of leaving controls blocked
+  indefinitely. An uncertain action response offers a read-only reload of the
+  saved journey, never an automatic repeat of the previous action.
+- The sanitized Proud Apprentice round-two save is now a regression fixture.
+  The original failure was not reproduced by offline rendering tests.
+- No changes to combat, scoring, save format or ranked eligibility.

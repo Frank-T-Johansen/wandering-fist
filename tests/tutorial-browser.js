@@ -20,7 +20,7 @@ const turn={energy:3,attack:zero(),defense:zero(),armor:gear.armor,immediate:0,p
 const combat={...travel,phase:'combat',revision:2,encounter:'watch',roads:[],combat:{encounter:'watch',fightType:'duel',round:1,enemyVitality:14,maxEnergy:5,regenEnergy:3,handSize:6,armor:gear.armor,player:turn,enemy:{...turn,attack:strike.attack,armor:zero()},hand:deck,stances:[],drawCount:3,discardCount:1,drawContents:[{ability:'guard',upgraded:false,count:2},{ability:'punch',upgraded:true,count:1}],discardContents:[{ability:'punch',upgraded:false,count:1}]}};
 const reward={...travel,phase:'reward',encounter:'watch',roads:[],revision:3,reward:{kind:'learn',offers:['punch','stance']}};
 const root=path.join(__dirname,'../web');
-let state=null,posts=[],beforeGuard=null;
+let state=null,posts=[],beforeGuard=null,softlock=null;
 const server=http.createServer(async(req,res)=>{
     // The same CSP as the Go server, to catch blocked styles or scripts.
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
@@ -30,7 +30,14 @@ const server=http.createServer(async(req,res)=>{
         if(pathname==='/api/action'){
             let raw='';for await(const chunk of req)raw+=chunk;
             const a=JSON.parse(raw);posts.push(a);
-            if(a.type==='new')state=travel;
+            if(softlock){
+                if(a.type==='end_round'&&a.revision===98)state=structuredClone(softlock.roundTwo);
+                else if(a.type==='play'&&a.revision===99&&a.card===2){
+                    const f=state.combat,p=f.player,card=f.hand.find(c=>c.id===2),ability=softlock.catalog.abilities[card.ability];
+                    state={...state,revision:100,combat:{...f,hand:f.hand.filter(c=>c.id!==2),player:{...p,energy:2,defense:ability.defense,immediate:ability.next,history:ability.next,played:[{card,cost:1}]}}};
+                }else {res.writeHead(400);res.end(JSON.stringify({error:'Unexpected reported-save mock POST'}));return;}
+            }
+            else if(a.type==='new')state=travel;
             else if(a.type==='encounter')state=combat;
             else if(a.type==='end_round')state=reward;
             else if(a.type==='shop'&&a.choice==='item'&&a.item==='spare_boots'){
@@ -44,7 +51,7 @@ const server=http.createServer(async(req,res)=>{
             }else if(a.type==='undo'&&beforeGuard){state={...beforeGuard,revision:state.revision+1};beforeGuard=null;}
             else {res.writeHead(400);res.end(JSON.stringify({error:'Unexpected mock POST: '+raw}));return;}
         }
-        res.end(JSON.stringify(pathname==='/api/catalog'?catalog:pathname==='/api/scores'?[]:state));return;
+        res.end(JSON.stringify(pathname==='/api/catalog'?(softlock?.catalog||catalog):pathname==='/api/scores'?[]:state));return;
     }
     const name=pathname==='/'?'index.html':pathname.slice(1), file=path.join(root,name);
     if(!file.startsWith(root+'/')||!fs.existsSync(file)){res.writeHead(404);res.end();return;}
@@ -486,6 +493,30 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await learner.locator('[data-grid-help="history"]').count(),1);
         assert.equal(await lModal.isVisible(),false);
         await learning.close();
+        // Reported round-two save: actual DOM rendering and button presses
+        // in both layouts, using a real catalogue and a local mock API.
+        softlock=require('./softlock-fixtures').fixture();
+        for(const viewport of [{width:1440,height:850},{width:390,height:844}]){
+            state=structuredClone(softlock.roundOne);
+            const saved=await browser.newContext({locale:'en-US',viewport,hasTouch:viewport.width<500,isMobile:viewport.width<500});
+            try{
+                await saved.addCookies([{name:'wf_tutorial',value:'v1.skip',url}]);
+                const player=await saved.newPage();player.on('pageerror',e=>errors.push(e.message));
+                const before=posts.length;
+                await player.goto(url);
+                await player.locator('[data-action="resume_journey"]').click();
+                await player.locator('[data-action="end_round"]').click();
+                const legal=player.locator('.hand [data-action="play"]:enabled');
+                await player.waitForFunction(()=>document.querySelectorAll('.hand [data-action="play"]:enabled').length===6);
+                assert.equal(await legal.count(),6);
+                await player.reload();
+                await player.locator('[data-action="resume_journey"]').click();
+                await player.locator('[data-action="play"][data-card="2"]').click();
+                await player.waitForFunction(()=>!document.querySelector('.hand [data-action="play"][data-card="2"]'));
+                assert.deepEqual(posts.slice(before),[{type:'end_round',revision:98},{type:'play',revision:99,card:2}]);
+            }finally{await saved.close();}
+        }
+        softlock=null;
         assert.deepEqual(errors,[]);
         console.log('Tutorial browser tests passed: one-at-a-time, persisted acknowledgements, skip/reset, no extra game actions, native dialogs, responsive placement, blocked cookies and CSP.');
     }finally{await browser.close();}

@@ -1,0 +1,446 @@
+{
+  "rulesVersion": 2,
+  "entryPoints": [
+    2
+  ],
+  "stats": {
+    "wins": 0,
+    "draws": 0,
+    "losses": 0,
+    "surrenders": 0,
+    "damageDealt": 0,
+    "damageReceived": 0,
+    "energySaved": 0,
+    "armorPrevented": 0,
+    "highestFace": 4,
+    "goldEarned": 0,
+    "goldSpent": 0,
+    "techniques": {
+      "jump": 1
+    }
+  },
+  "mode": "ranked",
+  "version": 2,
+  "revision": 99,
+  "seed": 0,
+  "randomCounter": 8,
+  "phase": "combat",
+  "chapter": 1,
+  "step": 1,
+  "gold": 12,
+  "face": 4,
+  "vitality": 20,
+  "maxVitality": 20,
+  "score": 2,
+  "nextId": 13,
+  "deck": [
+    {
+      "id": 1,
+      "ability": "left_gate_guard",
+      "upgraded": false
+    },
+    {
+      "id": 2,
+      "ability": "right_gate_guard",
+      "upgraded": false
+    },
+    {
+      "id": 3,
+      "ability": "centerline_guard",
+      "upgraded": false
+    },
+    {
+      "id": 4,
+      "ability": "checking_palm",
+      "upgraded": false
+    },
+    {
+      "id": 5,
+      "ability": "left_cross_punch",
+      "upgraded": false
+    },
+    {
+      "id": 6,
+      "ability": "right_cross_punch",
+      "upgraded": false
+    },
+    {
+      "id": 7,
+      "ability": "low_block",
+      "upgraded": false
+    },
+    {
+      "id": 8,
+      "ability": "high_block",
+      "upgraded": false
+    },
+    {
+      "id": 9,
+      "ability": "high_chop",
+      "upgraded": false
+    },
+    {
+      "id": 10,
+      "ability": "wide_attack",
+      "upgraded": false
+    },
+    {
+      "id": 11,
+      "ability": "low_sweep",
+      "upgraded": false
+    },
+    {
+      "id": 12,
+      "ability": "jump",
+      "upgraded": false
+    },
+    {
+      "id": 13,
+      "ability": "basic_guard",
+      "upgraded": false
+    }
+  ],
+  "inventory": [],
+  "equipped": {},
+  "roads": null,
+  "travelPile": [
+    "ferry_queue_brawl",
+    "bridge_toll_bully",
+    "bandits_village",
+    "the_reed_boat",
+    "village_sparring_ring",
+    "tea_house_challenge",
+    "old_training_manual",
+    "bamboo_courtyard",
+    "the_wandering_performer",
+    "patrol_village",
+    "roadside_clinic",
+    "gift_springstep",
+    "roadside_cutpurse",
+    "gift_of_breath",
+    "bamboo_staff_student",
+    "dusty_road_boxer",
+    "gift_silk",
+    "a_quiet_dojo",
+    "an_overgrown_shrine",
+    "a_letter_of_introduction",
+    "stone_steps",
+    "the_unclaimed_purse",
+    "gift_pilgrim_boots",
+    "gift_of_focus",
+    "the_patient_fisherman",
+    "stone_bridge_challenger"
+  ],
+  "travelDiscard": [
+    "gift_meditation",
+    "temple_gate_spar"
+  ],
+  "commonPile": [
+    "the_traveling_merchant",
+    "hungry_pilgrims",
+    "gift_reed_weave",
+    "gift_woven_cap",
+    "roadside_sparrer",
+    "redemption_road",
+    "the_quiet_garden",
+    "wayside_robbers",
+    "travelling_armorer",
+    "a_pilgrim_s_lodge",
+    "broken_sandal",
+    "the_covered_bazaar",
+    "rice_harvest",
+    "market_day",
+    "the_physician_s_house",
+    "mountain_spring",
+    "gift_padded_vest"
+  ],
+  "commonDiscard": [
+    "the_flooded_ford",
+    "the_careful_scribe"
+  ],
+  "commonReady": true,
+  "chapterLength": 16,
+  "encounter": "the_proud_apprentice",
+  "combat": {
+    "fightType": "practice",
+    "blockedRows": 4,
+    "longestChain": 1,
+    "encounter": "the_proud_apprentice",
+    "round": 2,
+    "pattern": 1,
+    "enemyVitality": 13,
+    "startVitality": 20,
+    "startEnemyVitality": 13,
+    "draw": [
+      {
+        "id": 8,
+        "ability": "high_block",
+        "upgraded": false
+      }
+    ],
+    "hand": [
+      {
+        "id": 2,
+        "ability": "right_gate_guard",
+        "upgraded": false
+      },
+      {
+        "id": 5,
+        "ability": "left_cross_punch",
+        "upgraded": false
+      },
+      {
+        "id": 13,
+        "ability": "basic_guard",
+        "upgraded": false
+      },
+      {
+        "id": 11,
+        "ability": "low_sweep",
+        "upgraded": false
+      },
+      {
+        "id": 10,
+        "ability": "wide_attack",
+        "upgraded": false
+      },
+      {
+        "id": 7,
+        "ability": "low_block",
+        "upgraded": false
+      }
+    ],
+    "discard": [
+      {
+        "id": 12,
+        "ability": "jump",
+        "upgraded": false
+      },
+      {
+        "id": 6,
+        "ability": "right_cross_punch",
+        "upgraded": false
+      },
+      {
+        "id": 1,
+        "ability": "left_gate_guard",
+        "upgraded": false
+      },
+      {
+        "id": 3,
+        "ability": "centerline_guard",
+        "upgraded": false
+      },
+      {
+        "id": 9,
+        "ability": "high_chop",
+        "upgraded": false
+      },
+      {
+        "id": 4,
+        "ability": "checking_palm",
+        "upgraded": false
+      }
+    ],
+    "handSize": 6,
+    "maxEnergy": 4,
+    "regenEnergy": 3,
+    "roundStartEnergy": 3,
+    "armor": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "wornArmor": 0,
+    "renewingArmor": 0,
+    "openingSynergy": 0,
+    "player": {
+      "energy": 3,
+      "attack": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "armor": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "defense": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "immediate": 0,
+      "persistent": 0,
+      "history": 0,
+      "played": []
+    },
+    "enemy": {
+      "energy": 0,
+      "attack": [
+        0,
+        4,
+        0,
+        0,
+        5,
+        0,
+        0,
+        0,
+        0
+      ],
+      "armor": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "defense": [
+        0,
+        0,
+        0,
+        3,
+        2,
+        3,
+        0,
+        0,
+        0
+      ],
+      "immediate": 16,
+      "persistent": 0,
+      "history": 146,
+      "played": [
+        {
+          "card": {
+            "id": 0,
+            "ability": "straight_punch",
+            "upgraded": false
+          },
+          "cost": 2
+        },
+        {
+          "card": {
+            "id": 0,
+            "ability": "high_chop",
+            "upgraded": false
+          },
+          "cost": 1
+        },
+        {
+          "card": {
+            "id": 0,
+            "ability": "parry",
+            "upgraded": false
+          },
+          "cost": 2
+        }
+      ]
+    },
+    "last": {
+      "round": 1,
+      "toPlayer": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "toEnemy": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "playerDamage": 0,
+      "enemyDamage": 0,
+      "playerVitality": 20,
+      "enemyVitality": 13
+    }
+  },
+  "pending": [],
+  "log": [
+    {
+      "name": "The Compassionate Master",
+      "outcome": "Accept the humble lesson"
+    }
+  ],
+  "messages": [
+    "Your journey begins. Choose a road.",
+    "The Compassionate Master: Accept the humble lesson",
+    "Learned Basic Guard",
+    "Face +1",
+    "The Proud Apprentice: Accept the challenge",
+    "Round 1: dealt 0, received 0 damage."
+  ],
+  "encounterMessages": [
+    "The Proud Apprentice: Accept the challenge",
+    "Round 1: dealt 0, received 0 damage."
+  ],
+  "lastFight": {
+    "round": 1,
+    "toPlayer": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "toEnemy": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "playerDamage": 0,
+    "enemyDamage": 0,
+    "playerVitality": 20,
+    "enemyVitality": 13
+  }
+}

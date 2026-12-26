@@ -34,6 +34,11 @@ assert "ansible_distribution == 'Fedora'" not in https_tasks
 # Use a reserved example domain when rendering templates, not a real host.
 defaults = {**defaults, "wf_https_domain": "game.example.org"}
 assert {"web/favicon.ico", "web/apple-touch-icon.png"}.issubset(defaults["wf_source_files"])
+fixture = "tests/fixtures/proud_apprentice_softlock.json"
+assert fixture in defaults["wf_source_files"] and (root / fixture).is_file()
+assert any("{{ wf_root }}/src/tests/fixtures" in t.get("loop", [])
+           for t in play["tasks"] if isinstance(t.get("loop"), list))
+
 assert defaults["wf_listen_host"] == "127.0.0.1"
 assert defaults["wf_https"] is True
 assert defaults["wf_allow_remote_http"] is False

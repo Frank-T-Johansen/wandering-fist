@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"math/rand"
+	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -1289,5 +1290,60 @@ func TestThemedTechniqueRewards(t *testing.T) {
 	s.Reward=&Reward{Kind:"learn",Offers:[]string{"hammer_fist"},Count:1}
 	if err:=c.reward(s,Action{Ability:"hammer_fist"});err!=nil {
 		t.Fatal("old offered reward rejected",err)
+	}
+}
+
+// Regression from a player report, with all session identifiers removed.
+// Exercise the real save loader and the engine from the exact saved round.
+func TestReportedProudApprenticeSave(t *testing.T) {
+	c := testCatalog(t)
+	data, err := os.ReadFile("tests/fixtures/proud_apprentice_softlock.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{catalog: c, dir: t.TempDir()}
+	id := strings.Repeat("b", 64) // synthetic, never a live session
+	if err := os.WriteFile(server.dir+"/"+id+".json", data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	run, err := server.read(id)
+	if err != nil || run == nil {
+		t.Fatalf("read reported save: %v", err)
+	}
+	f := run.Combat
+	if run.Revision != 99 || run.Phase != "combat" || f == nil || f.Round != 2 || f.Player.Energy != 3 || len(f.Hand) != 6 {
+		t.Fatal("unexpected loaded round")
+	}
+	action := func(a Action) {
+		t.Helper()
+		if err := c.act(run, a); err != nil {
+			t.Fatalf("%+v: %v", a, err)
+		}
+	}
+	hand := append([]Card(nil), f.Hand...)
+	action(Action{Type: "play", Card: 2})
+	if f.Player.Energy != 2 || len(f.Hand) != 5 {
+		t.Fatal("legal second-round card did not play")
+	}
+	action(Action{Type: "undo"})
+	if !reflect.DeepEqual(f.Hand, hand) || f.Player.Energy != 3 {
+		t.Fatal("undo did not restore the reported hand")
+	}
+	action(Action{Type: "end_round"})
+	if run.Phase != "combat" || run.Combat.Round != 3 || len(run.Combat.Hand) != 6 {
+		t.Fatal("could not advance past the reported round")
+	}
+	for i := 0; i < 4 && run.Phase == "combat"; i++ {
+		action(Action{Type: "end_round"})
+	}
+	for i := 0; i < 4 && run.Phase == "reward"; i++ {
+		action(Action{Type: "reward", Choice: "skip"})
+	}
+	if run.Phase != "aftermath" {
+		t.Fatalf("could not resolve reported encounter: %s", run.Phase)
+	}
+	action(Action{Type: "continue"})
+	if run.Phase != "travel" || run.Step != 2 || run.Vitality <= 0 {
+		t.Fatal("could not continue the journey")
 	}
 }

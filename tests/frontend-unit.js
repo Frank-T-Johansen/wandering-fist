@@ -11,7 +11,7 @@ const appElement={innerHTML:'',querySelector(){return null;}}, statsElement={}, 
 const elements={'#app':appElement,'#stats':statsElement,'#error':errorElement,'#dialog-content':dialogContent,'#dialog':dialog};
 const storage=new Map();
 const ctx = vm.createContext({ localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}, document: {querySelector(selector){return elements[selector]||{};},querySelectorAll(){return [];},body:{classList:{add(){},remove(){},toggle(){}}},addEventListener(type,fn){listeners[type]=fn;}}, console });
-vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,synergyPreview,pileEntries,pileHTML,grid,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,synergyZoneMatches,deckCombatTotals,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics};', ctx);
+vm.runInContext(source.slice(0, end) + '\n globalThis.test={set(c,s,version=""){catalog=c;state=s;catalogVersion=version;recovering=false;},getState(){return state;},loadGame,missingCatalogReferences,travel,combat,cardHTML,actual,cost,synergyPreview,pileEntries,pileHTML,grid,effectiveAttack,effectiveDefense,roadAvailable,equipment,shop,itemCard,render,send,synergyCounts,synergyZoneMatches,deckCombatTotals,collection,effects,finished,intro,stats,openScores,leaderboard,mercy,roadCard,journeyStatistics,timeline};', ctx);
 const t = ctx.test, zero = () => Array(9).fill(0);
 assert.equal(vm.runInContext("view",ctx),"home");
 vm.runInContext("view='game';",ctx);
@@ -594,7 +594,7 @@ async function testEncounterCompletion(){
     await new Promise(setImmediate);
     assert.equal(errorElement.hidden,true,errorElement.textContent);
     assert.match(appElement.innerHTML,/Encounter 2 of 16/);
-    assert.match(statsElement.innerHTML,/1\/49/);
+    assert.match(statsElement.innerHTML,/<small>Progress<\/small><strong>2\/49/);
     assert.equal(calls,2);
     // About is the rightmost navigation tab, accessible without modifying a save.
     const index=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
@@ -1077,16 +1077,45 @@ async function testScoreAndVitalityUI(){
     assert.match(statsElement.innerHTML,/<button[^>]*class="stat stat-nav" data-view="deck"[^>]*title="Open my deck"/);
     assert.match(statsElement.innerHTML,/title="Victory points"/);
     assert.match(statsElement.innerHTML,/class="stat chapter-stat" title="This shows which chapter of the story you are in now\."><small>Chapter<\/small><strong>Final/);
-    assert.match(statsElement.innerHTML,/class="stat progress-stat" title="Completed encounters; advances when you continue\."><small>Progress<\/small><strong>49\/49/);
+    assert.match(statsElement.innerHTML,/class="stat progress-stat" title="Current encounter out of the total; advances when you continue\."><small>Progress<\/small><strong>49\/49/);
     t.set(c,{...final,chapter:3,step:0,phase:'travel',outcome:''});
     t.stats();
     assert.match(statsElement.innerHTML,/<small>Chapter<\/small><strong>3 · Adept/);
-    assert.match(statsElement.innerHTML,/<small>Progress<\/small><strong>32\/49/);
+    assert.match(statsElement.innerHTML,/<small>Progress<\/small><strong>33\/49/);
     t.set(c,{...final,chapter:4,step:0,phase:'travel',outcome:''});
     t.stats();
     assert.match(statsElement.innerHTML,/<small>Chapter<\/small><strong>Final/);
-    assert.match(statsElement.innerHTML,/<small>Progress<\/small><strong>48\/49/);
+    assert.match(statsElement.innerHTML,/<small>Progress<\/small><strong>49\/49/);
+    assert.equal((t.timeline().match(/class="done"/g)||[]).length,48);
+    assert.match(t.timeline(),/class="current" title="Encounter 49"/);
+    assert.match(t.timeline(),/aria-label="Journey progress 48 of 49"/);
+    for(const [chapter,step,phase,expected] of [
+        [1,0,'travel',1],[1,15,'aftermath',16],[2,0,'travel',17],
+        [2,15,'shop',32],[3,0,'travel',33],[3,15,'combat',48],
+        [4,0,'travel',49],[4,0,'combat',49],[4,0,'aftermath',49],[4,1,'finished',49]
+    ]){
+        t.set(c,{...final,chapter,step,phase,outcome:phase==='finished'?'Victory':''});
+        t.stats();
+        assert.ok(statsElement.innerHTML.includes('<small>Progress</small><strong>'+expected+'/49</strong>'),phase+' '+chapter+' '+step);
+    }
     t.set(c,final);
+    assert.equal((t.timeline().match(/class="done"/g)||[]).length,49);
+    assert.doesNotMatch(t.timeline(),/class="current"/);
+    // Death is recorded in the log before the normal Continue/step increment.
+    t.set(c,{...final,chapter:3,step:7,outcome:'Death',log:Array.from({length:40},()=>({name:'Road',outcome:'Death'}))});
+    t.stats();
+    assert.match(statsElement.innerHTML,/<small>Progress<\/small><strong>40\/49/);
+    // Older four-encounter chapters retain their original total.
+    t.set(c,{...final,chapterLength:0,chapter:4,step:0,phase:'travel',outcome:''});
+    t.stats();
+    assert.match(statsElement.innerHTML,/<small>Progress<\/small><strong>13\/13/);
+    // Tutorial has a current lesson statistic and keeps completed-lesson progress.
+    t.set(c,{...final,mode:'tutorial',tutorialTotal:8,chapter:1,step:2,phase:'travel',outcome:''});
+    t.stats();
+    assert.match(statsElement.innerHTML,/<small>Lesson<\/small><strong>3\/8/);
+    assert.match(statsElement.innerHTML,/<small>Progress<\/small><strong>2\/8/);
+    t.set(c,final);
+    t.stats();
     assert.match(statsElement.innerHTML,/laurel\.webp/);
     assert.match(t.finished(),/153 victory points/);
     assert.match(t.finished(),/maxlength="3"/);

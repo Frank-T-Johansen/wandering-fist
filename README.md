@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.68
+# The Wandering Fist — browser prototype v0.4.69
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 122 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -797,3 +797,7 @@ The no-rare bonus requires an actual rare technique in the player’s deck. Othe
 ### v0.4.68 — stance encounters
 
 Three chapter-specific roads offer exclusively stances: the cave hermit (two common), the Still Water Master (uncommon and common), and the Bamboo Dancer duel (rare and uncommon). Learn one or decline both. The Nine Directions technique joins the Eight Trigrams themed pool via its precision tag. The chapter lengths, scoring rules version and existing saved journeys remain compatible.
+
+### v0.4.69 — current encounter progress
+
+The regular journey header now shows the current encounter rather than the number already completed: 1/49 at the beginning, 49/49 when the final challenge is offered. The timeline and journey log keep their existing completion semantics; a finished or fatal journey retains its actual last encounter number. The separate tutorial progress display is unchanged.

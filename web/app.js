@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.63','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.64','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -554,7 +554,7 @@ function reward(){let r=state.reward,e=encounter(state.encounter),desc={learn:r.
 function equipmentServices(sh){
   const owned=arr(state.inventory).map(item).filter(Boolean),used=arr(sh.used),stock=item(sh.item),special=sh.profile!=='roadside';
   if(!owned.length)return '';
-  return `<h2 class="combat-toolbar">Sell or improve equipment</h2><div class="collection">${owned.map(i=>{
+  return `<h2 class="combat-toolbar">${special?'Sell or improve equipment':'Sell equipment'}</h2><div class="collection">${owned.map(i=>{
     const equipped=state.equipped?.[i.slot]===i.id,value=Math.max(1,Math.floor(i.price/2)),tradePrice=stock?Math.max(0,price(stock.price)-value):0;
     const trade=stock&&!arr(state.inventory).includes(stock.id)&&!used.includes('item:'+stock.id)&&!used.includes('trade_item');
     const buttons=[action(`Sell · +${value} gold`,'gear_service_prompt',{choice:'sell',item:i.id},false,'secondary')];

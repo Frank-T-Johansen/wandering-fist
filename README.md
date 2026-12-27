@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.63
+# The Wandering Fist — browser prototype v0.4.64
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 119 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -777,3 +777,7 @@ Hollow Cuirass grants top-left opening synergy instead of middle centre. The equ
 ### v0.4.63 — cursed encounter costs
 
 Forbidden-site looting no longer requires minimum Face. It still deducts 2–3 Face, clamped at zero, and now costs 1 vitality, clamped at one. Respectful alternatives are unchanged. Scores and saved journeys remain compatible.
+
+### v0.4.64 — shop heading
+
+Roadside merchants label the equipment section Sell equipment. Town and capital merchants retain Sell or improve equipment. Selling and trading remain unchanged.

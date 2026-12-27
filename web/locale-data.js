@@ -309,6 +309,7 @@ Services|服务|サービス|서비스|Servicios|Dienstleistungen|Servizi|Tjenes
 Leave shop|离开商店|店を出る|상점 나가기|Salir de tienda|Laden verlassen|Lascia negozio|Forlat butikken|Quitter la boutique
 Techniques for sale|出售招式|販売中の技|판매 기술|Técnicas en venta|Techniken zum Verkauf|Tecniche in vendita|Teknikker til salgs|Techniques en vente
 Equipment for sale|出售装备|販売中の装備|판매 장비|Equipo en venta|Ausrüstung zum Verkauf|Equipaggiamento in vendita|Utstyr til salgs|Équipement en vente
+Sell equipment|出售装备|装備を売却|장비 판매|Vender equipo|Ausrüstung verkaufen|Vendi equipaggiamento|Selg utstyr|Vendre l’équipement
 Sell or improve equipment|出售或精进装备|装備を売却・強化|장비 판매 또는 강화|Vender o mejorar equipo|Ausrüstung verkaufen oder verbessern|Vendi o migliora equipaggiamento|Selg eller forbedre utstyr|Vendre ou améliorer l’équipement
 Exchange for a lesson|交换课程|指導と交換|수업으로 교환|Cambiar por una lección|Gegen Unterricht tauschen|Scambia per una lezione|Bytt mot en leksjon|Échanger contre une leçon
 Armor upgrade|护甲升级|防具強化|방어구 강화|Mejora de armadura|Rüstungsverbesserung|Miglioria armatura|Rustningsforbedring|Amélioration d’armure

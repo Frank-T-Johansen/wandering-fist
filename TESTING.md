@@ -1071,3 +1071,7 @@ Check the Hollow Cuirass opening synergy in the first combat round and its expir
 ## v0.4.63 — non-lethal encounter injury
 
 Go regressions test cursed-loot availability for every Face value and vitality of 1, 2 or 20, the Face and vitality floors, one random non-equipped cursed item, harmless respectful alternatives and no costs when the cursed pool is exhausted. Frontend and localization checks cover the injury preview and no minimum Face requirement.
+
+## v0.4.64 — shop headings
+
+Frontend checks distinguish roadside, town and capital equipment service headings while retaining selling and trading and the existing upgrade restrictions. The new label is translated in every supported language.

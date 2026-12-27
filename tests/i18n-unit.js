@@ -269,3 +269,11 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized non-lethal cursed encounter costs passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    assert.notEqual(t('Sell equipment'),'Sell equipment',code);
+    assert.notEqual(t('Sell equipment'),t('Sell or improve equipment'),code);
+}
+i18n.set('en');
+console.log('Localized roadside equipment heading passed.');

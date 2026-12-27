@@ -227,15 +227,16 @@ assert sum(int(i["max_vitality"]) > 0 for i in ordinary) == 5
 curse_roads = [r for r in encounters.values() if "cursed_item:1" in r["win_or_a_effects"].split(";")]
 assert {r["chapter"] for r in curse_roads} == {"1","2","3"} and len(curse_roads) == 3
 for r in curse_roads:
-    cost = int(r["option_a_min_face"])
-    assert cost in (2,3) and f"face:-{cost}" in r["win_or_a_effects"].split(";")
+    cost = {"plundered_grave": 2, "forsaken_shrine": 3, "forgotten_battlefield": 3}[r["id"]]
+    assert not r["option_a_min_face"] and not r["option_a_max_face"] and r["option_a_cost"] == "0"
+    assert r["win_or_a_effects"].split(";") == [f"face:-{cost}", "injury:1", "cursed_item:1"]
     assert r["kind"] == "event" and r["option_b_effects"] == "face:1"
     assert r["option_b_label"] and r["option_a_points"] == "1" and r["option_b_points"] == "2"
     assert not any(r[k] for k in ("option_b_min_face","option_b_max_face","option_b_max_gold","forced_min_face","forced_max_face","forced_min_gold"))
 assert all(not any(fx == "item:"+i for i in cursed) for r in encounters.values() for col in ("win_or_a_effects","loss_effects","option_b_effects") for fx in r[col].split(";"))
 assert mask(items["hollow_cuirass"]["opening_synergy"]) == {"TL"}
 assert {i["id"] for i in items.values() if "TL" in mask(i["opening_synergy"])} == {"hollow_cuirass"}
-print("Validated five cursed items and three reputation-costed encounter rewards.")
+print("Validated five cursed items and three non-lethal injury and reputation-costed encounter rewards.")
 
 # Reputation-triggered encounters include noncombat alternatives. These
 # requirements are independent of the existing inclusive forced bounds.

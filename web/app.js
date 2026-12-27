@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.62','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.63','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -409,7 +409,7 @@ function learnSummary(rarity,n){
   if(remaining>0)parts.push(`${remaining} common`);
   return `Choose 1 of ${n} techniques (${parts.join(', ')})`;
 }
-function effects(s,reference=false){return (s||'').split(';').filter(Boolean).map(t=>{let [k,v,n,tags]=t.split(':');switch(k){case 'gold':return `${Number(v)>0?'+':''}${v} gold`;case 'face':return `${Number(v)>0?'+':''}${v} Face`;case 'heal':return `Recover ${v} vitality`;case 'learn':case 'replace':return learnSummary(v,Number(n))+(tags?' · '+tags.split('|').map(tagLabel).join(' or '):'')+(k==='replace'?' · optionally forget an old technique':'');case 'learn_special':return 'Choose 1 of '+n+' '+v+' techniques';case 'learn_named':return `Learn ${ability(v).name}`;case 'upgrade':return `Upgrade ${v} technique`;case 'remove':return `Forget ${v} technique`;case 'item':{const i=item(v);return i?`Receive ${i.name} (${itemSummary(i)})${!reference&&arr(state?.inventory).includes(i.id)?' · Already owned':''}`:'Receive equipment';}case 'cursed_item':return 'Receive 1 random cursed item';case 'shop':return `${cap(v)} shop`;default:return t;}}).join(' · ')||'No additional effect';}
+function effects(s,reference=false){return (s||'').split(';').filter(Boolean).map(t=>{let [k,v,n,tags]=t.split(':');switch(k){case 'gold':return `${Number(v)>0?'+':''}${v} gold`;case 'face':return `${Number(v)>0?'+':''}${v} Face`;case 'heal':return `Recover ${v} vitality`;case 'injury':return `Lose ${v} vitality (never below 1)`;case 'learn':case 'replace':return learnSummary(v,Number(n))+(tags?' · '+tags.split('|').map(tagLabel).join(' or '):'')+(k==='replace'?' · optionally forget an old technique':'');case 'learn_special':return 'Choose 1 of '+n+' '+v+' techniques';case 'learn_named':return `Learn ${ability(v).name}`;case 'upgrade':return `Upgrade ${v} technique`;case 'remove':return `Forget ${v} technique`;case 'item':{const i=item(v);return i?`Receive ${i.name} (${itemSummary(i)})${!reference&&arr(state?.inventory).includes(i.id)?' · Already owned':''}`:'Receive equipment';}case 'cursed_item':return 'Receive 1 random cursed item';case 'shop':return `${cap(v)} shop`;default:return t;}}).join(' · ')||'No additional effect';}
 // Fixed rewards can be inspected without claiming them or choosing the road.
 function cursedCandidates(reference=false){return Object.values(catalog?.items||{}).filter(i=>i.cursed&&(reference||!arr(state?.inventory).includes(i.id)));}
 function previewCurses(reference=false){
@@ -863,6 +863,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
   <p>Acquire items from shops or encounter rewards. Gifts show their fixed reward and may require winning a fight, spending gold or sacrificing Face. You cannot receive a second copy of an item you already own.</p>
   <p>Equip up to one item per slot in <strong>Equipment</strong>. New items automatically fill an empty slot; otherwise you choose which owned item to wear. You can change gear only between combats. Unequipped items grant no bonuses.</p>
   <p>Cursed equipment offers stronger bonuses with penalties. It is found only at forbidden locations, costs Face to obtain, and is never equipped automatically. You can unequip it between fights. Vulnerability adds damage once per marked zone only when damage gets through defense and armor.</p>
+  <p>Looting forbidden sites requires no minimum Face. Dust and debris cost 1 vitality, but never reduce you below 1.</p>
   <table class="rules-armor-zones">
     <thead><tr><th scope="col">Slot</th><th scope="col">Protected zones (depending on item)</th></tr></thead>
     <tbody>

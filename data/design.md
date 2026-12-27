@@ -428,6 +428,7 @@ Effects are semicolon-separated and applied in listed order. Each token has colo
 | `gold:5` / `gold:-4` | Add or subtract gold; floor at zero |
 | `face:2` / `face:-1` | Adjust Face, clamp 0–10 |
 | `heal:6` | Restore up to 6 vitality, capped at maximum |
+| `injury:1` | Lose up to 1 vitality outside combat, never below 1 for a living player |
 | `learn:common:3` | Choose up to one card from three distinct common offers |
 | `learn:common:3:footwork\|kick\|sweep` | Only offer designs with **any** of the listed tags (OR), preserving the standard rarity mix and current Face eligibility |
 | `replace:uncommon:3:counter` | Themed learning plus the usual optional removal after accepting a new technique |
@@ -439,7 +440,7 @@ Effects are semicolon-separated and applied in listed order. Each token has colo
 
 Tagged learning effects require sufficient matching, Face-eligible designs in each requested rarity at every Face value (0–10). Catalogue startup rejects unknown/duplicate tags and undersized pools, rather than substituting unrelated techniques or inflating rarity. Untagged, named and existing category-specific rewards continue to work. Tags never change combat rules, energy or synergy.
 
-Empty effect string = no effect. Learning, upgrading and removal are optional; gold, Face and healing adjustments apply automatically. The current file only uses one upgrade/removal per effect, but the numeric field allows extension. If an upgrade or removal is impossible, skip that effect without compensation (except shops, which never charge for unavailable services). The travel fee and effects are separate; do not deduct an entry cost twice.
+Empty effect string = no effect. Learning, upgrading and removal are optional; gold, Face and vitality adjustments apply automatically. The current file only uses one upgrade/removal per effect, but the numeric field allows extension. If an upgrade or removal is impossible, skip that effect without compensation (except shops, which never charge for unavailable services). The travel fee and effects are separate; do not deduct an entry cost twice.
 
 ### Minimal state model
 
@@ -643,4 +644,4 @@ Using the design rubric attack + 0.5 × defense + affinity + immediate synergy +
 
 ### Cursed equipment
 
-The optional `cursed` and `vulnerability_grid` item fields identify encounter-exclusive gear. Cursed items may have signed stat modifiers and stronger bonuses. A vulnerability is a flat extra damage amount once per zone when positive damage penetrates defense and armor, not an attack or a defense reduction. It lasts the entire combat while equipped. New curses enter inventory without auto-equipping; players may remove them between combats, and increasing maximum vitality never heals. `cursed_item:1` samples uniformly from unowned curses using the journey RNG, never the shop pool. The three forbidden roads require and deduct 2–3 Face, and always offer an unrestricted respectful alternative. If all curses are owned the looting choice is unavailable.
+The optional `cursed` and `vulnerability_grid` item fields identify encounter-exclusive gear. Cursed items may have signed stat modifiers and stronger bonuses. A vulnerability is a flat extra damage amount once per zone when positive damage penetrates defense and armor, not an attack or a defense reduction. It lasts the entire combat while equipped. New curses enter inventory without auto-equipping; players may remove them between combats, and increasing maximum vitality never heals. `cursed_item:1` samples uniformly from unowned curses using the journey RNG, never the shop pool. The three forbidden roads deduct 2–3 Face (clamped at zero) without requiring any minimum Face, cost 1 vitality from dust and debris (clamped at one for a living player), and always offer an unrestricted respectful alternative. If all curses are owned the looting choice is unavailable.

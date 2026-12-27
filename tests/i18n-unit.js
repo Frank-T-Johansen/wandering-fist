@@ -259,3 +259,13 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized curse filter labels and unchanged filter values passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Lose 1 vitality (never below 1)','Looting forbidden sites requires no minimum Face. Dust and debris cost 1 vitality, but never reduce you below 1.']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+    assert.ok(t('-2 Face · Lose 1 vitality (never below 1) · Receive 1 random cursed item').includes(t('Lose 1 vitality (never below 1)')),code+' injury preview');
+}
+i18n.set('en');
+console.log('Localized non-lethal cursed encounter costs passed.');

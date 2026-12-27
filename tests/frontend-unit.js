@@ -1625,12 +1625,21 @@ function testGuidedCardCallout(){
 // Curses use the same projected damage calculation as server resolution.
 {
     const z=zero(), curse={id:"curse",name:"Gravewind Boots",slot:"boots",rarity:"rare",price:19,armor:[0,0,0,0,0,0,0,2,0],renewing:true,cursed:true,maxVitality:-3,maxEnergy:2,vulnerability:[0,1,0,0,0,0,0,0,0],description:"A cursed relic."};
-    const haunted={...road,id:"haunted",name:"Lonely Grave",kind:"event",aLabel:"Rob the grave",aFace:{min:2},aEffects:"face:-2;cursed_item:1",bLabel:"Leave",bEffects:"face:1",bFace:{},bCost:0,forcedFace:{},forcedMinGold:null};
+    const haunted={...road,id:"haunted",name:"Lonely Grave",kind:"event",aLabel:"Rob the grave",aFace:{},aCost:0,aEffects:"face:-2;injury:1;cursed_item:1",bLabel:"Leave",bEffects:"face:1",bFace:{},bCost:0,forcedFace:{},forcedMinGold:null};
     const run={phase:"travel",chapter:1,chapterLength:16,step:0,face:5,gold:0,vitality:20,deck:[],inventory:[],equipped:{},roads:["haunted"]};
     t.set({...c,items:{curse},encounters:{haunted}},run);
     assert.match(t.roadCard(haunted),/Receive 1 random cursed item/);
     assert.match(t.roadCard(haunted),/Preview possible cursed items/);
-    assert(t.roadAvailable(haunted,"a"));
+    assert.match(t.roadCard(haunted),/Lose 1 vitality \(never below 1\)/);
+    assert.match(t.roadCard(haunted,true),/Lose 1 vitality \(never below 1\)/);
+    assert.doesNotMatch(t.roadCard(haunted),/Requires Face/);
+    for(let face=0;face<=10;face++){
+        for(const vitality of [1,2,20]){
+            run.face=face;run.vitality=vitality;
+            assert(t.roadAvailable(haunted,"a"));
+            assert(t.roadAvailable(haunted,"b"));
+        }
+    }
     assert.match(t.itemCard(curse),/curse-penalty">-3 maximum vitality/);
     assert.match(t.itemCard(curse),/\+2 max energy/);
     assert.match(t.itemCard(curse),/Vulnerability/);

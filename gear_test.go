@@ -341,17 +341,19 @@ func TestCursedLootAndShopExclusion(t *testing.T) {
 	c := testCatalog(t)
 	seen := map[string]bool{}
 	roads := []string{"plundered_grave","forsaken_shrine","forgotten_battlefield"}
+	costs := map[string]int{"plundered_grave": 2, "forsaken_shrine": 3, "forgotten_battlefield": 3}
 	for seed:=int64(0); seed<100; seed++ {
 		s := c.newRun(seed)
 		for _, road := range roads {
 			s.Phase, s.Roads, s.Face = "travel", []string{road}, 10
 			old := len(s.Inventory)
+			oldVitality := s.Vitality
 			if err := c.encounter(s,road,"a"); err!=nil { t.Fatal(err) }
 			if len(s.Inventory)!=old+1 || len(s.Equipped)!=0 { t.Fatal("curse acquisition",s.Inventory,s.Equipped) }
 			id := s.Inventory[old]
-			if !c.Items[id].Cursed || s.Face!=10-*c.Encounters[road].AFace.Min { t.Fatal("wrong cursed reward",id,s.Face) }
+			if !c.Items[id].Cursed || s.Face!=10-costs[road] { t.Fatal("wrong cursed reward",id,s.Face) }
 			seen[id]=true
-			if s.Vitality!=20 || c.gear(s).MaxVitality!=20 { t.Fatal("unequipped curse changed stats") }
+			if s.Vitality!=max(1,oldVitality-1) || c.gear(s).MaxVitality!=20 { t.Fatal("wrong injury or unequipped curse changed stats") }
 		}
 	}
 	if len(seen)!=5 { t.Fatal("incomplete cursed pool",seen) }
@@ -366,7 +368,7 @@ func TestCursedLootAndShopExclusion(t *testing.T) {
 	if c.shop(s,Action{Choice:"item",Item:"gravewind_boots"})==nil { t.Fatal("cursed shop purchase allowed") }
 	for id := range seen { c.acquire(s,id) }
 	s.Phase,s.Roads,s.Face="travel",[]string{roads[0]},10
-	if c.roadChoiceAllowed(s,roads[0],"a") || c.encounter(s,roads[0],"a")==nil || s.Face!=10 { t.Fatal("exhausted curse pool should lock looting") }
+	if c.roadChoiceAllowed(s,roads[0],"a") || c.encounter(s,roads[0],"a")==nil || s.Face!=10 || s.Vitality!=20 { t.Fatal("exhausted curse pool should lock looting without costs") }
 	if err:=c.encounter(s,roads[0],"b"); err!=nil { t.Fatal("safe option unavailable",err) }
 }
 
@@ -418,5 +420,43 @@ func TestHollowCuirassTopLeftOpening(t *testing.T) {
 	next := c.roundWithStances(f)
 	if next.Persistent != 0 || next.History != 0 {
 		t.Fatal("equipment opening must expire after round one")
+	}
+}
+
+func TestCursedLootNoMinimumFaceAndNonlethalInjury(t *testing.T) {
+	c := testCatalog(t)
+	for road, faceCost := range map[string]int{"plundered_grave": 2, "forsaken_shrine": 3, "forgotten_battlefield": 3} {
+		for face := 0; face <= 10; face++ {
+			for _, vitality := range []int{1, 2, 20} {
+				for _, choice := range []string{"a", "b"} {
+					s := c.newRun(1)
+					s.Phase, s.Roads, s.Face, s.Vitality, s.Gold = "travel", []string{road}, face, vitality, 0
+					if !c.roadChoiceAllowed(s, road, choice) {
+						t.Fatal("choice unavailable", road, face, vitality, choice)
+					}
+					if err := c.encounter(s, road, choice); err != nil {
+						t.Fatal(road, face, vitality, choice, err)
+					}
+					if choice == "a" {
+						if s.Vitality != max(1, vitality-1) || s.Face != max(0, face-faceCost) || len(s.Inventory) != 1 || len(s.Equipped) != 0 || !c.Items[s.Inventory[0]].Cursed {
+							t.Fatal("wrong cursed reward or cost", road, face, vitality, s.Vitality, s.Face, s.Inventory)
+						}
+					} else if s.Vitality != vitality || s.Face != min(10, face+1) || len(s.Inventory) != 0 {
+						t.Fatal("respectful option affected vitality or gear", road, face, vitality, s.Vitality, s.Face, s.Inventory)
+					}
+					if s.Gold != 0 {
+						t.Fatal("unexpected gold cost", road, choice)
+					}
+				}
+			}
+		}
+	}
+	for _, effect := range []string{"injury:0", "injury:-1", "injury:bad", "injury:1:2"} {
+		if err := c.validateEffect(effect); err == nil {
+			t.Fatal("accepted invalid injury effect", effect)
+		}
+	}
+	if err := c.validateEffect("injury:1"); err != nil {
+		t.Fatal(err)
 	}
 }

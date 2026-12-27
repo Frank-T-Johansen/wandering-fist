@@ -723,12 +723,12 @@ func (c *Catalog) validateEffect(t string) error {
 		return bad
 	}
 	switch p[0] {
-	case "gold", "face", "heal", "upgrade", "remove":
+	case "gold", "face", "heal", "injury", "upgrade", "remove":
 		if len(p) != 2 {
 			return bad
 		}
 		n, e := strconv.Atoi(p[1])
-		if e != nil || ((p[0] == "heal" || p[0] == "upgrade" || p[0] == "remove") && n < 1) {
+		if e != nil || ((p[0] == "heal" || p[0] == "injury" || p[0] == "upgrade" || p[0] == "remove") && n < 1) {
 			return bad
 		}
 	case "learn","replace":
@@ -852,6 +852,13 @@ func (c *Catalog) advanceEffects(s *Run) error {
 			old := s.Vitality
 			s.Vitality = min(c.gear(s).MaxVitality, s.Vitality+n)
 			s.msg(fmt.Sprintf("Vitality +%d", s.Vitality-old))
+		case "injury":
+			// Encounter hazards are non-lethal and never revive a dead player.
+			if s.Vitality > 1 {
+				old := s.Vitality
+				s.Vitality = max(1, s.Vitality-n)
+				s.msg(fmt.Sprintf("Vitality %+d", s.Vitality-old))
+			}
 		case "learn","replace","learn_special":
 			k, _ := strconv.Atoi(p[2])
 			var offers []string

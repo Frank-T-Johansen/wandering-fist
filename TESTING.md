@@ -1067,3 +1067,7 @@ The HTTP score regression checks the actual equipment keys rather than assuming 
 ## v0.4.62 — cursed equipment filter and corner opening
 
 Check the Hollow Cuirass opening synergy in the first combat round and its expiry, and the unique top-left equipment opening. Catalogue tests cover all, cursed and non-cursed equipment, combined filters, empty results, read-only behaviour without a save, and translations.
+
+## v0.4.63 — non-lethal encounter injury
+
+Go regressions test cursed-loot availability for every Face value and vitality of 1, 2 or 20, the Face and vitality floors, one random non-equipped cursed item, harmless respectful alternatives and no costs when the cursed pool is exhausted. Frontend and localization checks cover the injury preview and no minimum Face requirement.

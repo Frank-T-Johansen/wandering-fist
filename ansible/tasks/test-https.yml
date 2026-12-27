@@ -41,7 +41,7 @@
       changed_when: false
       until: >-
         wf_test_health.rc == 0 and
-        wf_test_health.stdout | trim == '{"instance":"test","status":"ok"}'
+        (wf_test_health.stdout | from_json) == wf_health.json
       retries: 5
       delay: 2
 

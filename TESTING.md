@@ -1059,3 +1059,7 @@ Go regressions exercise the random unowned pool, Face costs, safe alternative, s
 ## v0.4.60 — deployment verification
 
 Deployment tests exercise same-size changes, first migration from zero timestamps, missing files, unchanged second runs and unsafe tar paths. Go tests compare all embedded files against the deployed source tree; Ansible verifies the running executable and the HTML, JavaScript and changelog against the controller before reporting success.
+
+## v0.4.61 — order-independent score JSON and release identity
+
+The HTTP score regression checks the actual equipment keys rather than assuming a particular JSON field order, including vulnerability. The synthetic player audit logger is quiet during tests; the dedicated audit regression still exercises the audit output. Tests check fingerprints of embedded CSV, HTML and JavaScript, and require HTTPS health to match the verified backend.

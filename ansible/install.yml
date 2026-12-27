@@ -76,6 +76,14 @@
       - web/music/duel.mp3
       - web/music/lethal.mp3
       - web/music/master.mp3
+    # The running server exposes SHA-256 fingerprints of these embedded files.
+    wf_release_files:
+      - data/ability.csv
+      - data/travel.csv
+      - data/item.csv
+      - web/index.html
+      - web/app.js
+      - web/changelog.js
     # Keep large, infrequently changed assets separate from the application.
     # Each bundle uses only the declared deployment paths (no inventory or .git).
     wf_deploy_bundles:
@@ -162,7 +170,8 @@
     - name: Verify source files exist on the Ansible controller
       ansible.builtin.stat:
         path: "{{ playbook_dir }}/../{{ item }}"
-        get_checksum: false
+        get_checksum: "{{ item in wf_release_files }}"
+        checksum_algorithm: sha256
         get_attributes: false
         get_mime: false
       delegate_to: localhost
@@ -444,8 +453,19 @@
       delay: 2
       until: >-
         wf_health.status | default(0) == 200 and
-        (not (wf_test | bool) or ((wf_health.json | default({})).instance | default('')) == 'test')
+        ((wf_health.json | default({})).status | default('')) == 'ok' and
+        ((wf_health.json | default({})).instance | default('')) == ('test' if wf_test | bool else '')
       changed_when: false
+
+    - name: Verify embedded release fingerprints against controller files
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - ((wf_health.json.sourceHashes | default({}))[item.item] | default('')) == item.stat.checksum
+        fail_msg: "Running executable contains stale or missing {{ item.item }}. Deployment has not been verified."
+      loop: "{{ wf_local_files.results | selectattr('item', 'in', wf_release_files) | list }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     # Health alone cannot tell an old release from the new one. Compare the
     # actual served HTML, JS and changelog with the controller's source bytes.

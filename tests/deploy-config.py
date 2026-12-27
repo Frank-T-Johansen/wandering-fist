@@ -3,6 +3,7 @@
 from pathlib import Path
 import configparser
 import hashlib
+import json
 import os
 import shutil
 import tarfile
@@ -215,7 +216,16 @@ for test in (False, True):
     assert expected == (page.replace('data-instance="production"','data-instance="test"',1) if test else page)
     match=env.compile_expression(guard["ansible.builtin.assert"]["that"][1])
     assert match(wf_expected=expected, item={"content":expected})
-    assert not match(wf_expected=expected, item={"content":expected.replace("0.4.60","0.4.59")})
+    assert not match(wf_expected=expected, item={"content":expected.replace("0.4.61","0.4.60")})
+
+# Live fingerprints must match all six controller files, not merely an HTTP 200.
+release_guard = tasks["Verify embedded release fingerprints against controller files"]
+compare = env.compile_expression(release_guard["ansible.builtin.assert"]["that"][0])
+for name in defaults["wf_release_files"]:
+    digest = hashlib.sha256((root / name).read_bytes()).hexdigest()
+    local = {"item": name, "stat": {"checksum": digest}}
+    for live in ({"sourceHashes": {name: digest}}, {"sourceHashes": {name: "old"}}, {"sourceHashes": {}}, {}):
+        assert bool(compare(item=local, wf_health={"json": live})) == (live.get("sourceHashes", {}).get(name) == digest)
 
 params = next(t["ansible.builtin.assert"]["that"] for t in play["pre_tasks"]
               if t["name"] == "Verify deployment parameters")
@@ -253,8 +263,12 @@ assert not distribution_check(ansible_distribution="Unknown")
 # Successful stat results are not replayed in assertion output; missing
 # files and directories still fail with a concise list of filenames.
 source_stat = next(t for t in rest if t["name"] == "Verify source files exist on the Ansible controller")
-for flag in ("get_checksum", "get_attributes", "get_mime"):
+for flag in ("get_attributes", "get_mime"):
     assert source_stat["ansible.builtin.stat"][flag] is False
+assert source_stat["ansible.builtin.stat"]["checksum_algorithm"] == "sha256"
+checksum_enabled = expr(source_stat["ansible.builtin.stat"]["get_checksum"])
+for name in defaults["wf_source_files"]:
+    assert checksum_enabled(item=name, wf_release_files=defaults["wf_release_files"]) == (name in defaults["wf_release_files"])
 check = next(t for t in rest if t["name"] == "Require complete project directory before installation")
 assert "loop" not in check and check["ansible.builtin.assert"]["quiet"] is True
 valid_files = expr(check["vars"]["wf_valid_files"])
@@ -324,8 +338,9 @@ for ctx, test in ((defaults, False), (test_defaults, True)):
     assert env.from_string(handler).render(ctx) == ctx["wf_instance"]+".service"
     health = next(t for t in play["tasks"] if t["name"] == "Confirm HTTP health endpoint")
     check = env.compile_expression(health["until"])
-    assert check(**ctx,wf_health={"status":200,"json":{"status":"ok","instance":"test"}})
+    assert check(**ctx,wf_health={"status":200,"json":{"status":"ok","instance":"test"}}) == test
     assert check(**ctx,wf_health={"status":200,"json":{"status":"ok"}}) == (not test)
+    assert not check(**ctx,wf_health={"status":200,"json":{"status":"error"}})
     assert not check(**ctx,wf_health={"status":503})
 
 for ipv6 in (False, True):
@@ -398,7 +413,17 @@ assert "/etc/nginx/conf.d/wandering-fist.conf" not in test_tasks
 assert "certbot" not in test_tasks and "state: restarted" not in test_tasks
 assert "/etc/nginx/conf.d/wandering-fist-test.conf" in test_tasks and "backup: true" in test_tasks
 assert '"https://{{ wf_https_domain }}:{{ wf_test_https_port }}/healthz"' in test_tasks
-assert '{"instance":"test","status":"ok"}' in test_tasks
+env.filters["from_json"] = json.loads
+test_health = next(t for t in yaml.safe_load(test_tasks)[0]["block"] if "until" in t)
+prod_health = next(t for t in yaml.safe_load(https_tasks) if t.get("register") == "wf_https_health")
+same_test = env.compile_expression(test_health["until"])
+different_prod = env.compile_expression(prod_health["failed_when"])
+backend = {"status":"ok","instance":"test","sourceHashes":{"data/item.csv":"new"},"equipmentCount":32}
+old = {"status":"ok","instance":"test","sourceHashes":{"data/item.csv":"old"},"equipmentCount":27}
+assert same_test(wf_test_health={"rc":0,"stdout":json.dumps(backend)}, wf_health={"json":backend})
+assert not same_test(wf_test_health={"rc":0,"stdout":json.dumps(old)}, wf_health={"json":backend})
+assert different_prod(wf_https_health={"rc":0,"stdout":json.dumps(old)}, wf_health={"json":backend})
+assert not different_prod(wf_https_health={"rc":0,"stdout":json.dumps(backend)}, wf_health={"json":backend})
 preflight = (ansible/"tasks/test-preflight.yml").read_text()
 assert preflight.count("state: stopped") == 2 and "systemctl is-active nginx.service" in preflight
 

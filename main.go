@@ -312,6 +312,16 @@ func (s *Server) handler() http.Handler {
 		panic(fmt.Errorf("catalog fingerprint: %w", err))
 	}
 	catalogVersion := fmt.Sprintf("%x", sha256.Sum256(data))
+	// Advertise the exact source files embedded in this running process.
+	// Health verification must identify the release, not just a live socket.
+	sourceHashes := make(map[string]string)
+	for _, name := range []string{"data/ability.csv", "data/travel.csv", "data/item.csv", "web/index.html", "web/app.js", "web/changelog.js"} {
+		content, err := assets.ReadFile(name)
+		if err != nil {
+			panic(fmt.Errorf("release fingerprint: %w", err))
+		}
+		sourceHashes[name] = fmt.Sprintf("%x", sha256.Sum256(content))
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		if !method(w, r, "GET") {
@@ -336,7 +346,11 @@ func (s *Server) handler() http.Handler {
 	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if method(w, r, "GET") {
-			status := map[string]string{"status": "ok"}
+			status := map[string]interface{}{
+				"status": "ok",
+				"sourceHashes": sourceHashes,
+				"equipmentCount": len(s.catalog.Items),
+			}
 			if s.testInstance {
 				status["instance"] = "test"
 			}

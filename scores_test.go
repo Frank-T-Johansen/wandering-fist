@@ -92,9 +92,34 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 		!boots.Equipped || !boots.Renewing || !headband.Equipped || headband.HandSize!=1 {
 		t.Fatal("wrong historical item values",equipment.Items)
 	}
-	if !strings.Contains(w.Body.String(),`"equipment":{"items":`) ||
-		!strings.Contains(w.Body.String(),`"totals":{"maxEnergy":`) {
-		t.Fatal("unexpected equipment JSON field names",w.Body.String())
+	// Object member order is not part of the JSON API. Inspect exact keys,
+	// including the new vulnerability field, rather than serialized prefixes.
+	var wire []map[string]json.RawMessage
+	if err := json.Unmarshal(w.Body.Bytes(), &wire); err != nil || len(wire) != 1 {
+		t.Fatal("invalid score response", err)
+	}
+	var wireEquipment, wireTotals map[string]json.RawMessage
+	if err := json.Unmarshal(wire[0]["equipment"], &wireEquipment); err != nil {
+		t.Fatal("missing equipment object", err)
+	}
+	if err := json.Unmarshal(wireEquipment["totals"], &wireTotals); err != nil {
+		t.Fatal("missing equipment totals", err)
+	}
+	for _, key := range []string{"maxEnergy", "regenEnergy", "maxVitality", "handSize", "roundHeal", "travelHeal", "armor", "renewingArmor", "openingSynergy", "vulnerability"} {
+		if _, ok := wireTotals[key]; !ok {
+			t.Fatalf("missing equipment totals JSON field %q", key)
+		}
+	}
+	var wireItems []map[string]json.RawMessage
+	if err := json.Unmarshal(wireEquipment["items"], &wireItems); err != nil || len(wireItems) != 5 {
+		t.Fatal("missing equipment items", err)
+	}
+	for _, item := range wireItems {
+		for _, key := range []string{"id", "equipped", "upgraded", "armor", "vulnerability"} {
+			if _, ok := item[key]; !ok {
+				t.Fatalf("missing equipment item JSON field %q", key)
+			}
+		}
 	}
 }
 

@@ -177,6 +177,9 @@
       - "https://{{ wf_https_domain }}/healthz"
   register: wf_https_health
   changed_when: false
+  failed_when: >-
+    wf_https_health.rc != 0 or
+    (wf_https_health.stdout | from_json) != wf_health.json
 
 - name: Verify HTTP redirects to the requested HTTPS hostname
   ansible.builtin.uri:

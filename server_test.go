@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"io/fs"
 	"os"
 	"net/http"
@@ -14,6 +15,13 @@ import (
 	"strings"
 	"testing"
 )
+
+// Avoid flooding failed deployment tests with routine synthetic player audits.
+// TestStructuredActionAudit still captures and checks its own logger.
+func TestMain(m *testing.M) {
+	defaultAuditLogger.SetOutput(io.Discard)
+	os.Exit(m.Run())
+}
 
 func TestHTTPPersistenceAndSecurity(t *testing.T) {
 	c := testCatalog(t)
@@ -567,13 +575,31 @@ func TestIsolatedTestInstance(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `data-instance="production"`) || w.Header().Get("X-Robots-Tag") != "" {
 		t.Fatal("production unexpectedly marked as test")
 	}
-	w = request(testHandler, "GET", ":8443", "/healthz", "")
-	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"instance":"test","status":"ok"}` {
-		t.Fatal("test health endpoint did not identify instance")
-	}
-	w = request(prodHandler, "GET", "", "/healthz", "")
-	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"status":"ok"}` {
-		t.Fatal("production health endpoint changed")
+	for _, tc := range []struct {
+		h http.Handler
+		port string
+		instance string
+	}{
+		{testHandler, ":8443", "test"},
+		{prodHandler, "", ""},
+	} {
+		w := request(tc.h, "GET", tc.port, "/healthz", "")
+		var health struct {
+			Status string `json:"status"`
+			Instance string `json:"instance"`
+			EquipmentCount int `json:"equipmentCount"`
+			SourceHashes map[string]string `json:"sourceHashes"`
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &health) != nil ||
+			health.Status != "ok" || health.Instance != tc.instance || health.EquipmentCount != len(c.Items) {
+			t.Fatal("incorrect release health response", w.Body.String())
+		}
+		for _, name := range []string{"data/ability.csv", "data/travel.csv", "data/item.csv", "web/index.html", "web/app.js", "web/changelog.js"} {
+			content, err := os.ReadFile(name)
+			if err != nil || health.SourceHashes[name] != fmt.Sprintf("%x", sha256.Sum256(content)) {
+				t.Fatal("incorrect embedded file fingerprint", name, err)
+			}
+		}
 	}
 }
 

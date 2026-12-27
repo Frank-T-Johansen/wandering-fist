@@ -125,7 +125,7 @@ Ansible checks their content checksums before transferring them, so unchanged
 music and illustrations do not need to cross the network again. Cached files
 are still checked byte-for-byte against the deployed source on every deployment. Changed files are atomically replaced with fresh timestamps; unchanged files retain their original timestamps. The cache
 is disposable; deleting it only causes those archives to be uploaded again.
-All Go tests, the build and deployment health checks still run normally. The playbook also checks the running executable fingerprint and served HTML/JavaScript/changelog against the checkout. An old running release now fails deployment verification.
+All Go tests, the build and deployment health checks still run normally. The playbook also checks the running executable fingerprint and served HTML/JavaScript/changelog against the checkout. An old running release now fails deployment verification. The health response includes SHA-256 fingerprints for the three embedded CSV files and primary browser scripts, as well as the equipment count. These fingerprints are compared with the controller's files; the HTTPS proxy must return the same health response as the local backend. For v0.4.59 and later releases including the five cursed items, expect at least 32 equipment designs. No manual cache clearing is required.
 
 To check the active settings and time a test deployment:
 

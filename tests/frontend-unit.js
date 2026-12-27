@@ -489,6 +489,9 @@ console.log('Deck synergy filter, full deck totals, and read-only fixed reward p
 assert.match(t.effects('learn:rare:3'),/1 rare, 1 uncommon, 1 common/);
 assert.match(t.effects('learn:uncommon:3'),/1 uncommon, 2 common/);
 assert.match(t.effects('learn:common:3'),/3 common techniques/);
+assert.equal(t.effects('learn:common:2:stance'),'Choose 1 of 2 common stances');
+assert.equal(t.effects('learn:uncommon:2:stance'),'Choose 1 of 2 stances (1 uncommon, 1 common)');
+assert.equal(t.effects('learn:rare:2:stance'),'Choose 1 of 2 stances (1 rare, 1 uncommon)');
 // Tags describe themes, not combat mechanics; use the same text in rewards
 // and reference catalogues, and don't occupy height on compact hand cards.
 {

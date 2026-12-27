@@ -33,11 +33,12 @@ encounters = load("travel.csv")
 # Every catalogue row is classified; all thematic reward pools have sufficient
 # distinct Face-eligible designs in each tier, without falling back off-theme.
 from collections import Counter
-known_tags = set("aerial arm balance body counter evasion feint fist flow footwork grapple guard hand-form kick palm power precision sweep".split())
+known_tags = set("aerial arm balance body counter evasion feint fist flow footwork grapple guard hand-form kick palm power precision stance sweep".split())
 tag_counts = Counter()
 for row in abilities.values():
     tags = row["tags"].split()
     assert tags and len(set(tags)) == len(tags) and set(tags) <= known_tags, row["id"]
+    assert ("stance" in tags) == (row["category"] == "stance"), row["id"]
     tag_counts.update(tags)
 assert set(tag_counts) == known_tags
 assert max(tag_counts.values()) < len(abilities) / 2
@@ -62,12 +63,50 @@ for row in encounters.values():
                     eligible = [a for a in pool if int(a["min_face"] or 0)<=face<=int(a["max_face"] or 10)]
                     assert len(eligible)>=minimum, (row["id"],tier,face)
             themed += 1
-assert themed == 27
+assert themed == 30
 assert encounters["stone_steps"]["win_or_a_effects"] == "learn:common:3:footwork|kick|sweep"
 assert encounters["stone_steps"]["option_b_effects"] == "heal:4"
 assert "learn:rare:3:palm" in encounters["storm_palm_master"]["win_or_a_effects"]
 assert "learn:uncommon:3:grapple|sweep" in encounters["the_river_wrestler"]["win_or_a_effects"]
 print("Validated technique tags:", dict(sorted(tag_counts.items())), "and", themed, "themed reward pools.")
+
+# Stance roads are the only stance-exclusive lessons, one per chapter.
+stance_roads = {}
+targeted_designs = set()
+for row in encounters.values():
+    for col in ("win_or_a_effects", "loss_effects", "option_b_effects"):
+        for fx in row[col].split(";"):
+            p = fx.split(":")
+            if p[0] in ("learn", "replace") and len(p) == 4:
+                _, rarity, n, raw = p
+                tiers = (["rare"] if rarity == "rare" else []) + (["uncommon"] if rarity != "common" else [])
+                tiers = (tiers + ["common"] * int(n))[:int(n)]
+                tags = set(raw.split("|"))
+                targeted_designs.update(a["id"] for a in abilities.values()
+                                        if a["rarity"] in tiers and tags.intersection(a["tags"].split()))
+                if raw == "stance":
+                    assert row["chapter"] not in stance_roads and col == "win_or_a_effects"
+                    stance_roads[row["chapter"]] = (row["id"], tiers)
+            elif p[0] == "learn_named":
+                targeted_designs.add(p[1])
+            elif p[0] == "learn_special":
+                targeted_designs.update(a["id"] for a in abilities.values()
+                                        if a["category"] == p[1] and a["rarity"] in ("common", "uncommon"))
+assert stance_roads == {
+    "1": ("hermit_in_the_cave", ["common", "common"]),
+    "2": ("the_still_water_master", ["uncommon", "common"]),
+    "3": ("the_bamboo_dancer", ["rare", "uncommon"]),
+}
+assert encounters["hermit_in_the_cave"]["win_or_a_effects"] == "face:1;heal:1;learn:common:2:stance"
+assert encounters["the_still_water_master"]["option_a_cost"] == "4"
+assert encounters["the_still_water_master"]["option_b_cost"] == "0"
+assert encounters["the_bamboo_dancer"]["fight_type"] == "duel"
+assert "precision" in encounters["the_eight_trigrams_walker"]["win_or_a_effects"]
+# No learnable design is restricted to generic pools or shops.
+excluded = {a["id"] for a in abilities.values() if a["rarity"] != "starter"} - targeted_designs
+assert not excluded, ("Missing targeted reward path", excluded)
+print("Three exclusive stance lessons and targeted reward coverage for all non-starter designs verified.")
+
 
 # Feint High supplies light protection across the high line at its
 # unchanged energy cost and synergy, including when used by opponents.
@@ -385,7 +424,7 @@ print(f"Validated {len(abilities)} abilities, {len(items)} items, "
       f"{len(encounters)} encounters, {gifts} costly fixed gifts, "
       f"{fights} fights and {patterns} legal enemy patterns.")
 
-assert types == {"practice":10,"duel":38,"lethal":7} and mercy==4
+assert types == {"practice":10,"duel":39,"lethal":7} and mercy==4
 print("Fight categories:",types,"mercy encounters:",mercy)
 
 # Also check artwork on development machines without a Go toolchain. Keep the

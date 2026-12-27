@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.67','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.68','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -406,15 +406,16 @@ function objectiveText(e,reference=false){
 function scoreIcon(value){return `<div class="stat score-stat" role="img" title="Victory points" aria-label="${esc(value)} victory points"><span class="laurel-score"><img src="/art/ui/laurel.webp" alt=""><strong>${esc(value)}</strong></span></div>`;}
 function stats(){if(view==='home'||!state){$('#stats').innerHTML='';return;}const chap=['','Wanderer','Disciple','Adept','Final challenge'][state.chapter];$('#stats').innerHTML=statIcon('heart','Vitality/Health',`${state.vitality}/${maxHP()}`,'hp')+statIcon('gold','Gold',state.gold,'gold')+statIcon('face','Face (honor)',`${state.face}/10`)+scoreIcon(state.score||0)+`<button type="button" class="stat stat-nav" data-view="deck" title="Open my deck" aria-label="Open my deck"><small>Deck</small><strong>${state.deck.length}</strong></button>`+[[state.mode==='tutorial'?'Lesson':'Chapter',state.mode==='tutorial'?`${Math.min(state.step+1,journeyTotal())}/${journeyTotal()}`:`${state.chapter===4?'Final':state.chapter+' · '+chap}`,state.mode==='tutorial'?'This shows your current tutorial lesson.':'This shows which chapter of the story you are in now.','chapter-stat'],['Progress',`${journeyProgress()}/${journeyTotal()}`,state.mode==='tutorial'?'Completed lessons; advances when you continue.':'Completed encounters; advances when you continue.','progress-stat']].map(([l,v,tip,cls])=>`<div class="stat ${cls}" title="${esc(tip)}"><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`).join('');}
 
-function learnSummary(rarity,n){
-  if(n===1||rarity==='common')return `Choose 1 of ${n} ${rarity} techniques`;
+function learnSummary(rarity,n,stances=false){
+  const noun=stances?'stances':'techniques';
+  if(n===1||rarity==='common')return `Choose 1 of ${n} ${rarity} ${noun}`;
   const parts=[];let remaining=n;
   if(rarity==='rare'&&remaining>0){parts.push('1 rare');remaining--;}
   if((rarity==='rare'||rarity==='uncommon')&&remaining>0){parts.push('1 uncommon');remaining--;}
   if(remaining>0)parts.push(`${remaining} common`);
-  return `Choose 1 of ${n} techniques (${parts.join(', ')})`;
+  return `Choose 1 of ${n} ${noun} (${parts.join(', ')})`;
 }
-function effects(s,reference=false){return (s||'').split(';').filter(Boolean).map(t=>{let [k,v,n,tags]=t.split(':');switch(k){case 'gold':return `${Number(v)>0?'+':''}${v} gold`;case 'face':return `${Number(v)>0?'+':''}${v} Face`;case 'heal':return `Recover ${v} vitality`;case 'injury':return `Lose ${v} vitality (never below 1)`;case 'learn':case 'replace':return learnSummary(v,Number(n))+(tags?' · '+tags.split('|').map(tagLabel).join(' or '):'')+(k==='replace'?' · optionally forget an old technique':'');case 'learn_special':return 'Choose 1 of '+n+' '+v+' techniques';case 'learn_named':return `Learn ${ability(v).name}`;case 'upgrade':return `Upgrade ${v} technique`;case 'remove':return `Forget ${v} technique`;case 'item':{const i=item(v);return i?`Receive ${i.name} (${itemSummary(i)})${!reference&&arr(state?.inventory).includes(i.id)?' · Already owned':''}`:'Receive equipment';}case 'cursed_item':return 'Receive 1 random cursed item';case 'shop':return `${cap(v)} shop`;default:return t;}}).join(' · ')||'No additional effect';}
+function effects(s,reference=false){return (s||'').split(';').filter(Boolean).map(t=>{let [k,v,n,tags]=t.split(':');switch(k){case 'gold':return `${Number(v)>0?'+':''}${v} gold`;case 'face':return `${Number(v)>0?'+':''}${v} Face`;case 'heal':return `Recover ${v} vitality`;case 'injury':return `Lose ${v} vitality (never below 1)`;case 'learn':case 'replace':return learnSummary(v,Number(n),tags==='stance')+(tags&&tags!=='stance'?' · '+tags.split('|').map(tagLabel).join(' or '):'')+(k==='replace'?' · optionally forget an old technique':'');case 'learn_special':return 'Choose 1 of '+n+' '+v+' techniques';case 'learn_named':return `Learn ${ability(v).name}`;case 'upgrade':return `Upgrade ${v} technique`;case 'remove':return `Forget ${v} technique`;case 'item':{const i=item(v);return i?`Receive ${i.name} (${itemSummary(i)})${!reference&&arr(state?.inventory).includes(i.id)?' · Already owned':''}`:'Receive equipment';}case 'cursed_item':return 'Receive 1 random cursed item';case 'shop':return `${cap(v)} shop`;default:return t;}}).join(' · ')||'No additional effect';}
 // Fixed rewards can be inspected without claiming them or choosing the road.
 function cursedCandidates(reference=false){return Object.values(catalog?.items||{}).filter(i=>i.cursed&&(reference||!arr(state?.inventory).includes(i.id)));}
 function previewCurses(reference=false){

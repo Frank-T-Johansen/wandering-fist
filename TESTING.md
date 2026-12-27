@@ -1087,3 +1087,7 @@ Tests verify the cursed Equip target for occupied and empty slots, newest eligib
 ## v0.4.67 — adaptive combat objective
 
 Regressions cover the three no-rare encounters with and without rare techniques, victories on rounds three and four, rare techniques played, reward caps, and frontend road/combat/reference text. The existing scoring version is unchanged.
+
+## v0.4.68 — stance lessons and reward coverage
+
+The catalogue check audits all non-starter designs for at least one tagged, category-specific or named encounter reward path. Stance tags must match the stance category exactly. Three exclusive lessons have two distinct, Face-eligible stance choices in their specified chapter rarity mix. Go regressions exercise actual selections, payment and free fallback, duel win/loss, and learning one stance; the existing full themed-reward test covers every Face and multiple seeds. Frontend tests verify the two-choice stance summaries and localization, and the independent enemy evaluator validates the new duel sequences.

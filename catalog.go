@@ -157,7 +157,7 @@ func (r FaceRequirement) label() string {
 var techniqueTags = []string{
 	"aerial", "arm", "balance", "body", "counter", "evasion", "feint", "fist",
 	"flow", "footwork", "grapple", "guard", "hand-form", "kick", "palm",
-	"power", "precision", "sweep",
+	"power", "precision", "stance", "sweep",
 }
 
 func parseTechniqueTags(raw, separator string) ([]string, error) {
@@ -376,6 +376,9 @@ func loadCatalog() (c *Catalog, err error) {
 		case "cost", "target_amount", "next", "round", "stance_attack", "stance_defense":
 		default:
 			return fmt.Errorf("bad upgrade type")
+		}
+		if contains(a.Tags, "stance") != (a.Category == "stance") {
+			return fmt.Errorf("stance tag must match stance category: %s", a.ID)
 		}
 		if a.Category == "stance" {
 			if a.StanceSynergy.count() != 1 || (a.StanceAttack == 0 && a.StanceDefense == 0) ||

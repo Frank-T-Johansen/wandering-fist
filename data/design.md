@@ -398,7 +398,7 @@ Equipment energy and hand-size modifiers remain active even after the item's arm
 Opening synergy does not persist into round two. At Face 6+ the normal shop
 discount applies to items as well. No item changes the enemy's energy budget.
 
-### `travel.csv` (119 rows of encounters)
+### `travel.csv` (122 rows of encounters)
 
 | Column | Meaning |
 |---|---|
@@ -431,6 +431,8 @@ Effects are semicolon-separated and applied in listed order. Each token has colo
 | `injury:1` | Lose up to 1 vitality outside combat, never below 1 for a living player |
 | `learn:common:3` | Choose up to one card from three distinct common offers |
 | `learn:common:3:footwork\|kick\|sweep` | Only offer designs with **any** of the listed tags (OR), preserving the standard rarity mix and current Face eligibility |
+| `learn:common:2:stance` | Choose one of two common stances; the stance tag is reserved for the stance category |
+| `learn:uncommon:2:stance` / `learn:rare:2:stance` | One uncommon and one common / one rare and one uncommon stance |
 | `replace:uncommon:3:counter` | Themed learning plus the usual optional removal after accepting a new technique |
 | `learn_named:somersault_kick` | Offer the exact design ID |
 | `upgrade:1` | Offer one eligible card upgrade |
@@ -645,3 +647,5 @@ Using the design rubric attack + 0.5 × defense + affinity + immediate synergy +
 ### Cursed equipment
 
 The optional `cursed` and `vulnerability_grid` item fields identify encounter-exclusive gear. Cursed items may have signed stat modifiers and stronger bonuses. A vulnerability is a flat extra damage amount once per zone when positive damage penetrates defense and armor, not an attack or a defense reduction. It lasts the entire combat while equipped. New curses enter inventory without auto-equipping; players may remove them between combats, and increasing maximum vitality never heals. `cursed_item:1` samples uniformly from unowned curses using the journey RNG, never the shop pool. The three forbidden roads deduct 2–3 Face (clamped at zero) without requiring any minimum Face, cost 1 vitality from dust and debris (clamped at one for a living player), and always offer an unrestricted respectful alternative. If all curses are owned the looting choice is unavailable.
+
+Each chapter has one dedicated stance road in its shuffled chapter pool: a free cave-hermit lesson (+1 Face, +1 vitality), a 4-gold river lesson with a free observation alternative, and a chapter-three Bamboo Dancer duel. Each lesson offers exactly two distinct stances with the chapter's rarity mix. The usual optional choice and Face eligibility apply. These roads are not forced encounters.

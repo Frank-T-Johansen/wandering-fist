@@ -297,3 +297,14 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized adaptive objective reference and rules passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Hermit in the Cave','The Still Water Master','The Bamboo Dancer',
+        'Choose 1 of 2 common stances','Choose 1 of 2 stances (1 uncommon, 1 common)',
+        'Choose 1 of 2 stances (1 rare, 1 uncommon)']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+}
+i18n.set('en');
+console.log('Localized stance-only encounters and exact two-choice reward descriptions passed.');

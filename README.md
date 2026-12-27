@@ -1,6 +1,6 @@
-# The Wandering Fist — browser prototype v0.4.67
+# The Wandering Fist — browser prototype v0.4.68
 
-A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 119 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
+A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 122 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
 **[Play online](https://wander.ymera.com/)** · **[Self-hosting and installation](INSTALL.md)** · **[Testing](TESTING.md)** · **[Asset credits](ASSETS.md)**
 
@@ -793,3 +793,7 @@ A separate one-time tooltip points to the newest unequipped cursed item on the E
 ### v0.4.67 — meaningful combat objectives
 
 The no-rare bonus requires an actual rare technique in the player’s deck. Otherwise, that encounter offers the three-round victory bonus. Both choices and combat show the same effective objective; the reference catalogue explains the conditional rule. Base rewards and the existing ranking version are unchanged.
+
+### v0.4.68 — stance encounters
+
+Three chapter-specific roads offer exclusively stances: the cave hermit (two common), the Still Water Master (uncommon and common), and the Bamboo Dancer duel (rare and uncommon). Learn one or decline both. The Nine Directions technique joins the Eight Trigrams themed pool via its precision tag. The chapter lengths, scoring rules version and existing saved journeys remain compatible.

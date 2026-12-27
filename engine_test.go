@@ -20,7 +20,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 167 || len(c.Encounters) != 119 || len(c.Items) != 32 {
+	if len(c.Abilities) != 167 || len(c.Encounters) != 122 || len(c.Items) != 32 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -1332,7 +1332,7 @@ func TestThemedTechniqueRewards(t *testing.T) {
 			}
 		}
 	}
-	if tested!=27 { t.Fatal("themed encounter count",tested) }
+	if tested!=30 { t.Fatal("themed encounter count",tested) }
 	// Stone Steps through the real road action; the rest alternative and
 	// saved rewards keep their normal behaviour. An off-pool card is illegal.
 	s:=c.newRun(10)
@@ -1458,5 +1458,77 @@ func TestCommonStrikeBalance(t *testing.T) {
 	if counts["starter"] == 0 || counts["common"] == 0 ||
 		totals["common"]*counts["starter"] <= totals["starter"]*counts["common"] {
 		t.Fatalf("common strikes should average above starter strikes: totals %v counts %v", totals, counts)
+	}
+}
+
+func TestChapterStanceLessons(t *testing.T) {
+	c := testCatalog(t)
+	for _, tc := range []struct {
+		id string
+		chapter int
+		tiers []string
+		face, vitality, gold, points int
+	}{
+		{"hermit_in_the_cave", 1, []string{"common", "common"}, 5, 11, 12, 2},
+		{"the_still_water_master", 2, []string{"uncommon", "common"}, 4, 10, 8, 2},
+		{"the_bamboo_dancer", 3, []string{"rare", "uncommon"}, 5, 10, 12, 3},
+	} {
+		e := c.Encounters[tc.id]
+		s := c.newRun(10)
+		s.Chapter = tc.chapter
+		c.enterChapter(s)
+		if e.Chapter != strconv.Itoa(tc.chapter) || (!contains(s.Roads, tc.id) && !contains(s.TravelPile, tc.id)) {
+			t.Fatal("missing lesson in chapter pool", tc.id)
+		}
+		s.Roads = []string{tc.id}
+		s.Face, s.Vitality, s.Gold = 4, 10, 12
+		if err := c.encounter(s, tc.id, "a"); err != nil {
+			t.Fatal(tc.id, err)
+		}
+		if tc.id == "the_bamboo_dancer" {
+			if s.Phase != "combat" || s.Combat == nil || s.Combat.FightType != "duel" || s.Reward != nil {
+				t.Fatal("stance duel reward before victory", s.Phase)
+			}
+			if err := c.resolveFight(s, e, s.Combat, "Victory"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if s.Phase != "reward" || s.Reward == nil || len(s.Reward.Offers) != 2 ||
+			s.Reward.Count != 1 || s.Face != tc.face || s.Vitality != tc.vitality ||
+			s.Gold != tc.gold || len(s.EntryPoints) != 1 || s.EntryPoints[0] != tc.points {
+			t.Fatal(tc.id, "incorrect lesson result", s.Phase, s.Reward, s.Face, s.Vitality, s.Gold, s.EntryPoints)
+		}
+		if s.Reward.Offers[0] == s.Reward.Offers[1] {
+			t.Fatal(tc.id, "duplicate stance")
+		}
+		for i, id := range s.Reward.Offers {
+			a := c.Abilities[id]
+			if a.Category != "stance" || a.Rarity != tc.tiers[i] {
+				t.Fatal(tc.id, "incorrect stance or rarity", id)
+			}
+		}
+		id := s.Reward.Offers[0]
+		size := len(s.Deck)
+		if err := c.reward(s, Action{Ability: id}); err != nil || s.Phase != "aftermath" ||
+			len(s.Deck) != size+1 || s.Deck[size].Ability != id {
+			t.Fatal(tc.id, "failed to learn exactly one stance", err)
+		}
+	}
+	s := c.newRun(10)
+	s.Chapter, s.Gold, s.Vitality = 2, 0, 10
+	s.Roads = []string{"the_still_water_master"}
+	if err := c.encounter(s, s.Roads[0], "b"); err != nil || s.Phase != "aftermath" ||
+		s.Vitality != 11 || s.Gold != 0 || s.Reward != nil || len(s.EntryPoints) != 1 || s.EntryPoints[0] != 1 {
+		t.Fatal("free river alternative not available", err)
+	}
+	s = c.newRun(10)
+	s.Chapter = 3
+	s.Roads = []string{"the_bamboo_dancer"}
+	if err := c.encounter(s, s.Roads[0], "a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.resolveFight(s, c.Encounters[s.Encounter], s.Combat, "Defeat"); err != nil ||
+		s.Reward != nil || s.Phase != "aftermath" || s.Face != 1 {
+		t.Fatal("duel loss must not grant a stance", err, s.Reward)
 	}
 }

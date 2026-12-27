@@ -216,7 +216,8 @@ for test in (False, True):
     assert expected == (page.replace('data-instance="production"','data-instance="test"',1) if test else page)
     match=env.compile_expression(guard["ansible.builtin.assert"]["that"][1])
     assert match(wf_expected=expected, item={"content":expected})
-    assert not match(wf_expected=expected, item={"content":expected.replace("0.4.61","0.4.60")})
+    stale = re.sub(r"Prototype \d+\.\d+\.\d+", "Prototype 0.0.0", expected, count=1)
+    assert stale != expected and not match(wf_expected=expected, item={"content":stale})
 
 # Live fingerprints must match all six controller files, not merely an HTTP 200.
 release_guard = tasks["Verify embedded release fingerprints against controller files"]

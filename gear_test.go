@@ -394,3 +394,29 @@ func TestCursedGearTradeoffsAndDamage(t *testing.T) {
 	final:=c.finalEquipment(s)
 	if final.Totals.Vulnerability[1]!=1 || !final.Items[0].Cursed { t.Fatal("curse absent in score snapshot") }
 }
+
+
+func TestHollowCuirassTopLeftOpening(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(12)
+	c.acquire(s, "hollow_cuirass")
+	if err := c.equip(s, "hollow_cuirass"); err != nil {
+		t.Fatal(err)
+	}
+	const topLeft = Mask(1 << 0)
+	if g := c.gear(s); g.OpeningSynergy != topLeft {
+		t.Fatal("Hollow Cuirass must grant top-left opening synergy", g.OpeningSynergy)
+	}
+	if err := c.startCombat(s, c.Encounters["bridge_toll_bully"]); err != nil {
+		t.Fatal(err)
+	}
+	f := s.Combat
+	if f.OpeningSynergy != topLeft || f.Player.Persistent != topLeft || f.Player.History != topLeft {
+		t.Fatal("top-left opening missing from first round")
+	}
+	f.Round = 2
+	next := c.roundWithStances(f)
+	if next.Persistent != 0 || next.History != 0 {
+		t.Fatal("equipment opening must expire after round one")
+	}
+}

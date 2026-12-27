@@ -233,6 +233,8 @@ for r in curse_roads:
     assert r["option_b_label"] and r["option_a_points"] == "1" and r["option_b_points"] == "2"
     assert not any(r[k] for k in ("option_b_min_face","option_b_max_face","option_b_max_gold","forced_min_face","forced_max_face","forced_min_gold"))
 assert all(not any(fx == "item:"+i for i in cursed) for r in encounters.values() for col in ("win_or_a_effects","loss_effects","option_b_effects") for fx in r[col].split(";"))
+assert mask(items["hollow_cuirass"]["opening_synergy"]) == {"TL"}
+assert {i["id"] for i in items.values() if "TL" in mask(i["opening_synergy"])} == {"hollow_cuirass"}
 print("Validated five cursed items and three reputation-costed encounter rewards.")
 
 # Reputation-triggered encounters include noncombat alternatives. These

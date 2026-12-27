@@ -649,6 +649,56 @@ async function testEncounterCompletion(){
     assert.match(appElement.innerHTML,/1 shown/);
     assert.match(appElement.innerHTML,/<h3>Test Boots<\/h3>/);
     assert.doesNotMatch(appElement.innerHTML,/<h3>Breathing Vest<\/h3>/);
+    // The curse filter is independent of rarity, slot and search, and uses
+    // the catalogue flag instead of looking for a word in a description.
+    c.items.curse_fixture={...c.items.breathing_vest,id:'curse_fixture',name:'Hollow Cuirass',rarity:'rare',cursed:true,openingSynergy:1,description:'A hollow shell.'};
+    c.itemOrder.push('curse_fixture');
+    nav('equipment-catalog');
+    assert.match(appElement.innerHTML,/All equipment · 4 designs/);
+    assert.match(appElement.innerHTML,/4 shown/);
+    assert.match(appElement.innerHTML,/<select id="curse" aria-label="Curse status"><option value="all" selected>All equipment<\/option><option value="cursed">Cursed<\/option><option value="ordinary">Not cursed<\/option>/);
+    // Exercise the actual change listener and partial replacement of the list.
+    let updated='';
+    const replacements=[];
+    ctx.document.createElement=()=>({innerHTML:'',querySelector(id){updated=this.innerHTML;return {id};}});
+    for(const id of ['#collection-items','#collection-count'])elements[id]={replaceWith(node){replacements.push(node.id);}};
+    const change=(id,value)=>listeners.change({target:{id,value}});
+    change('curse','cursed');
+    assert.match(updated,/1 shown/);
+    assert.match(updated,/<h3>Hollow Cuirass<\/h3>/);
+    assert.doesNotMatch(updated,/<h3>Test Boots<\/h3>/);
+    assert.match(updated,/<option value="cursed" selected>Cursed<\/option>/);
+    change('category','boots');
+    assert.match(updated,/No matching equipment/);
+    change('category','chest');
+    assert.match(updated,/1 shown/);
+    change('rarity','common');
+    assert.match(updated,/0 shown/);
+    change('rarity','rare');
+    assert.match(updated,/1 shown/);
+    change('curse','ordinary');
+    assert.doesNotMatch(updated,/<h3>Hollow Cuirass<\/h3>/);
+    change('category','all');
+    change('rarity','all');
+    assert.match(updated,/3 shown/);
+    assert.equal(replacements.length,16);
+    assert.equal(t.getState(),null);
+    delete ctx.document.createElement;
+    for(const id of ['#collection-items','#collection-count'])delete elements[id];
+    nav('about');nav('equipment-catalog');
+    assert.match(appElement.innerHTML,/4 shown/);
+    assert.match(appElement.innerHTML,/<option value="all" selected>All equipment<\/option>/);
+    // A text search also intersects with the selected curse status.
+    vm.runInContext("filter.curse='cursed';filter.q='Hollow';render()",ctx);
+    assert.match(appElement.innerHTML,/1 shown/);
+    t.set(c,nextRoad);
+    const beforeCurseFilter=JSON.stringify(t.getState());
+    vm.runInContext("filter.curse='ordinary';render()",ctx);
+    assert.match(appElement.innerHTML,/0 shown/);
+    assert.equal(JSON.stringify(t.getState()),beforeCurseFilter);
+    delete c.items.curse_fixture;
+    c.itemOrder.pop();
+    t.set(c,null);
     nav('about');
     assert.match(appElement.innerHTML,/GNU General Public License v3\.0/);
     nav('catalog');

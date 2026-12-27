@@ -29,5 +29,5 @@ flowing_form_wraps,Flowing Form Wraps,gloves,rare,18,000/101/000,renew,0,0,0,0,,
 gravewind_boots,Gravewind Boots,boots,rare,19,000/000/020,renew,2,0,0,0,BM,The restless wind lends speed but drains your life.,0,-3,true,010/000/000
 mourning_silk_trousers,Mourning Silk Trousers,pants,uncommon,15,000/000/202,wear,-1,2,0,0,BL,Borrow momentum from the dead at the cost of reserves.,1,0,true,000/000/000
 ashen_gauntlets,Ashen Gauntlets,gloves,rare,20,000/202/000,renew,0,1,0,0,MR,Their strength leaves your center exposed.,1,0,true,000/020/000
-hollow_cuirass,Hollow Cuirass,chest,rare,21,101/020/000,renew,1,0,0,2,MM,The hollow shell restores strength but consumes life.,0,-5,true,000/000/010
+hollow_cuirass,Hollow Cuirass,chest,rare,21,101/020/000,renew,1,0,0,2,TL,The hollow shell restores strength but consumes life.,0,-5,true,000/000/010
 restless_crown,Crown of Restless Spirits,helmet,rare,20,020/000/000,renew,2,1,0,0,TR,Whispering spirits grant power but scatter your thoughts.,-1,0,true,000/000/000

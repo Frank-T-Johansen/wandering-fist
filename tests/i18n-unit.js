@@ -242,3 +242,20 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized equipment exchange label, confirmation and current/legacy messages passed.');
+
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Curse status','All equipment','Cursed','Not cursed']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+    const select=element('SELECT',{'aria-label':'Curse status'},[
+        element('OPTION',{value:'cursed'},[{nodeType:3,nodeValue:'Cursed'}])
+    ]);
+    i18n.tree(element('DIV',{},[select]));
+    assert.equal(select.attrs['aria-label'],t('Curse status'));
+    assert.equal(select.childNodes[0].attrs.value,'cursed');
+    assert.equal(select.childNodes[0].childNodes[0].nodeValue,t('Cursed'));
+}
+i18n.set('en');
+console.log('Localized curse filter labels and unchanged filter values passed.');

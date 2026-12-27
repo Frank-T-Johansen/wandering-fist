@@ -37,6 +37,8 @@ All tags|全部标签|全タグ|모든 태그|Todas las etiquetas|Alle Tags|Tutt
 All rarities|全部稀有度|全レア度|모든 희귀도|Todas las rarezas|Alle Seltenheiten|Tutte le rarità|Alle sjeldenheter|Toutes les raretés
 All types|全部类型|全種類|모든 유형|Todos los tipos|Alle Typen|Tutti i tipi|Alle typer|Tous les types
 All chapters|全部章节|全章|모든 장|Todos los capítulos|Alle Kapitel|Tutti i capitoli|Alle kapitler|Tous les chapitres
+Curse status|诅咒状态|呪いの有無|저주 여부|Estado de maldición|Fluchstatus|Stato della maledizione|Forbannelsesstatus|État de malédiction
+Not cursed|未受诅咒|呪いなし|저주 없음|Sin maldición|Nicht verflucht|Non maledetto|Ikke forbannet|Non maudit
 All slots|全部部位|全スロット|모든 부위|Todas las ranuras|Alle Plätze|Tutti gli slot|Alle plasser|Tous les emplacements
 starter|初始|初期|기본|Inicial|Start|Base|Start|de départ
 common|普通|コモン|일반|Común|Gewöhnlich|Comune|Vanlig|commune

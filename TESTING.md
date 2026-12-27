@@ -1063,3 +1063,7 @@ Deployment tests exercise same-size changes, first migration from zero timestamp
 ## v0.4.61 — order-independent score JSON and release identity
 
 The HTTP score regression checks the actual equipment keys rather than assuming a particular JSON field order, including vulnerability. The synthetic player audit logger is quiet during tests; the dedicated audit regression still exercises the audit output. Tests check fingerprints of embedded CSV, HTML and JavaScript, and require HTTPS health to match the verified backend.
+
+## v0.4.62 — cursed equipment filter and corner opening
+
+Check the Hollow Cuirass opening synergy in the first combat round and its expiry, and the unique top-left equipment opening. Catalogue tests cover all, cursed and non-cursed equipment, combined filters, empty results, read-only behaviour without a save, and translations.

@@ -1047,3 +1047,7 @@ The catalogue check in `tests/gear-catalog.py` verifies all duel and lethal base
 ## v0.4.57 — reduced-carryover regression
 
 The exact damage projection in `TestTutorialReducedCarryover` is 7 dealt and 5 received with the strengthened common strikes. The test still requires End round rather than an unaffordable punch and legal advice through the subsequent round.
+
+## v0.4.58 — faster deployment
+
+The offline `tests/deploy-config.py` checks SSH multiplexing and pipelining, isolated root-owned archive caches, and unconditional remote extraction checks. It runs the same tar packing command on scratch copies of the actual deployment files, verifies archive content and modes, checks that changed checkout timestamps do not change the archive hashes, and verifies that an application-code edit does not change the music or artwork archive. It also extracts the bundles and verifies the resulting files. Use `ansible-playbook ansible/install.yml --syntax-check` and a test-instance deployment to validate SSH and sudo behaviour on the actual controller and target. The Go tests and health checks remain mandatory.

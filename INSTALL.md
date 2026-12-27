@@ -105,11 +105,35 @@ ansible-playbook ansible/install.yml -e wf_acme_email=admin@example.org
 
 Without an email, the installer uses Certbot's no-email registration option.
 The target does not need GitHub access or your GitHub credentials. The playbook
-copies source, transfers artwork as an archive, runs Go unit and HTTP integration
+transfers source, music and artwork as separate cached archives, runs Go unit and HTTP integration
 tests plus the embedded catalog check, and builds on the target before replacing
 the application. It creates an unprivileged non-login service account and
 configures systemd, Nginx, Certbot and a public certificate. Reruns preserve
 the saved journeys and reuse existing certificates.
+
+### Deployment speed
+
+Run the playbook from the repository root to use the supplied `ansible.cfg`.
+OpenSSH connection multiplexing is enabled with a five-minute idle lifetime,
+and SSH pipelining reduces module-transfer overhead. If a particular host
+requires a TTY for sudo, set `ansible_pipelining=false` for that host in the
+inventory (or pass `-e ansible_pipelining=false` for a single run).
+
+The three deterministic tar archives are cached in
+`/opt/wandering-fist/deploy-cache/` (test: `/opt/wandering-fist-test/deploy-cache/`).
+Ansible checks their content checksums before transferring them, so unchanged
+music and illustrations do not need to cross the network again. Cached files
+are still checked against the extracted source on every deployment. The cache
+is disposable; deleting it only causes those archives to be uploaded again.
+All Go tests, the build and deployment health checks still run normally.
+
+To check the active settings and time a test deployment:
+
+```bash
+ansible-config view
+time ansible-playbook ansible/install.yml -e wf_test=true
+```
+
 
 The Go service listens on `127.0.0.1:8080` by default. Nginx listens on
 80/443, exposes ACME challenge files over HTTP, redirects ordinary HTTP to

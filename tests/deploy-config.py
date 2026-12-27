@@ -2,6 +2,11 @@
 """Offline configuration checks; requires PyYAML and Jinja2 (included with Ansible)."""
 from pathlib import Path
 import configparser
+import hashlib
+import os
+import shutil
+import tarfile
+import tempfile
 import re
 import subprocess
 import yaml
@@ -17,6 +22,8 @@ cfg = configparser.ConfigParser()
 cfg.read(root / "ansible.cfg")
 assert cfg["defaults"]["inventory"] == "ansible/inventory.ini"
 assert cfg["defaults"].getboolean("host_key_checking")
+assert cfg["ssh_connection"].getboolean("pipelining")
+assert {"ControlMaster=auto", "ControlPersist=300s"} <= set(cfg["ssh_connection"]["ssh_args"].split())
 example = (ansible / "inventory.ini.example").read_text()
 assert "ansible_host=game.example.org ansible_user=your_ssh_user" in example
 assert "[wandering_fist:vars]\nwf_https_domain=game.example.org" in example
@@ -71,6 +78,89 @@ assert (defaults["wf_instance"], defaults["wf_user"], defaults["wf_root"], defau
     "wandering-fist", "wandering-fist", "/opt/wandering-fist", "/var/lib/wandering-fist", 8080)
 assert (test_defaults["wf_instance"], test_defaults["wf_user"], test_defaults["wf_root"], test_defaults["wf_state"], test_defaults["wf_port"], test_defaults["wf_test_https_port"]) == (
     "wandering-fist-test", "wandering-fist-test", "/opt/wandering-fist-test", "/var/lib/wandering-fist-test", 8081, 8443)
+# Verify the actual pack command and allowlist as well as the deployment
+# wiring. Archives must be deterministic across checkouts and independent
+# so a source change cannot cause the music/art to be sent again.
+cache = next(t for t in play["tasks"] if t["name"] == "Create instance-specific deployment cache")
+assert cache["ansible.builtin.file"]["mode"] == "0700"
+deploy = next(t for t in play["tasks"] if t["name"] == "Deploy source, data and browser assets as cached bundles")
+allocate, pack, transfer, extract = deploy["block"]
+for t in (allocate, pack, deploy["always"][0]):
+    assert t["delegate_to"] == "localhost" and not t["become"] and t["run_once"]
+for t in (pack, transfer, extract):
+    assert t["loop"] == "{{ wf_deploy_bundles }}"
+assert transfer["ansible.builtin.copy"]["mode"] == "0600"
+assert extract["ansible.builtin.unarchive"]["remote_src"] is True
+assert "when" not in extract, "Recovery must not depend on whether the archive was uploaded"
+for ctx in (defaults, test_defaults):
+    cache_path = env.from_string(cache["ansible.builtin.file"]["path"]).render(ctx)
+    for name in ("source", "music", "artwork"):
+        item_ctx = {**ctx, "item": {"name": name}}
+        dest = env.from_string(transfer["ansible.builtin.copy"]["dest"]).render(item_ctx)
+        assert dest == cache_path + "/" + name + ".tar"
+        assert env.from_string(extract["ansible.builtin.unarchive"]["src"]).render(item_ctx) == dest
+        assert env.from_string(extract["ansible.builtin.unarchive"]["dest"]).render(item_ctx) == ctx["wf_root"] + "/src"
+
+bundles = [{**b, "paths": expr(b["paths"])(**defaults) if isinstance(b["paths"], str) else b["paths"]}
+           for b in defaults["wf_deploy_bundles"]]
+assert [b["name"] for b in bundles] == ["source", "music", "artwork"]
+assert bundles[0]["paths"] == [p for p in defaults["wf_source_files"] if not p.startswith("web/music/")]
+assert bundles[1]["paths"] == [p for p in defaults["wf_source_files"] if p.startswith("web/music/")]
+assert bundles[2]["paths"] == ["web/art"]
+pack_args = expr(pack["ansible.builtin.command"]["argv"])
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    repo = tmp / "project"
+    repo.mkdir()
+    (repo / "ansible").mkdir()
+    out = tmp / "archives"
+    out.mkdir()
+    for path in defaults["wf_source_files"]:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / path, repo / path)
+    shutil.copytree(root / "web/art", repo / "web/art")
+    # Exercise the real playbook's argv on a scratch source tree. Never
+    # change files or their timestamps in the working tree.
+    def bundle_hashes():
+        hashes = {}
+        for bundle in bundles:
+            args = pack_args(wf_bundle_dir={"path": str(out)}, playbook_dir=str(repo / "ansible"), item=bundle)
+            subprocess.run(args, check=True)
+            archive = out / (bundle["name"] + ".tar")
+            hashes[bundle["name"]] = hashlib.sha256(archive.read_bytes()).hexdigest()
+            with tarfile.open(archive) as tar:
+                entries = tar.getmembers()
+                files = {m.name for m in entries if m.isfile()}
+                expected = {p.relative_to(repo).as_posix()
+                            for p in (repo / "web/art").rglob("*") if p.is_file()} if bundle["name"] == "artwork" else set(bundle["paths"])
+                assert files == expected
+                assert all(m.uid == m.gid == m.mtime == 0 for m in entries)
+                assert all(m.mode == 0o644 for m in entries if m.isfile())
+                for m in entries:
+                    if m.isfile():
+                        assert tar.extractfile(m).read() == (repo / m.name).read_bytes()
+        return hashes
+    first = bundle_hashes()
+    for path in repo.rglob("*"):
+        os.utime(path, (1234567890, 1234567890))
+    assert bundle_hashes() == first, "File and directory mtimes must not affect checksums"
+    with (repo / "web/app.js").open("ab") as f:
+        f.write(b"\n// deployment test")
+    second = bundle_hashes()
+    assert second["source"] != first["source"]
+    assert second["music"] == first["music"] and second["artwork"] == first["artwork"]
+    # Verify all files can be extracted into the existing deployment tree.
+    extracted = tmp / "extracted"
+    extracted.mkdir()
+    for bundle in bundles:
+        subprocess.run(["tar", "--extract", "--no-same-owner", "--file",
+                        str(out / (bundle["name"] + ".tar")), "--directory", str(extracted)], check=True)
+    for path in defaults["wf_source_files"]:
+        assert (extracted / path).read_bytes() == (repo / path).read_bytes()
+    for path in (repo / "web/art").rglob("*"):
+        if path.is_file():
+            assert (extracted / path.relative_to(repo)).read_bytes() == path.read_bytes()
+
 params = next(t["ansible.builtin.assert"]["that"] for t in play["pre_tasks"]
               if t["name"] == "Verify deployment parameters")
 # Inventory mistakes must fail before any remote connection or source scan.

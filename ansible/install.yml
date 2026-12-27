@@ -76,6 +76,19 @@
       - web/music/duel.mp3
       - web/music/lethal.mp3
       - web/music/master.mp3
+    # Keep large, infrequently changed assets separate from the application.
+    # Each bundle uses only the declared deployment paths (no inventory or .git).
+    wf_deploy_bundles:
+      - name: source
+        paths: "{{ wf_source_files | reject('match', '^web/music/') | list }}"
+        mode: '0644'
+      - name: music
+        paths: "{{ wf_source_files | select('match', '^web/music/') | list }}"
+        mode: '0644'
+      - name: artwork
+        paths:
+          - web/art
+        mode: 'u=rwX,go=rX'
   pre_tasks:
     - name: Validate inventory syntax and HTTPS hostname before SSH
       ansible.builtin.assert:
@@ -226,6 +239,14 @@
         - "{{ wf_root }}/src/web"
         - "{{ wf_root }}/src/web/music"
 
+    - name: Create instance-specific deployment cache
+      ansible.builtin.file:
+        path: "{{ wf_root }}/deploy-cache"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
     - name: Create private persistent state directory
       ansible.builtin.file:
         path: "{{ wf_state }}"
@@ -234,59 +255,67 @@
         group: "{{ wf_user }}"
         mode: '0700'
 
-    - name: Deploy source, data and browser assets
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../{{ item }}"
-        dest: "{{ wf_root }}/src/{{ item }}"
-        owner: root
-        group: root
-        mode: '0644'
-      loop: "{{ wf_source_files }}"
-
-    # WebP is already compressed. Send one tar file instead of hundreds of
-    # small files, which cost multiple SSH round trips per image.
-    - name: Deploy artwork as one archive
+    # Batch the transfers to avoid per-file SSH round trips. Normalize tar
+    # metadata so an unchanged bundle has the same checksum on every run,
+    # including after a fresh checkout. WebP and MP3 are already compressed.
+    - name: Deploy source, data and browser assets as cached bundles
       block:
-        - name: Allocate temporary artwork bundle on the controller
+        - name: Allocate temporary bundle directory on the controller
           ansible.builtin.tempfile:
-            state: file
-            suffix: .tar
+            state: directory
+            prefix: wandering-fist-
           delegate_to: localhost
           become: false
           run_once: true
-          register: wf_art_bundle
+          register: wf_bundle_dir
 
-        - name: Pack local artwork
+        - name: Pack deterministic deployment bundles
           ansible.builtin.command:
-            argv:
-              - tar
-              - --create
-              - --file
-              - "{{ wf_art_bundle.path }}"
-              - --directory
-              - "{{ playbook_dir }}/../web"
-              - --mode=u=rwX,go=rX
-              - art
+            argv: >-
+              {{ ['tar', '--create', '--file', wf_bundle_dir.path ~ '/' ~ item.name ~ '.tar',
+                  '--directory', playbook_dir ~ '/..', '--format=gnu', '--sort=name',
+                  '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner',
+                  '--mode=' ~ item.mode, '--'] + item.paths }}
           delegate_to: localhost
           become: false
           run_once: true
           changed_when: false
+          loop: "{{ wf_deploy_bundles }}"
+          loop_control:
+            label: "{{ item.name }}"
 
-        - name: Transfer and extract artwork
-          ansible.builtin.unarchive:
-            src: "{{ wf_art_bundle.path }}"
-            dest: "{{ wf_root }}/src/web"
+        - name: Transfer changed bundles only
+          ansible.builtin.copy:
+            src: "{{ wf_bundle_dir.path }}/{{ item.name }}.tar"
+            dest: "{{ wf_root }}/deploy-cache/{{ item.name }}.tar"
             owner: root
             group: root
+            mode: '0600'
+          loop: "{{ wf_deploy_bundles }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        # Always check the extracted files, not just whether the archive
+        # changed. This also repairs an interrupted extract or missing file.
+        - name: Verify and extract cached bundles
+          ansible.builtin.unarchive:
+            src: "{{ wf_root }}/deploy-cache/{{ item.name }}.tar"
+            dest: "{{ wf_root }}/src"
+            remote_src: true
+            owner: root
+            group: root
+          loop: "{{ wf_deploy_bundles }}"
+          loop_control:
+            label: "{{ item.name }}"
       always:
-        - name: Remove controller artwork bundle
+        - name: Remove controller bundle directory
           ansible.builtin.file:
-            path: "{{ wf_art_bundle.path }}"
+            path: "{{ wf_bundle_dir.path }}"
             state: absent
           delegate_to: localhost
           become: false
           run_once: true
-          when: wf_art_bundle.path is defined
+          when: wf_bundle_dir.path is defined
 
     - name: Discover previously deployed illustrations
       ansible.builtin.find:

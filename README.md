@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.57
+# The Wandering Fist — browser prototype v0.4.58
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 116 encounters and 27 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -753,3 +753,7 @@ Improve twenty low-scoring common strikes with one more attack point; the weakes
 ### v0.4.57 — tutorial test correction
 
 Update the reduced-energy tutorial regression to expect the extra incoming damage from the v0.4.56 Needle Fist balance change. No gameplay, ranking or save changes.
+
+### v0.4.58 — faster Ansible deployment
+
+Reuse SSH connections for longer, enable pipelining, and transfer source, music and artwork as three checksum-cached archives. Unchanged archives are not uploaded again; extraction checks and all build/test gates remain in place. No gameplay, ranking or save changes.

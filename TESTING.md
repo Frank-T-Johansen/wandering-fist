@@ -1079,3 +1079,7 @@ Frontend checks distinguish roadside, town and capital equipment service heading
 ## v0.4.65 — remove direct equipment trades
 
 Frontend tests verify that no merchant profile renders direct equipment trade controls, while sales, purchases, technique exchanges and armor upgrades retain their restrictions. The Go test verifies stale direct trade requests are rejected without mutation and separate sale and purchase use the usual prices. All live Rules translations describe the remaining services.
+
+## v0.4.66 — cursed equipment tutorial
+
+Tests verify the cursed Equip target for occupied and empty slots, newest eligible curse only, independent ordinary-equipment hint, already-equipped and combat-lock exclusions, acknowledgment across reload, and removal of redundant card text while retaining the catalogue badge. All 35 contextual topics have complete translations.

@@ -33,7 +33,7 @@ vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+
 globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,clearClosedTutorial,placeTutorial,readTutorialCookie,
    setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
    setView(v){view=v;},getView(){return view;},getState(){return state;},
-   setGear(phase,inventory,equipped,combat=null){catalog={items:{old:{id:'old',slot:'boots'},newer:{id:'newer',slot:'boots'},helmet:{id:'helmet',slot:'helmet'}}};state={phase,inventory,equipped,combat};},
+   setGear(phase,inventory,equipped,combat=null){catalog={items:{old:{id:'old',slot:'boots'},newer:{id:'newer',slot:'boots'},helmet:{id:'helmet',slot:'helmet'},curse:{id:'curse',slot:'boots',cursed:true},curse2:{id:'curse2',slot:'helmet',cursed:true}}};state={phase,inventory,equipped,combat};},
    activeTarget(){return tutorialActive?.target;},
    setBusyFlag(v){busy=v;},setRecovering(v){recovering=v;},
    reload(){closeTutorial();tutorialProgress={skipped:false,seen:new Set()};},
@@ -41,7 +41,7 @@ globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybe
    mockRender(fn){render=fn;},about};
 `,ctx);
 const t=ctx.test,steps=t.tutorialSteps,byID=id=>steps.find(s=>s.id===id);
-assert.equal(steps.length,34);assert.equal(new Set(steps.map(s=>s.id)).size,34);
+assert.equal(steps.length,35);assert.equal(new Set(steps.map(s=>s.id)).size,35);
 assert.match(t.about(),/data-action="reset_tutorial"/);
 t.mockRender(()=>{renderCount++;t.maybeTutorial();});
 function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
@@ -103,6 +103,10 @@ t.reload();t.maybeTutorial();active(undefined);
 // item in the same slot triggers the first, even in the middle of a shop visit.
 t.setGear('shop',['old'],{boots:'old'});t.setView('game');see('unequipped-item');t.maybeTutorial();active(undefined);
 t.setGear('shop',['old','helmet'],{boots:'old',helmet:'helmet'});t.maybeTutorial();active(undefined);
+// The original navigation reminder also works for a curse in an empty slot.
+t.setGear('aftermath',['curse'],{});t.maybeTutorial();active('unequipped-item');
+assert.match(copy.textContent,/occupied or if it is cursed/);t.closeTutorial();
+
 t.setGear('shop',['old','newer','helmet'],{boots:'old',helmet:'helmet'});t.maybeTutorial();active('unequipped-item');
 assert.equal(t.activeTarget(),targetBySelector.get(byID('unequipped-item').target));
 document.documentElement={dataset:{}};
@@ -125,6 +129,32 @@ t.setView('gear');see('equipment');t.maybeTutorial();active(undefined);
 t.setPhase('finished',null,'practice');see('score');t.maybeTutorial();active(undefined);
 t.setPhase('finished');t.maybeTutorial();ok('score');active(undefined);
 assert.equal(t.readTutorialCookie().seen.size,34);
+// A new independent topic remains unseen for players with all previous hints acknowledged.
+assert(!t.readTutorialCookie().seen.has('equip-cursed-item'));
+t.setView('gear');see('equip-cursed-item','equip-item');
+t.setGear('aftermath',['old'],{boots:'old'});t.maybeTutorial();active(undefined);
+t.setGear('aftermath',['curse'],{boots:'curse'});t.maybeTutorial();active(undefined);
+t.setGear('combat',['curse'],{},{});t.maybeTutorial();active(undefined);
+// Cursed gear in either an occupied or empty slot is eligible; the ordinary
+// occupied-slot tutorial must not falsely explain why a curse is unequipped.
+t.setGear('aftermath',['old','curse'],{boots:'old'});
+assert(!byID('equip-item').when());
+t.setView('game');assert(byID('unequipped-item').when());
+// The original navigation hint now describes either reason correctly.
+assert.match(byID('unequipped-item').text,/occupied or if it is cursed/);
+t.maybeTutorial();active(undefined);
+t.setView('gear');t.maybeTutorial();active('equip-cursed-item');
+assert.equal(t.activeTarget(),targetBySelector.get(byID('equip-cursed-item').target));
+t.closeTutorial();
+t.setGear('aftermath',['curse'],{});win.innerWidth=390;win.innerHeight=844;
+t.maybeTutorial();active('equip-cursed-item');assert.match(copy.textContent,/never equipped automatically, even if the slot is empty/);
+assert(Number.parseFloat(modal.style.left)>=12);
+ok('equip-cursed-item');active(undefined);
+assert(t.readTutorialCookie().seen.has('equip-cursed-item'));
+assert.equal(t.readTutorialCookie().seen.size,35);
+t.reload();t.setGear('aftermath',['curse','curse2'],{});t.maybeTutorial();active(undefined);
+win.innerWidth=1440;win.innerHeight=850;
+
 // Reset clears only tutorial progress; it doesn't send actions or change the journey.
 t.setPhase('travel');const before=t.getState();t.setView('about');see('resources','roads');
 t.resetTutorial();assert.equal(renderCount,1);assert.equal(t.getView(),'game');assert.equal(t.getState(),before);
@@ -147,7 +177,7 @@ blocked=true;t.reload();t.setPhase('travel');see('welcome');t.maybeTutorial();ok
 t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
 blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
-console.log('Tutorial unit checks passed: 34 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
+console.log('Tutorial unit checks passed: 35 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
 
 
 // A portrait combat tutorial may show the complete overview, but must

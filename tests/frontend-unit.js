@@ -287,6 +287,39 @@ assert.match(otherEquipment(t.equipment()),/No items yet/);
 s.inventory=['boots'];s.equipped={boots:'boots'};
 delete c.items.spare_boots;
 
+// The cursed tutorial is independent of the ordinary occupied-slot hint.
+// Even an empty slot can have a cursed item waiting in Other equipment.
+{
+    const curse={...boots,id:'curse_boots',name:'Cursed Boots',cursed:true,vulnerability:[1,0,0,0,0,0,0,0,0]};
+    const latest={...curse,id:'curse_helmet',name:'Cursed Helmet',slot:'helmet'};
+    c.items.curse_boots=curse;c.items.curse_helmet=latest;
+    s.inventory=['curse_boots'];s.equipped={};
+    let html=t.equipment();
+    assert.match(html,/data-action="equip" data-item="curse_boots" data-tutorial-equip-cursed="true"[^>]*>Equip/);
+    assert.doesNotMatch(html,/data-tutorial-equip="true"|Equip manually|Encounter only ·/);
+    assert.match(html,/Extra damage only on unblocked hits/);
+    assert.match(t.itemCard(curse,'',false,true),/reference-price">Encounter only/);
+    s.inventory=['boots','curse_boots'];s.equipped={boots:'boots'};
+    html=t.equipment();
+    assert.match(html,/data-item="curse_boots" data-tutorial-equip-cursed="true"/);
+    assert.doesNotMatch(html,/data-tutorial-equip="true"/);
+    s.inventory.push('curse_helmet');
+    html=t.equipment();
+    assert.equal((html.match(/data-tutorial-equip-cursed=/g)||[]).length,1);
+    assert.match(html,/data-item="curse_helmet" data-tutorial-equip-cursed="true"/);
+    s.equipped.helmet='curse_helmet';
+    assert.match(t.equipment(),/data-item="curse_boots" data-tutorial-equip-cursed="true"/);
+    s.equipped.boots='curse_boots';
+    assert.doesNotMatch(t.equipment(),/data-tutorial-equip-cursed/);
+    assert.match(t.equipment(),/data-item="boots" data-tutorial-equip="true"/);
+    s.equipped={boots:'boots'};s.phase='combat';s.combat={};
+    assert.doesNotMatch(t.equipment(),/data-tutorial-equip-cursed/);
+    assert.match(t.equipment(),/data-action="equip" data-item="curse_helmet" disabled/);
+    s.phase='travel';s.combat=null;s.inventory=['boots'];s.equipped={boots:'boots'};
+    delete c.items.curse_boots;delete c.items.curse_helmet;
+    console.log('Cursed equipment tutorial targets, combat lock and compact card passed.');
+}
+
 s.deck=[];s.shop={profile:'roadside',item:'boots',offers:[],used:[]};s.phase='shop';s.inventory=[];
 assert.match(t.shop(),/Equipment for sale/);
 assert.match(t.shop(),/data-choice="item" data-item="boots"/);

@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.65','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.66','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -627,15 +627,19 @@ function itemCard(i,button='',equipped=false,reference=false,showUpgrade=false){
 }
 function renderItemCard(i,button='',equipped=false,reference=false,preview=null){
   const bonuses=itemBonuses(i);
-  return `<article class="ability gear-card ${esc(i.rarity)}${i.cursed?' cursed-gear':''}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}${i.cursed?' · Cursed':''}</div></div>${equipped?'<span class="equipped-mark">Equipped</span>':reference?`<span class="reference-price">${i.cursed?'Encounter only':esc(i.price)+' gold'}</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def',preview})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy}):''}${vulnerabilityGrid(i.vulnerability)}</div><p class="mechanic">${i.renewing?'Renewing armor':'Wear-out armor'}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(b=>`<li${b.startsWith('-')?' class="curse-penalty"':''}>${esc(b)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${arr(i.vulnerability).some(Boolean)?'<p class="curse-penalty">Extra damage only on unblocked hits.</p>':''}${i.cursed?'<p class="curse-penalty">Encounter only · Equip manually</p>':''}${button}</article>`;
+  return `<article class="ability gear-card ${esc(i.rarity)}${i.cursed?' cursed-gear':''}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}${i.cursed?' · Cursed':''}</div></div>${equipped?'<span class="equipped-mark">Equipped</span>':reference?`<span class="reference-price">${i.cursed?'Encounter only':esc(i.price)+' gold'}</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def',preview})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy}):''}${vulnerabilityGrid(i.vulnerability)}</div><p class="mechanic">${i.renewing?'Renewing armor':'Wear-out armor'}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(b=>`<li${b.startsWith('-')?' class="curse-penalty"':''}>${esc(b)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${arr(i.vulnerability).some(Boolean)?'<p class="curse-penalty">Extra damage only on unblocked hits.</p>':''}${button}</article>`;
 }
 function shopGear(sh){const i=item(sh.item);if(!i||i.cursed)return '<p class="muted">No new equipment in stock.</p>';const sold=arr(sh.used).includes('item:'+i.id)||arr(state.inventory).includes(i.id),p=price(i.price);return itemCard(i,action(sold?'Owned':`Buy · ${p} gold`,'shop',{choice:'item',item:i.id},sold||p>state.gold));}
 function equipmentChangeAllowed(){return !!state&&['travel','shop','reward','aftermath'].includes(state.phase)&&!state.combat;}
-// Inventory is appended on acquisition. Use the newest unequipped item in
-// an occupied slot, including after a reload of an existing journey.
+// Inventory is appended on acquisition. Ordinary spare gear and cursed
+// gear have different reasons for staying unequipped, even after a reload.
 function tutorialUnequippedItem(){
   const worn=state?.equipped||{};
-  return arr(state?.inventory).map(item).reverse().find(i=>i&&worn[i.slot]&&worn[i.slot]!==i.id);
+  return arr(state?.inventory).map(item).reverse().find(i=>i&&!i.cursed&&worn[i.slot]&&worn[i.slot]!==i.id);
+}
+function tutorialUnequippedCursedItem(){
+  const worn=state?.equipped||{};
+  return arr(state?.inventory).map(item).reverse().find(i=>i?.cursed&&worn[i.slot]!==i.id);
 }
 function gearStatSummary(g){
   const values=[['Maximum vitality',g.maxVitality],['Maximum energy',g.maxEnergy],['Energy regenerated',g.regenEnergy],['Cards per round',g.handSize],['Travel healing','+'+g.travelHeal],['Combat round healing','+'+g.roundHeal]];
@@ -649,8 +653,8 @@ function scoreEquipment(snapshot){
 }
 function equipment(){
   if(!state)return heading('Equipment','Start a journey to collect equipment.');
-  const worn=state.equipped||{}, owned=arr(state.inventory).map(item).filter(Boolean), other=owned.filter(i=>worn[i.slot]!==i.id), active=gearSlots.map(slot=>item(worn[slot])).filter(Boolean), total=k=>active.reduce((n,i)=>n+(i[k]||0),0), locked=!equipmentChangeAllowed(), tutorialItem=locked?null:tutorialUnequippedItem();
-  return heading('Equipment',`${active.length}/5 slots equipped`,locked?'Equipment is locked until combat ends.':'Select one owned item per slot. New items fill empty slots automatically.')+`${gearStatSummary({maxVitality:Math.max(1,20+total('maxVitality')),maxEnergy:Math.max(1,4+total('maxEnergy')),regenEnergy:Math.max(1,3+total('regenEnergy')),handSize:Math.max(1,6+total('handSize')),travelHeal:total('travelHeal'),roundHeal:total('roundHeal')})}${vulnerabilityGrid(Array.from({length:9},(_,z)=>active.reduce((n,i)=>n+(i.vulnerability?.[z]||0),0)))}<div class="gear-slots">${gearSlots.map(slot=>{const i=item(worn[slot]);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?itemCard(i,i.cursed?action('Unequip','unequip',{item:i.id},locked,'secondary'):'',true):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div><h2 class="combat-toolbar">Other equipment</h2><div class="collection">${other.map(i=>itemCard(i,action('Equip','equip',{item:i.id,...(i.id===tutorialItem?.id?{'tutorial-equip':'true'}:{})},locked))).join('')||(owned.length?'<p class="empty">No unequipped equipment.</p>':'<p class="empty">No items yet. Visit shops or seek item rewards on the road.</p>')}</div>`;
+  const worn=state.equipped||{}, owned=arr(state.inventory).map(item).filter(Boolean), other=owned.filter(i=>worn[i.slot]!==i.id), active=gearSlots.map(slot=>item(worn[slot])).filter(Boolean), total=k=>active.reduce((n,i)=>n+(i[k]||0),0), locked=!equipmentChangeAllowed(), tutorialItem=locked?null:tutorialUnequippedItem(), cursedTutorialItem=locked?null:tutorialUnequippedCursedItem();
+  return heading('Equipment',`${active.length}/5 slots equipped`,locked?'Equipment is locked until combat ends.':'Select one owned item per slot. New non-cursed items fill empty slots automatically.')+`${gearStatSummary({maxVitality:Math.max(1,20+total('maxVitality')),maxEnergy:Math.max(1,4+total('maxEnergy')),regenEnergy:Math.max(1,3+total('regenEnergy')),handSize:Math.max(1,6+total('handSize')),travelHeal:total('travelHeal'),roundHeal:total('roundHeal')})}${vulnerabilityGrid(Array.from({length:9},(_,z)=>active.reduce((n,i)=>n+(i.vulnerability?.[z]||0),0)))}<div class="gear-slots">${gearSlots.map(slot=>{const i=item(worn[slot]);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?itemCard(i,i.cursed?action('Unequip','unequip',{item:i.id},locked,'secondary'):'',true):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div><h2 class="combat-toolbar">Other equipment</h2><div class="collection">${other.map(i=>itemCard(i,action('Equip','equip',{item:i.id,...(i.id===tutorialItem?.id?{'tutorial-equip':'true'}:{}),...(i.id===cursedTutorialItem?.id?{'tutorial-equip-cursed':'true'}:{})},locked))).join('')||(owned.length?'<p class="empty">No unequipped equipment.</p>':'<p class="empty">No items yet. Visit shops or seek item rewards on the road.</p>')}</div>`;
 }
 // Seeded play is optional and never the default CTA. Never replace a saved
 // journey without the separate confirmation dialog.
@@ -859,7 +863,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
 
   <h3 id="rules-gear">Equipment</h3>
   <p>Acquire items from shops or encounter rewards. Gifts show their fixed reward and may require winning a fight, spending gold or sacrificing Face. You cannot receive a second copy of an item you already own.</p>
-  <p>Equip up to one item per slot in <strong>Equipment</strong>. New items automatically fill an empty slot; otherwise you choose which owned item to wear. You can change gear only between combats. Unequipped items grant no bonuses.</p>
+  <p>Equip up to one item per slot in <strong>Equipment</strong>. New non-cursed items automatically fill an empty slot; otherwise you choose which owned item to wear. You can change gear only between combats. Unequipped items grant no bonuses.</p>
   <p>Cursed equipment offers stronger bonuses with penalties. It is found only at forbidden locations, costs Face to obtain, and is never equipped automatically. You can unequip it between fights. Vulnerability adds damage once per marked zone only when damage gets through defense and armor.</p>
   <p>Looting forbidden sites requires no minimum Face. Dust and debris cost 1 vitality, but never reduce you below 1.</p>
   <table class="rules-armor-zones">
@@ -973,12 +977,14 @@ const tutorialSteps=[
     title:'Upgrade your armor',text:'At shops offering armor upgrades, improve an owned piece of equipment for gold. The upgrade line shows which zone gains 1 armor. Each item can be upgraded once, and you can use this service once per visit.'},
   {id:'shop-leave',when:()=>tutorialGame('shop'),target:'#app [data-action="shop"][data-choice="leave"]',
     title:'Continue your journey',text:'When you are finished shopping, press Leave shop to continue your journey. You do not need to buy anything.'},
-  {id:'unequipped-item',when:()=>['game','gear'].includes(view)&&equipmentChangeAllowed()&&!!tutorialUnequippedItem(),target:'#main-nav [data-view="gear"]',fallbackTarget:'#menu-toggle',
-    title:'Equipment not automatically equipped',text:'You have received equipment for an already occupied slot. It stays in your inventory and does not replace what you are wearing. Open Equipment to equip it manually.'},
+  {id:'unequipped-item',when:()=>['game','gear'].includes(view)&&equipmentChangeAllowed()&&!!(tutorialUnequippedItem()||tutorialUnequippedCursedItem()),target:'#main-nav [data-view="gear"]',fallbackTarget:'#menu-toggle',
+    title:'Equipment not automatically equipped',text:'New equipment stays in your inventory if its slot is already occupied or if it is cursed. Open Equipment to equip it manually.'},
   {id:'deck',when:()=>view==='deck'&&!!state,target:'#app .filters',
     title:'Review your deck',text:'Inspect your techniques, upgrades and tags here. Search or filter without changing your deck. The synergy grids at the bottom show which zones your deck uses and supplies.'},
   {id:'equipment',when:()=>view==='gear'&&!!state,target:'#app .gear-slots',
-    title:'Wear your equipment',text:'You can equip one item in each slot between fights. Review armor and magical bonuses, and choose which items to wear. New items automatically fill empty slots.'},
+    title:'Wear your equipment',text:'You can equip one item in each slot between fights. Review armor and magical bonuses, and choose which items to wear. New non-cursed items automatically fill empty slots.'},
+  {id:'equip-cursed-item',when:()=>view==='gear'&&equipmentChangeAllowed()&&!!tutorialUnequippedCursedItem(),target:'#app [data-tutorial-equip-cursed]',
+    title:'Equip cursed equipment',text:'Cursed items are never equipped automatically, even if the slot is empty. Review their bonuses and penalties, then press Equip if you want to wear the item.'},
   {id:'equip-item',when:()=>view==='gear'&&equipmentChangeAllowed()&&!!tutorialUnequippedItem(),target:'#app [data-tutorial-equip]',
     title:'Equip your new armor',text:'This piece of armor is not equipped. Press Equip to wear it instead of the item in that slot. Your previous equipment stays in your inventory.'},
   {id:'score',when:()=>tutorialGame('finished')&&state.mode==='ranked'&&!state.scoreSubmitted,target:'#app .score-submit',

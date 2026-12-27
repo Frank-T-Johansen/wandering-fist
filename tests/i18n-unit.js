@@ -277,3 +277,12 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized roadside equipment heading passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Equip cursed equipment','Cursed items are never equipped automatically, even if the slot is empty. Review their bonuses and penalties, then press Equip if you want to wear the item.','Select one owned item per slot. New non-cursed items fill empty slots automatically.']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+}
+i18n.set('en');
+console.log('Localized cursed equipment hint and auto-equip guidance passed.');

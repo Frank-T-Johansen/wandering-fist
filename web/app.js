@@ -16,10 +16,12 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.52 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.53 ·','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
+  const version=$('#footer-version');if(version)version.title=tr('Changelog');
+  if($('#changelog-dialog')?.open)$('#changelog-list').innerHTML=changelogHTML();
   syncMusicControls();syncLayoutControls();
 }
 function changeLanguage(code){
@@ -27,6 +29,20 @@ function changeLanguage(code){
   setupLanguage();setTheme(document.documentElement.dataset.theme||readTheme());
   if(!busy&&!recovering&&catalog){error('');filter.q='';render();}
   else if(!catalog&&!recovering) {const status=app.querySelector('p');if(status)status.textContent=tr('Loading the road…');}
+}
+// Release history is presentation-only and independent of the current journey.
+function changelogHTML(){
+  const rows=typeof WF_CHANGELOG_ROWS==='string'?WF_CHANGELOG_ROWS.trim().split('\n').filter(Boolean).map(row=>row.split('|')):[];
+  const column=1+Math.max(0,['en','zh-CN','ja','ko','es','de','it','nb','fr'].indexOf(i18n?.get()||'en'));
+  if(!rows.length)return `<p class="muted">${esc(tr('Version history is unavailable.'))}</p>`;
+  return `<ol class="changelog-entries">${rows.map(row=>`<li><strong>v${esc(row[0])}</strong><span>${esc(row[column]||row[1])}</span></li>`).join('')}</ol>`;
+}
+function openChangelog(){
+  const d=$('#changelog-dialog'),list=$('#changelog-list');
+  if(!d?.showModal||!list||d.open||dlg?.open||$('#hint-dialog')?.open||tutorialDialog()?.open||tutorialActive)return;
+  list.innerHTML=changelogHTML();
+  d.showModal();
+  list.scrollTop=0;
 }
 const themeKey='wandering-fist-theme';
 function readTheme(){
@@ -1020,7 +1036,7 @@ function clearClosedTutorial(){
 function maybeTutorial(){
   clearClosedTutorial();
   const d=tutorialDialog();
-  if(state?.mode==='tutorial'||!d||tutorialActive||d.open||dlg.open||$('#hint-dialog')?.open||busy||recovering||!catalog)return;
+  if(state?.mode==='tutorial'||!d||tutorialActive||d.open||dlg.open||$('#hint-dialog')?.open||$('#changelog-dialog')?.open||busy||recovering||!catalog)return;
   refreshTutorialProgress();
   if(tutorialProgress.skipped)return;
   for(const step of tutorialSteps){
@@ -1372,7 +1388,7 @@ function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw
 document.addEventListener('click',e=>{const b=e.target.closest('button');const card=handCard(e.target);
   if(!b&&gridHelpElement(e.target)){clearSynergyPreview();openGridHelp(gridHelpElement(e.target));return;}
   if(!b&&card){if(e.pointerType!=='mouse'){if(synergyPreviewCard===card&&synergyPreviewMode==='tap')clearSynergyPreview();else showSynergyPreview(card,'tap');}return;}
-  hideGuidePopup();hideGridHelp();clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.dataset?.ui==='upgrade-preview'){toggleUpgradePreview(b);return;}if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}clearClosedTutorial();if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all',synergyZone:-1};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
+  hideGuidePopup();hideGridHelp();clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.dataset?.ui==='upgrade-preview'){toggleUpgradePreview(b);return;}if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='changelog-close'){$('#changelog-dialog')?.close();return;}if(b.id==='footer-version'){openChangelog();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}clearClosedTutorial();if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all',synergyZone:-1};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
 case 'gear_service_prompt':{const i=item(attrs.item),message=attrs.choice==='trade_training'?'The selected equipment will be permanently removed. You may choose one technique to upgrade without spending gold.':'This permanently removes the selected equipment from your inventory.';dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>'+esc(message)+'</p>'+action('Confirm','shop',attrs);localize(dc);dlg.showModal();break;}
 case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'regular_journey':switchJourneySlot(false);break;case 'open_tutorial':if(inTutorialSlot&&state){view='game';render();}else switchJourneySlot(true);break;case 'new_tutorial_prompt':tutorialPrompt(true);break;case 'restart_lesson_prompt':tutorialPrompt(false);break;case 'guide_locate':locateGuidedAction();break;case 'resume_journey':if(state){view='game';render();}break;case 'new':if(!state)newGame('#seed');else newPrompt();break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'preview_reward':previewReward(attrs);break;case 'deck_synergy_filter':{const zone=Number(d.zone);if(view!=='deck'||!state||!Number.isInteger(zone)||zone< -1||zone>8)break;const previous=selectedSynergyZone();filter.synergyZone=previous===zone?-1:zone;updateCollection(zone<0?previous:zone);break;}case 'view_pile':openPile(d.pile);break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{if(guideMatches('play',attrs))guideFollow=true;let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':if(guideMatches('play_target',attrs))guideFollow=true;send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;default:send(type,attrs);}});
 function updateCollection(focusZone=null){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;localize(temp);$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));if(focusZone!==null&&view==='deck'){$('#deck-synergy-filter').replaceWith(temp.querySelector('#deck-synergy-filter'));$('#deck-synergy-filter')?.querySelector?.(`[data-zone="${focusZone}"]`)?.focus?.({preventScroll:true});}}
@@ -1384,6 +1400,7 @@ document.defaultView?.addEventListener('scroll',placeTutorial,true);
 document.defaultView?.addEventListener('scroll',()=>{if(gridHelpTarget)positionCombatPopup($('#combat-grid-tooltip'),gridHelpTarget);placeSynergyPreview();},true);
 dlg?.addEventListener?.('close',()=>{dlg.classList?.remove('service-dialog','reward-comparison-dialog');maybeTutorial();});
 $('#hint-dialog')?.addEventListener?.('close',maybeTutorial);
+$('#changelog-dialog')?.addEventListener?.('close',maybeTutorial);
 $('#tutorial-dialog')?.addEventListener?.('close',clearClosedTutorial);
 document.addEventListener('cancel',e=>{if(e.target.id==='tutorial-dialog'){e.preventDefault();acknowledgeTutorial(true);}},true);
 document.addEventListener('input',e=>{if(e.target.id==='music-volume'){music?.setVolume(e.target.value);return;}if(e.target.id==='query'){filter.q=e.target.value;updateCollection();}});document.addEventListener('change',e=>{if(e.target.id==='layout-select'){setLayoutPreference(e.target.value);return;}if(e.target.id==='language-select'){changeLanguage(e.target.value);return;}if(['rarity','category','chapter','tag'].includes(e.target.id)){filter[e.target.id]=e.target.value;updateCollection();}});

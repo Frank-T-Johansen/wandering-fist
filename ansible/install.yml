@@ -67,6 +67,7 @@
       - web/app.js
       - web/i18n.js
       - web/locale-data.js
+      - web/changelog.js
       - web/style.css
       - web/music.js
       - web/music/title.mp3

@@ -9,9 +9,9 @@ assert.match(html,/<button id="tutorial-skip" type="button" class="secondary">Sk
 
 let cookie='',lastWrite='',blocked=false,visible=new Set(),targetBySelector=new Map(),events={},renderCount=0;
 const win={innerWidth:1440,innerHeight:850,location:{protocol:'https:'},addEventListener(){}};
-const title={},copy={},normalDialog={open:false};
+const title={},copy={},normalDialog={open:false},changelogDialog={open:false};
 const modal={open:false,style:{setProperty(k,v){this[k]=v;}},dataset:{},showModal(){assert(!this.open);this.open=true;},close(){this.open=false;},getBoundingClientRect(){return {width:Math.min(368,win.innerWidth-24),height:210};}};
-const elements={'#tutorial-dialog':modal,'#tutorial-title':title,'#tutorial-text':copy,'#dialog':normalDialog};
+const elements={'#tutorial-dialog':modal,'#tutorial-title':title,'#tutorial-text':copy,'#dialog':normalDialog,'#changelog-dialog':changelogDialog};
 const document={
   defaultView:win,
   get cookie(){if(blocked)throw Error('blocked');return cookie;},
@@ -65,6 +65,7 @@ see('fight-practice','fight-duel','fight-lethal');t.maybeTutorial();active(undef
 t.setPhase('combat');see('enemy','card','zones','synergy-preview','energy','piles','resolve');
 t.setBusyFlag(true);t.maybeTutorial();active(undefined);t.setBusyFlag(false);
 normalDialog.open=true;t.maybeTutorial();active(undefined);normalDialog.open=false;
+changelogDialog.open=true;t.maybeTutorial();active(undefined);changelogDialog.open=false;
 t.setRecovering(true);t.maybeTutorial();active(undefined);t.setRecovering(false);
 t.maybeTutorial();
 for(const id of ['enemy','card','zones','synergy-preview','energy','piles','resolve'])ok(id);

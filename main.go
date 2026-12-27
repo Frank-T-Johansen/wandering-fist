@@ -396,7 +396,7 @@ func (s *Server) handler() http.Handler {
 		artQuery, isArt := artRoutes[r.URL.Path]
 		musicQuery, isMusic := musicRoutes[r.URL.Path]
 		iconType, isIcon := iconTypes[r.URL.Path]
-		if !isArt && !isMusic && !isIcon && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" && r.URL.Path != "/i18n.js" && r.URL.Path != "/locale-data.js" && r.URL.Path != "/music.js" {
+		if !isArt && !isMusic && !isIcon && r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/style.css" && r.URL.Path != "/i18n.js" && r.URL.Path != "/locale-data.js" && r.URL.Path != "/music.js" && r.URL.Path != "/changelog.js" {
 			http.NotFound(w, r)
 			return
 		}

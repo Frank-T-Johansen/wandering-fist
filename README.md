@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.52
+# The Wandering Fist — browser prototype v0.4.53
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 116 encounters and 27 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -171,6 +171,7 @@ node tests/tutorial-unit.js
 node tests/music-unit.js
 node tests/mobile-unit.js
 node tests/i18n-unit.js
+node tests/changelog-unit.js
 node tests/frontend-smoke.js http://127.0.0.1:8080
 ```
 
@@ -732,3 +733,7 @@ The standard production command and combat/ranking rules are unchanged.
 - Defense and armor upgrades use a contrasting blue highlight in both themes; other upgrade previews retain their gold highlight.
 - Fixed equipment rewards show the item currently worn in the same slot on the right, only if that slot is occupied. Empty slots retain the single-card preview.
 - No gameplay, score or saved-journey changes.
+
+### v0.4.53 — version history
+
+Click the footer version number to open the concise, localized changelog without leaving the current journey. Add new release summaries to the top of [web/changelog.js](web/changelog.js). The game rules, saves and rankings are unchanged.

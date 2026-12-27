@@ -143,6 +143,7 @@ func TestLocaleScriptDelivery(t *testing.T) {
 	for path, marker := range map[string]string{
 		"/locale-data.js": "WF_LOCALE_ROWS",
 		"/music.js": "WF_MUSIC",
+		"/changelog.js": "WF_CHANGELOG_ROWS",
 		"/i18n.js":        "WF_I18N",
 	} {
 		w := httptest.NewRecorder()

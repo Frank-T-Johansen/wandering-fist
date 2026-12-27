@@ -1027,3 +1027,7 @@ The frontend tests check contrast for the blue defense/armor upgrade palette, an
 ## Frontend/engine parity regression (v0.4.52 test-only update)
 
 Run `go test -count=1 -run '^TestFrontendParity$' -v` on a machine with Go and Node.js. The Go test derives expectations using the actual engine and catalog and passes a temporary JSON fixture to the Node verifier. It compares all base/upgraded techniques in several turn states, rendered play legality, discounted next-technique costs, target masks, damage grids, every encounter option across Face/gold boundaries (including competing forced roads), shop prices, armor upgrades and equipment totals. This requires no server, saves, score files or external dependencies. Ansible copies both new test files; Node.js 18+ remains optional on the target and the parity test reports a skip if unavailable.
+
+## v0.4.53 — version history
+
+Run `node tests/changelog-unit.js` to verify the chronological order, current version, nine-language coverage, local-only open and close, and scrollable modal layout. The Go static asset test checks that the changelog script is delivered and rejects non-read methods. On a phone or desktop, click the footer version during combat, scroll to older releases, close, and confirm the original combat remains unchanged.

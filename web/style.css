@@ -745,3 +745,24 @@ button.stat.stat-nav small{text-decoration:underline;text-underline-offset:.15em
   .reward-comparison-pane .gear-grids{gap:.25rem}
 }
 @media(max-width:335px){.reward-comparison{grid-template-columns:1fr}.reward-comparison-pane h4{min-height:0}}
+
+
+/* Release history is a read-only modal. Keep the header and close control
+   visible while its long list scrolls independently of the journey. */
+#footer-version{padding:0;color:var(--muted);font:inherit;text-decoration:underline;text-underline-offset:2px}
+#footer-version:hover,#footer-version:focus-visible{color:var(--gold);background:transparent}
+#changelog-dialog{width:min(720px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:85vh;max-height:85dvh;padding:1rem;overflow:hidden}
+#changelog-dialog[open]{display:flex;flex-direction:column}
+.changelog-header{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-shrink:0;padding-bottom:.65rem;border-bottom:1px solid var(--line)}
+.changelog-header h2{margin:0;font-size:1.5rem}
+.changelog-header button{flex-shrink:0;min-height:44px}
+#changelog-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:.5rem}
+.changelog-entries{list-style:none;margin:0;padding:0}
+.changelog-entries li{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:baseline;gap:.65rem;padding:.55rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.changelog-entries li:last-child{border-bottom:0}
+.changelog-entries strong{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:600px){
+  #changelog-dialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);padding:.7rem}
+  .changelog-entries li{grid-template-columns:4.8em minmax(0,1fr);gap:.45rem;font-size:.9rem}
+  #footer-version{min-height:44px;text-align:left}
+}

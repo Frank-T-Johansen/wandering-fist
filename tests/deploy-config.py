@@ -33,7 +33,8 @@ assert "ansible_os_family == 'RedHat'" in https_tasks and "ansible_os_family == 
 assert "ansible_distribution == 'Fedora'" not in https_tasks
 # Use a reserved example domain when rendering templates, not a real host.
 defaults = {**defaults, "wf_https_domain": "game.example.org"}
-assert {"web/favicon.ico", "web/apple-touch-icon.png"}.issubset(defaults["wf_source_files"])
+assert {"web/favicon.ico", "web/apple-touch-icon.png", "web/changelog.js"}.issubset(defaults["wf_source_files"])
+assert (root / "web/changelog.js").is_file()
 fixture = "tests/fixtures/proud_apprentice_softlock.json"
 assert fixture in defaults["wf_source_files"] and (root / fixture).is_file()
 for parity_file in ("frontend_parity_test.go", "tests/frontend-parity.js"):

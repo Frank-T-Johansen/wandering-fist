@@ -636,3 +636,7 @@ The final victory reward is now 200 base points, more than the theoretical
 maximum 192 pre-final points, and stored directly in the encounter data.
 Ranked score version 2 separates the old score economy from the new one
 while preserving historical entries, recorded points and complete stats.
+
+## v0.4.56: common strike balance
+
+Using the design rubric attack + 0.5 × defense + affinity + immediate synergy + 2 × persistent synergy − 2 × base energy, twenty weak common strikes gain one damage in their attack pattern. The six weakest one-energy strikes gain an additional immediate opening, and the six weakest two-energy strikes gain an additional affinity. All nine zones retain equal unweighted affinity and output incidence; no starter or higher-rarity technique changes. Crane Beak retains its low-cost flexible attack. Opponents use the same improved techniques, and all existing patterns remain legal. This scoring rubric is for balance analysis, not gameplay or ranked scoring.

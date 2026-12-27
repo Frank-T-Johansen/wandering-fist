@@ -148,7 +148,7 @@ assert evaluate_pattern(abilities,"checking_palm>centerline_guard>high_chop",3)=
 print("Validated the twelve unique starters, all nine zones, distinct follow-ups and connected chains.")
 
 counts = synergy_counts(abilities)
-expected = (19,45,19,32,44,32,17,46,17)
+expected = (19,46,19,32,47,32,18,46,18)
 assert tuple(counts[z]["used"] for z in ZONES) == expected
 assert tuple(counts[z]["given"] for z in ZONES) == expected
 # Four hybrid corner stances extend the catalogue without breaking reciprocity.
@@ -169,14 +169,30 @@ for id, (corner, affinity, rarity, cost) in corners.items():
     assert len(mask(a["upgrade_mask"]) - mask(a[key])) == 1
 print("Validated four hybrid corner stances and one new affinity/output in each corner.")
 # Independently execute the new cross-zone combos and a targeted refinement.
-for seq, budget, attack in (
-    ("jump>left_ridge_hand>straight_punch",4,9),
-    ("duck>foot_hook>reverse_punch",3,6),
-    ("left_side_weave>straight_punch>elbow_strike",5,9),
-    ("spear_hand_return+@MM",2,5),
+for seq, budget, spent, attack in (
+    ("jump>left_ridge_hand>straight_punch",4,4,10),
+    ("duck>foot_hook>reverse_punch",3,3,8),
+    ("left_side_weave>straight_punch>elbow_strike",5,4,10),
+    ("spear_hand_return+@MM",2,2,5),
 ):
     result = evaluate_pattern(abilities,seq,budget)
-    assert result["spent"] == budget and result["attack"] == attack, (seq,result)
+    assert result["spent"] == spent and result["attack"] == attack, (seq,result)
+
+# Independently audit the common-strike score floor and mean using the
+# design-only half-defense rubric, counting a selectable attack once.
+def strike_score(a):
+    return (sum(grid(a["attack_grid"])) + int(a["target_amount"] or 0)
+            + .5 * sum(grid(a["defense_grid"])) + len(mask(a["affinity"]))
+            + len(mask(a["next_synergy"])) + 2 * len(mask(a["round_synergy"]))
+            - 2 * int(a["cost"]))
+strike_scores = {tier: [strike_score(a) for a in abilities.values()
+                         if a["category"] == "strike" and a["rarity"] == tier]
+                 for tier in ("starter", "common")}
+for a in abilities.values():
+    if a["rarity"] == "common" and a["category"] == "strike" and a["target_rule"] == "fixed":
+        assert strike_score(a) >= 4, a["id"]
+assert sum(strike_scores["common"]) / len(strike_scores["common"]) > sum(strike_scores["starter"]) / len(strike_scores["starter"])
+print("Common fixed strikes meet the score floor and common strikes average above starters.")
 
 for item in items.values():
     assert item["rarity"] in {"common","uncommon","rare"}

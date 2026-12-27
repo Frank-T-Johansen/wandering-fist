@@ -1039,3 +1039,7 @@ The frontend parity test now verifies each concrete technique/equipment reward i
 ## v0.4.55 — victory reputation
 
 The catalogue check in `tests/gear-catalog.py` verifies all duel and lethal base Face rewards. `TestDuelAndLethalVictoryFace` in the Go suite wins each such fight at Face 3, 9 and 10 with combat objectives disabled to isolate base rewards. It checks the cap, highest-Face statistic, officials' loot choice, optional reward skipping and lack of a victory bonus on non-wins. The Roadside Cutpurse outcome test also verifies +1 Face for both knockout and opponent surrender. Ansible runs the Go regression with the regular suite.
+
+## v0.4.56 — common strike balance
+
+`TestCommonStrikeBalance` validates that common fixed strikes achieve a nominal score of at least 4 using half-weight defense, and average common strikes exceed starters. Both the Go and Python catalogue checks validate equal incoming/outgoing synergy incidence and the strengthened attack-chain expectations. The existing full catalogue validation checks all enemy patterns' energy legality and later-chapter upgrades; the authored tutorial replay checks the guided journey against the updated opponent techniques. Ansible executes the Go regressions.

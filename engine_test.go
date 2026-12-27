@@ -39,7 +39,7 @@ func TestCatalogueSynergyBalance(t *testing.T) {
 			if (a.Next | a.Persistent | a.StanceSynergy).has(i) { given[i]++ }
 		}
 	}
-	want := [9]int{19, 45, 19, 32, 44, 32, 17, 46, 17}
+	want := [9]int{19, 46, 19, 32, 47, 32, 18, 46, 18}
 	if used != want || given != want {
 		t.Fatalf("base synergy incidence changed: used %v, given %v, want %v", used, given, want)
 	}
@@ -112,9 +112,9 @@ func TestNewSynergyCombos(t *testing.T) {
 		costs []int
 		attack Grid
 	}{
-		{"high to center", 4, []string{"jump", "left_ridge_hand", "straight_punch"}, []int{3, 0, 1}, Grid{4, 0, 0, 0, 5}},
-		{"low to flank", 3, []string{"duck", "foot_hook", "reverse_punch"}, []int{3, 0, 0}, Grid{0, 0, 0, 2, 0, 0, 4}},
-		{"persistent center", 5, []string{"left_side_weave", "straight_punch", "elbow_strike"}, []int{3, 1, 1}, Grid{0, 0, 0, 0, 9}},
+		{"high to center", 4, []string{"jump", "left_ridge_hand", "straight_punch"}, []int{3, 0, 1}, Grid{5, 0, 0, 0, 5}},
+		{"low to flank", 3, []string{"duck", "foot_hook", "reverse_punch"}, []int{3, 0, 0}, Grid{0, 0, 0, 3, 0, 0, 5}},
+		{"persistent center", 5, []string{"left_side_weave", "straight_punch", "elbow_strike"}, []int{3, 1, 0}, Grid{0, 0, 0, 0, 10}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := freshTurn()
@@ -126,7 +126,11 @@ func TestNewSynergyCombos(t *testing.T) {
 				}
 				if err := p.play(a, Card{Ability:id}, ""); err != nil { t.Fatal(err) }
 			}
-			if p.Energy != 0 || p.Attack != tc.attack {
+			remaining := tc.budget
+			for _, cost := range tc.costs {
+				remaining -= cost
+			}
+			if p.Energy != remaining || p.Attack != tc.attack {
 				t.Fatal("unexpected sequence result", p)
 			}
 		})
@@ -1423,5 +1427,36 @@ func TestReportedProudApprenticeSave(t *testing.T) {
 	action(Action{Type: "continue"})
 	if run.Phase != "travel" || run.Step != 2 || run.Vitality <= 0 {
 		t.Fatal("could not continue the journey")
+	}
+}
+
+// Common attacks should provide a small improvement over starter attacks,
+// on average. This design rubric is not a combat mechanic; it deliberately
+// evaluates stances and special setup techniques separately.
+func TestCommonStrikeBalance(t *testing.T) {
+	c := testCatalog(t)
+	score := func(a Ability) int {
+		n := 2*a.TargetAmount + 2*a.Affinity.count() + 2*a.Next.count() + 4*a.Persistent.count() - 4*a.Cost
+		for i := range zones {
+			n += 2*a.Attack[i] + a.Defense[i]
+		}
+		return n
+	}
+	totals, counts := map[string]int{}, map[string]int{}
+	for _, a := range c.Abilities {
+		if a.Category != "strike" || (a.Rarity != "starter" && a.Rarity != "common") {
+			continue
+		}
+		totals[a.Rarity] += score(a)
+		counts[a.Rarity]++
+		// Crane Beak is a cheap, flexible selectable attack and intentionally
+		// has a lower nominal score than straightforward fixed attacks.
+		if a.Rarity == "common" && a.TargetRule == "fixed" && score(a) < 8 {
+			t.Errorf("common strike %s scores %.1f, below target 4", a.ID, float64(score(a))/2)
+		}
+	}
+	if counts["starter"] == 0 || counts["common"] == 0 ||
+		totals["common"]*counts["starter"] <= totals["starter"]*counts["common"] {
+		t.Fatalf("common strikes should average above starter strikes: totals %v counts %v", totals, counts)
 	}
 }

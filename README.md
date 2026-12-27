@@ -170,8 +170,11 @@ node tests/frontend-unit.js
 node tests/tutorial-unit.js
 node tests/music-unit.js
 node tests/mobile-unit.js
+node tests/i18n-unit.js
 node tests/frontend-smoke.js http://127.0.0.1:8080
 ```
+
+The cross-language regression runs automatically with `go test ./...` if Node.js 18+ is available. Run it explicitly on a development machine with Go and Node.js: `go test -count=1 -run '^TestFrontendParity$' -v`. It checks client predictions against the current Go engine and catalog, with no running server or save data. On a host without compatible Node.js this one test is skipped; deployment does not require Node.js.
 
 For an optional real-browser tutorial regression, install Playwright and its Chromium browser in a separate test environment and run `node tests/tutorial-browser.js`. Set `CHROMIUM_PATH` to use an existing Chromium executable instead. These optional browser tools are not needed for deployment.
 

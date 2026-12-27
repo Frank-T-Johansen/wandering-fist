@@ -1023,3 +1023,7 @@ The frontend test verifies the new action label and confirmation without changin
 ## v0.4.52 — clearer previews
 
 The frontend tests check contrast for the blue defense/armor upgrade palette, and compare the offered base item with actual worn gear only in an occupied matching slot. Empty slots and catalogue previews without a journey use one card. The comparison heading is checked in every language. In a browser, hover or tap an upgrade in each theme and compare an occupied versus empty equipment slot.
+
+## Frontend/engine parity regression (v0.4.52 test-only update)
+
+Run `go test -count=1 -run '^TestFrontendParity$' -v` on a machine with Go and Node.js. The Go test derives expectations using the actual engine and catalog and passes a temporary JSON fixture to the Node verifier. It compares all base/upgraded techniques in several turn states, rendered play legality, discounted next-technique costs, target masks, damage grids, every encounter option across Face/gold boundaries (including competing forced roads), shop prices, armor upgrades and equipment totals. This requires no server, saves, score files or external dependencies. Ansible copies both new test files; Node.js 18+ remains optional on the target and the parity test reports a skip if unavailable.

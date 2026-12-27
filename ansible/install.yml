@@ -54,8 +54,10 @@
       - balance_test.go
       - gear_test.go
       - engine_test.go
+      - frontend_parity_test.go
       - server_test.go
       - tests/fixtures/proud_apprentice_softlock.json
+      - tests/frontend-parity.js
       - data/ability.csv
       - data/travel.csv
       - data/item.csv

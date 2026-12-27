@@ -36,6 +36,8 @@ defaults = {**defaults, "wf_https_domain": "game.example.org"}
 assert {"web/favicon.ico", "web/apple-touch-icon.png"}.issubset(defaults["wf_source_files"])
 fixture = "tests/fixtures/proud_apprentice_softlock.json"
 assert fixture in defaults["wf_source_files"] and (root / fixture).is_file()
+for parity_file in ("frontend_parity_test.go", "tests/frontend-parity.js"):
+    assert parity_file in defaults["wf_source_files"] and (root / parity_file).is_file()
 assert any("{{ wf_root }}/src/tests/fixtures" in t.get("loop", [])
            for t in play["tasks"] if isinstance(t.get("loop"), list))
 

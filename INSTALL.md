@@ -123,9 +123,9 @@ The three deterministic tar archives are cached in
 `/opt/wandering-fist/deploy-cache/` (test: `/opt/wandering-fist-test/deploy-cache/`).
 Ansible checks their content checksums before transferring them, so unchanged
 music and illustrations do not need to cross the network again. Cached files
-are still checked against the extracted source on every deployment. The cache
+are still checked byte-for-byte against the deployed source on every deployment. Changed files are atomically replaced with fresh timestamps; unchanged files retain their original timestamps. The cache
 is disposable; deleting it only causes those archives to be uploaded again.
-All Go tests, the build and deployment health checks still run normally.
+All Go tests, the build and deployment health checks still run normally. The playbook also checks the running executable fingerprint and served HTML/JavaScript/changelog against the checkout. An old running release now fails deployment verification.
 
 To check the active settings and time a test deployment:
 

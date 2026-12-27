@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.59
+# The Wandering Fist — browser prototype v0.4.60
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 119 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -761,3 +761,7 @@ Reuse SSH connections for longer, enable pipelining, and transfer source, music 
 ### v0.4.59 — cursed equipment
 
 Five cursed pieces combine stronger bonuses with vitality, energy, draw or zone-specific vulnerability penalties. Three optional forbidden locations award one random unowned cursed piece at a genuine Face cost; respectful alternatives grant Face. Curses are never stocked by shops or automatically equipped, and can be removed between combats. The combat projection, equipment comparisons, score snapshots, artwork and all language catalogues include curses. Existing techniques, ranking rules and save schema remain compatible.
+
+### v0.4.60 — deployment verification
+
+Synchronize cached archives by actual content with fresh timestamps for changed files, verify the running executable and browser assets, and remove the trailing dot from the version link. No gameplay or ranking changes.

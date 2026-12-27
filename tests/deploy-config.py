@@ -7,6 +7,8 @@ import os
 import shutil
 import tarfile
 import tempfile
+import io
+import sys
 import re
 import subprocess
 import yaml
@@ -87,10 +89,12 @@ deploy = next(t for t in play["tasks"] if t["name"] == "Deploy source, data and 
 allocate, pack, transfer, extract = deploy["block"]
 for t in (allocate, pack, deploy["always"][0]):
     assert t["delegate_to"] == "localhost" and not t["become"] and t["run_once"]
-for t in (pack, transfer, extract):
+for t in (pack, transfer):
     assert t["loop"] == "{{ wf_deploy_bundles }}"
 assert transfer["ansible.builtin.copy"]["mode"] == "0600"
-assert extract["ansible.builtin.unarchive"]["remote_src"] is True
+assert extract["ansible.builtin.script"]["executable"] == "{{ ansible_facts.python.executable }}"
+assert "sync_bundles.py" in extract["ansible.builtin.script"]["cmd"]
+assert "updated=0" in extract["changed_when"]
 assert "when" not in extract, "Recovery must not depend on whether the archive was uploaded"
 for ctx in (defaults, test_defaults):
     cache_path = env.from_string(cache["ansible.builtin.file"]["path"]).render(ctx)
@@ -98,8 +102,8 @@ for ctx in (defaults, test_defaults):
         item_ctx = {**ctx, "item": {"name": name}}
         dest = env.from_string(transfer["ansible.builtin.copy"]["dest"]).render(item_ctx)
         assert dest == cache_path + "/" + name + ".tar"
-        assert env.from_string(extract["ansible.builtin.unarchive"]["src"]).render(item_ctx) == dest
-        assert env.from_string(extract["ansible.builtin.unarchive"]["dest"]).render(item_ctx) == ctx["wf_root"] + "/src"
+    assert "wf_root ~ '/src'" in extract["ansible.builtin.script"]["cmd"]
+    assert "wf_root ~ '/deploy-cache'" in extract["ansible.builtin.script"]["cmd"]
 
 bundles = [{**b, "paths": expr(b["paths"])(**defaults) if isinstance(b["paths"], str) else b["paths"]}
            for b in defaults["wf_deploy_bundles"]]
@@ -149,17 +153,69 @@ with tempfile.TemporaryDirectory() as tmp:
     second = bundle_hashes()
     assert second["source"] != first["source"]
     assert second["music"] == first["music"] and second["artwork"] == first["artwork"]
-    # Verify all files can be extracted into the existing deployment tree.
+    # The previously extracted tree has epoch timestamps. Exercise the
+    # same sync script used on the server and ensure they are repaired once.
     extracted = tmp / "extracted"
     extracted.mkdir()
     for bundle in bundles:
         subprocess.run(["tar", "--extract", "--no-same-owner", "--file",
                         str(out / (bundle["name"] + ".tar")), "--directory", str(extracted)], check=True)
+    def synchronize():
+        return subprocess.check_output([sys.executable, str(ansible / "scripts/sync_bundles.py"),
+                                        str(extracted), str(out)], text=True).strip()
+    assert (extracted / "web/index.html").stat().st_mtime_ns == 0
+    assert synchronize() != "updated=0"
     for path in defaults["wf_source_files"]:
         assert (extracted / path).read_bytes() == (repo / path).read_bytes()
+        assert (extracted / path).stat().st_mtime_ns > 0
     for path in (repo / "web/art").rglob("*"):
         if path.is_file():
             assert (extracted / path.relative_to(repo)).read_bytes() == path.read_bytes()
+    unchanged = (extracted / "web/music/title.mp3").stat().st_mtime_ns
+    index = extracted / "web/index.html"
+    index_mtime = index.stat().st_mtime_ns
+    assert synchronize() == "updated=0"
+    # Same-size edit, same normalized archive timestamp. It must not be skipped.
+    page = repo / "web/index.html"
+    raw = page.read_bytes()
+    changed = raw.replace(b"Prototype", b"PrototypX", 1)
+    assert changed != raw and len(changed) == len(raw)
+    page.write_bytes(changed)
+    bundle_hashes()
+    assert synchronize() != "updated=0"
+    assert index.read_bytes() == changed and index.stat().st_mtime_ns != index_mtime
+    assert (extracted / "web/music/title.mp3").stat().st_mtime_ns == unchanged
+    # Repair a missing file even if no bundle was uploaded this run.
+    index.unlink()
+    assert synchronize() != "updated=0" and index.read_bytes() == changed
+    assert synchronize() == "updated=0"
+    # A trusted tar must not be able to escape the managed root or follow links.
+    with tarfile.open(out / "source.tar", "w") as bad:
+        info = tarfile.TarInfo("../escape"); info.size = 1
+        bad.addfile(info, io.BytesIO(b"x"))
+    result = subprocess.run([sys.executable, str(ansible / "scripts/sync_bundles.py"),
+                             str(extracted), str(out)], capture_output=True)
+    assert result.returncode and not (tmp / "escape").exists()
+
+# Verify that an old process is restarted and that healthy but stale
+# browser content fails the new release guard, in either instance.
+tasks = {t["name"]: t for t in play["tasks"]}
+restart = tasks["Restart if the running executable differs from the build"]
+condition = env.compile_expression(restart["when"])
+for ctx in (defaults, test_defaults):
+    assert env.from_string(restart["ansible.builtin.systemd"]["name"]).render(ctx) == ctx["wf_instance"] + ".service"
+    assert condition(wf_new_binary={"stat":{"checksum":"new"}}, wf_running_binary={"rc":0,"stdout":"old /proc/1/exe"})
+    assert not condition(wf_new_binary={"stat":{"checksum":"new"}}, wf_running_binary={"rc":0,"stdout":"new /proc/1/exe"})
+    assert condition(wf_new_binary={"stat":{"checksum":"new"}}, wf_running_binary={"rc":1})
+guard=tasks["Verify the running release matches the checkout"]
+env.filters["hash"] = lambda value, algorithm: hashlib.new(algorithm, value.encode()).hexdigest()
+page=(root / "web/index.html").read_text()
+for test in (False, True):
+    expected=expr(guard["vars"]["wf_expected"])(wf_original=page, wf_test=test, item={"item":{"url":"/"}})
+    assert expected == (page.replace('data-instance="production"','data-instance="test"',1) if test else page)
+    match=env.compile_expression(guard["ansible.builtin.assert"]["that"][1])
+    assert match(wf_expected=expected, item={"content":expected})
+    assert not match(wf_expected=expected, item={"content":expected.replace("0.4.60","0.4.59")})
 
 params = next(t["ansible.builtin.assert"]["that"] for t in play["pre_tasks"]
               if t["name"] == "Verify deployment parameters")

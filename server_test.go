@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"image/jpeg"
 	"image/png"
+	"io/fs"
+	"os"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -573,4 +575,20 @@ func TestIsolatedTestInstance(t *testing.T) {
 	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"status":"ok"}` {
 		t.Fatal("production health endpoint changed")
 	}
+}
+
+
+// Catch stale Go-embedded files before the playbook replaces the executable.
+func TestEmbeddedDeploymentFilesMatchDisk(t *testing.T) {
+    err := fs.WalkDir(assets, ".", func(path string, d fs.DirEntry, err error) error {
+        if err != nil { return err }
+        if d.IsDir() { return nil }
+        embedded, err := assets.ReadFile(path)
+        if err != nil { return err }
+        disk, err := os.ReadFile(path)
+        if err != nil { return err }
+        if !bytes.Equal(embedded,disk) { return fmt.Errorf("stale embedded deployment file: %s", path) }
+        return nil
+    })
+    if err != nil { t.Fatal(err) }
 }

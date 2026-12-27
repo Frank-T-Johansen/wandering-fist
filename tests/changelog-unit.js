@@ -73,8 +73,10 @@ const documented = ['0.2','0.2.2','0.2.3','0.2.4','0.2.5',
 for(const version of documented)assert.ok(rows.some(row=>row[0]===version),'missing documented version '+version);
 assert.ok(index.includes('/changelog.js?v='+current));
 assert.ok(index.indexOf('/changelog.js')<index.indexOf('/app.js'));
-assert.ok(index.includes('Prototype '+current+' ·'));
-assert.ok(app.includes('Prototype '+current+' ·'));
+assert.ok(index.includes('Prototype '+current+'</button>'));
+assert.ok(!index.includes('Prototype '+current+' ·'));
+assert.ok(app.includes("'Prototype "+current+"'"));
+assert.ok(!app.includes('Prototype '+current+' ·'));
 assert.match(index,/<button[^>]+id="footer-version"[^>]+aria-haspopup="dialog"[^>]+aria-controls="changelog-dialog"/);
 assert.match(index,/<dialog id="changelog-dialog" aria-labelledby="changelog-title">/);
 assert.match(index,/<div id="changelog-list" tabindex="0" role="region"/);

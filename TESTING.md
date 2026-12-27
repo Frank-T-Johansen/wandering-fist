@@ -1055,3 +1055,7 @@ The offline `tests/deploy-config.py` checks SSH multiplexing and pipelining, iso
 ## v0.4.59 — cursed equipment
 
 Go regressions exercise the random unowned pool, Face costs, safe alternative, shop exclusion, opt-in equipping, combat locking, maximum-vitality clamping without free healing, vulnerability damage after defense, and final gear snapshot. The independent catalogue checker validates all five cursed items and three forbidden roads alongside normal-item constraints. Frontend tests cover signed values, curse reward previews, unavailable exhausted rewards, and projected damage; all nine languages and eight new WebP illustrations are checked by the catalogue tests. No ranking-version migration is required.
+
+## v0.4.60 — deployment verification
+
+Deployment tests exercise same-size changes, first migration from zero timestamps, missing files, unchanged second runs and unsafe tar paths. Go tests compare all embedded files against the deployed source tree; Ansible verifies the running executable and the HTML, JavaScript and changelog against the controller before reporting success.

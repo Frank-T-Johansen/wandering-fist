@@ -1326,7 +1326,7 @@ A decisive low finisher closes the sequence.|决定性的下路终结技收尾�
 # Additional UI and zones
 The Wandering Fist|江湖拳客|放浪の拳|떠도는 주먹|El Puño Errante|Die wandernde Faust|Il Pugno Errante|Den vandrende neven|Le Poing errant
 Prototype|原型|試作版|프로토타입|Prototipo|Prototyp|Prototipo|Prototype|Prototype
-Prototype {0} ·|原型 {0} ·|試作版 {0} ·|프로토타입 {0} ·|Prototipo {0} ·|Prototyp {0} ·|Prototipo {0} ·|Prototype {0} ·|Prototype {0} ·
+Prototype {0}|原型 {0}|試作版 {0}|프로토타입 {0}|Prototipo {0}|Prototyp {0}|Prototipo {0}|Prototype {0}|Prototype {0}
 Encounter {0} of {1} in this chapter. {2}|本章遭遇 {0}/{1}。{2}|この章の遭遇 {0}/{1}。{2}|이번 장 조우 {0}/{1}. {2}|Encuentro {0} de {1} en este capítulo. {2}|Begegnung {0} von {1} in diesem Kapitel. {2}|Incontro {0} di {1} in questo capitolo. {2}|Hendelse {0} av {1} i dette kapittelet. {2}|Rencontre {0} sur {1} dans ce chapitre. {2}
 or|或|または|또는|o|oder|o|eller|ou
 Roadside shop|路边商店|街道の店|길가 상점|Tienda del camino|Laden am Weg|Bottega di strada|Landeveisbutikk|Boutique du bord de route

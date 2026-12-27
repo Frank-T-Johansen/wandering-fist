@@ -168,7 +168,7 @@
       delegate_to: localhost
       become: false
       run_once: true
-      loop: "{{ wf_source_files + ['ansible/templates/wandering-fist.service.j2'] + (wf_test_https_files if wf_test | bool else (wf_https_files if wf_https | bool else [])) }}"
+      loop: "{{ wf_source_files + ['ansible/templates/wandering-fist.service.j2', 'ansible/scripts/sync_bundles.py'] + (wf_test_https_files if wf_test | bool else (wf_https_files if wf_https | bool else [])) }}"
       register: wf_local_files
 
     - name: Require complete project directory before installation
@@ -295,18 +295,17 @@
           loop_control:
             label: "{{ item.name }}"
 
-        # Always check the extracted files, not just whether the archive
-        # changed. This also repairs an interrupted extract or missing file.
-        - name: Verify and extract cached bundles
-          ansible.builtin.unarchive:
-            src: "{{ wf_root }}/deploy-cache/{{ item.name }}.tar"
-            dest: "{{ wf_root }}/src"
-            remote_src: true
-            owner: root
-            group: root
-          loop: "{{ wf_deploy_bundles }}"
-          loop_control:
-            label: "{{ item.name }}"
+        # Compare file contents, not the normalized tar timestamps. Replace
+        # changed files atomically with fresh mtimes; preserve unchanged ones.
+        - name: Verify and synchronize cached bundles
+          ansible.builtin.script:
+            cmd: >-
+              {{ (playbook_dir ~ '/scripts/sync_bundles.py') | quote }}
+              {{ (wf_root ~ '/src') | quote }}
+              {{ (wf_root ~ '/deploy-cache') | quote }}
+            executable: "{{ ansible_facts.python.executable }}"
+          register: wf_sync
+          changed_when: "'updated=0' not in wf_sync.stdout"
       always:
         - name: Remove controller bundle directory
           ansible.builtin.file:
@@ -403,6 +402,37 @@
     - name: Apply restart before checking health
       ansible.builtin.meta: flush_handlers
 
+    # A previous interrupted deployment may have installed a new binary
+    # without flushing its restart handler. Verify the running inode too.
+    - name: Locate the active game process
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - show
+          - --property=MainPID
+          - --value
+          - "{{ wf_instance }}.service"
+      register: wf_pid
+      changed_when: false
+
+    - name: Fingerprint the running executable
+      ansible.builtin.command:
+        argv:
+          - sha256sum
+          - "/proc/{{ wf_pid.stdout | trim }}/exe"
+      register: wf_running_binary
+      when: wf_pid.stdout | trim | int > 0
+      changed_when: false
+      failed_when: false
+
+    - name: Restart if the running executable differs from the build
+      ansible.builtin.systemd:
+        name: "{{ wf_instance }}.service"
+        state: restarted
+      when: >-
+        wf_running_binary.rc | default(1) != 0 or
+        not (wf_running_binary.stdout | default('')).startswith(wf_new_binary.stat.checksum)
+
     - name: Confirm HTTP health endpoint
       ansible.builtin.uri:
         url: "http://{{ '[' ~ wf_health_host ~ ']' if ':' in wf_health_host else wf_health_host }}:{{ wf_port }}/healthz"
@@ -416,6 +446,39 @@
         wf_health.status | default(0) == 200 and
         (not (wf_test | bool) or ((wf_health.json | default({})).instance | default('')) == 'test')
       changed_when: false
+
+    # Health alone cannot tell an old release from the new one. Compare the
+    # actual served HTML, JS and changelog with the controller's source bytes.
+    - name: Read the running browser assets
+      ansible.builtin.uri:
+        url: "http://{{ '[' ~ wf_health_host ~ ']' if ':' in wf_health_host else wf_health_host }}:{{ wf_port }}{{ item.url }}"
+        return_content: true
+        use_proxy: false
+      loop:
+        - {url: '/', file: 'web/index.html'}
+        - {url: '/app.js', file: 'web/app.js'}
+        - {url: '/changelog.js', file: 'web/changelog.js'}
+      loop_control:
+        label: "{{ item.file }}"
+      register: wf_live_assets
+      changed_when: false
+      no_log: true
+
+    - name: Verify the running release matches the checkout
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - item.status == 200
+          - (item.content | hash('sha256')) == (wf_expected | hash('sha256'))
+        fail_msg: "Running release differs from the controller: {{ item.item.file }}. Check compilation and service restart."
+      vars:
+        wf_original: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../' ~ item.item.file, rstrip=False, lstrip=False) }}"
+        wf_expected: >-
+          {{ wf_original | replace('data-instance="production"', 'data-instance="test"', 1)
+             if (wf_test | bool and item.item.url == '/') else wf_original }}
+      loop: "{{ wf_live_assets.results }}"
+      loop_control:
+        label: "{{ item.item.file }}"
 
     - name: Install and configure public HTTPS
       ansible.builtin.include_tasks: tasks/https.yml

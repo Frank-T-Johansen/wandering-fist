@@ -244,7 +244,11 @@ func TestTutorialReducedCarryover(t *testing.T) {
 	if s.Combat.Player.Energy!=0 { t.Fatal("test needs zero remaining energy") }
 	_, deal := damage(s.Combat.Player.effectiveAttack(),s.Combat.Enemy.effectiveDefense())
 	_, receive := damage(s.Combat.Enemy.effectiveAttack(),s.Combat.Player.effectiveDefense())
-	if deal != 7 || receive != 4 { t.Fatalf("expected reported projections 7/4, got %d/%d",deal,receive) }
+	// The original report showed 7/4. In v0.4.56 Needle Fist gains
+	// one attack at top middle, which the player's sequence leaves open.
+	if deal != 7 || receive != 5 {
+		t.Fatalf("expected current catalogue projections 7/5, got %d/%d", deal, receive)
+	}
 	h=tutorialRecommendation(c,s)
 	if h.Action==nil || h.Action.Type!="end_round" || h.Preview!=nil {
 		t.Fatalf("expected End round rather than disabled punch: %+v",h)

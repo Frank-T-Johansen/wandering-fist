@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.56
+# The Wandering Fist — browser prototype v0.4.57
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 116 encounters and 27 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -749,3 +749,7 @@ Ordinary duel and lethal victories grant +1 Face. Final victories retain +3, and
 ### v0.4.56 — common strike balance
 
 Improve twenty low-scoring common strikes with one more attack point; the weakest also gain an affinity or immediate opening. Starter cards and higher rarities are unchanged. Opponents use the same improved techniques. No ranking rules, victory points or save format changes.
+
+### v0.4.57 — tutorial test correction
+
+Update the reduced-energy tutorial regression to expect the extra incoming damage from the v0.4.56 Needle Fist balance change. No gameplay, ranking or save changes.

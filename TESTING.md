@@ -946,8 +946,8 @@ identifiers; never import it into a live player's save directory.
 - `TestTutorialReducedCarryover` recreates the reported practice fight:
   High Block, Checking Palm and Right Cross Punch consume round-one energy
   and leave vitality 14/20 versus 11/12. Left Gate Guard, Wide Attack and
-  Low Sweep then leave zero energy with predicted damage of 7 dealt and 4
-  received in round two. The guide must recommend End round, not Left Cross
+  Low Sweep then leave zero energy with predicted damage of 7 dealt and 5
+  received in round two (4 before the v0.4.56 Needle Fist buff). The guide must recommend End round, not Left Cross
   Punch, and remain usable in the unscripted third round.
 - `TestTutorialReplay` still requires the full authored sequence to succeed
   without adaptive advice, and every recommended play to have legal cost and
@@ -1043,3 +1043,7 @@ The catalogue check in `tests/gear-catalog.py` verifies all duel and lethal base
 ## v0.4.56 — common strike balance
 
 `TestCommonStrikeBalance` validates that common fixed strikes achieve a nominal score of at least 4 using half-weight defense, and average common strikes exceed starters. Both the Go and Python catalogue checks validate equal incoming/outgoing synergy incidence and the strengthened attack-chain expectations. The existing full catalogue validation checks all enemy patterns' energy legality and later-chapter upgrades; the authored tutorial replay checks the guided journey against the updated opponent techniques. Ansible executes the Go regressions.
+
+## v0.4.57 — reduced-carryover regression
+
+The exact damage projection in `TestTutorialReducedCarryover` is 7 dealt and 5 received with the strengthened common strikes. The test still requires End round rather than an unaffordable punch and legal advice through the subsequent round.

@@ -1182,6 +1182,26 @@ function testCampaignUI(){
         assert.match(t.combat(),/data-action="surrender_prompt"/);
         assert.doesNotMatch(t.combat(),/data-action="surrender_prompt"[^>]*disabled/);
     }
+    // The road and combat UI must agree with the server's effective challenge.
+    const adaptive={...road,objective:'no_rare',aPoints:3,fightType:'duel'};
+    const rare={...strike,id:'rare_strike',rarity:'rare'};
+    const adaptiveCatalog={...c,abilities:{...c.abilities,rare_strike:rare},encounters:{...c.encounters,watch:adaptive}};
+    const adaptiveState={...s,phase:'travel',face:1,roads:['watch'],deck:[{id:1,ability:'wide',upgraded:false}]};
+    t.set(adaptiveCatalog,adaptiveState);
+    assert.match(t.roadCard(adaptive),/Bonus: Win within 3 rounds · \+1 Face/);
+    assert.doesNotMatch(t.roadCard(adaptive),/Win without playing a rare technique/);
+    assert.match(t.roadCard(adaptive,true),/Win without playing a rare technique if your deck contains one; otherwise win within 3 rounds · \+1 Face/);
+    adaptiveState.phase='combat';adaptiveState.encounter='watch';adaptiveState.combat={...fight,fightType:'duel'};
+    assert.match(t.combat(),/Bonus: Win within 3 rounds · \+1 Face/);
+    adaptiveState.deck.push({id:2,ability:'rare_strike',upgraded:true});
+    assert.match(t.combat(),/Bonus: Win without playing a rare technique · \+1 Face/);
+    adaptiveState.phase='travel';adaptiveState.combat=null;
+    assert.match(t.roadCard(adaptive),/Bonus: Win without playing a rare technique · \+1 Face/);
+    assert.match(t.roadCard({...adaptive,aPoints:2}),/Bonus: Win without playing a rare technique · \+1 victory point/);
+    adaptiveState.deck.pop();
+    assert.match(t.roadCard({...adaptive,aPoints:2}),/Bonus: Win within 3 rounds · \+1 victory point/);
+    console.log('No-rare objective follows owned techniques; reference and live combat agree.');
+
     const guard={...road,aPoints:2,mercy:true,aEffects:"learn_named:wide"};
     t.set({...c,encounters:{...c.encounters,watch:guard}},{...s,encounter:'watch',phase:'mercy'});
     assert.match(t.mercy(),/Spare the guards/);

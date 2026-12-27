@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.66
+# The Wandering Fist — browser prototype v0.4.67
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 119 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -789,3 +789,7 @@ Removed direct equipment-to-equipment trades. Sell unwanted items and buy the de
 ### v0.4.66 — cursed equipment hint
 
 A separate one-time tooltip points to the newest unequipped cursed item on the Equipment page, even if its slot is empty. It explains the manual equip choice and replaces redundant card text; normal auto-equipping guidance now explicitly excludes cursed equipment.
+
+### v0.4.67 — meaningful combat objectives
+
+The no-rare bonus requires an actual rare technique in the player’s deck. Otherwise, that encounter offers the three-round victory bonus. Both choices and combat show the same effective objective; the reference catalogue explains the conditional rule. Base rewards and the existing ranking version are unchanged.

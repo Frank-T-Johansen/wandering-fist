@@ -679,3 +679,56 @@ func TestDuelAndLethalVictoryFace(t *testing.T) {
 		}
 	}
 }
+
+// A no-rare objective must require a real deckbuilding or combat choice.
+func TestNoRareObjectiveAdaptsToDeck(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range []string{"the_proud_apprentice", "jade_sash_rival", "iron_lotus_adept"} {
+		e := c.Encounters[id]
+		if e.Objective != "no_rare" { t.Fatal("expected no-rare encounter", id) }
+		for _, tc := range []struct {
+			name string
+			rare, used bool
+			round int
+			bonus bool
+		}{
+			{"starter deck, swift victory", false, false, 3, true},
+			{"starter deck, late victory", false, false, 4, false},
+			{"rare owned, late victory without it", true, false, 4, true},
+			{"rare owned and used, swift victory", true, true, 3, false},
+		} {
+			t.Run(id+"/"+tc.name,func(t *testing.T) {
+				s := c.newRun(1)
+				s.Encounter = e.ID
+				if tc.rare { s.add("heavenly_axe") }
+				want := "swift"
+				if tc.rare { want = "no_rare" }
+				if c.combatObjective(s,e) != want { t.Fatal("wrong objective") }
+				if err := c.startCombat(s,e); err != nil { t.Fatal(err) }
+				s.Combat.Round = tc.round
+				s.Combat.Player, s.Combat.Enemy = Turn{Attack: Grid{100}}, Turn{}
+				if tc.used {
+					s.Combat.Player.Played = []Played{{Card:s.Deck[len(s.Deck)-1],Cost:4}}
+				}
+				if err := c.endRound(s); err != nil { t.Fatal(err) }
+				// No enemy damage: the global flawless bonus is independent.
+				points, face := e.APoints+1, 4 // All three have a base +1 Face reward.
+				if tc.bonus {
+					if e.APoints < 3 { points++ } else { face++ }
+				}
+				if len(s.EntryPoints)!=1 || s.EntryPoints[0]!=points || s.Face!=face ||
+					strings.Contains(s.EntryNotes[0],"Combat objective completed")!=tc.bonus ||
+					!strings.Contains(s.EntryNotes[0],"Flawless victory") {
+					t.Fatal("wrong objective reward", s.EntryPoints, s.Face, s.EntryNotes)
+				}
+			})
+		}
+	}
+	// Other encounters retain their original objective.
+	s := c.newRun(1)
+	for _, objective := range []string{"","swift","three_rows","chain"} {
+		if c.combatObjective(s,Encounter{Objective:objective})!=objective {
+			t.Fatal("unrelated objective changed",objective)
+		}
+	}
+}

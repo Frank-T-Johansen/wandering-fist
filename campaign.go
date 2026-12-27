@@ -77,8 +77,20 @@ func (c *Catalog) recordRound(s *Run,f *Combat,playerBefore,enemyBefore int,r *R
 		if atk>with { f.BlockedRows |= 1<<(i/3) }
 	}
 }
-func objectiveMet(e Encounter,f *Combat) bool {
-	switch e.Objective {
+// Avoid rewarding a restriction that the player cannot break. The deck
+// cannot change during combat, so the offered objective stays consistent.
+func (c *Catalog) combatObjective(s *Run, e Encounter) string {
+	if e.Objective == "no_rare" {
+		for _, card := range s.Deck {
+			if c.Abilities[card.Ability].Rarity == "rare" { return e.Objective }
+		}
+		return "swift"
+	}
+	return e.Objective
+}
+
+func (c *Catalog) objectiveMet(s *Run,e Encounter,f *Combat) bool {
+	switch c.combatObjective(s,e) {
 	case "swift": return f.Round<=3
 	case "no_rare": return !f.UsedRare
 	case "three_rows": return f.BlockedRows==7
@@ -119,7 +131,7 @@ func (c *Catalog) resolveFight(s *Run,e Encounter,f *Combat,outcome string) erro
 	if s.Chapter==4 {
 		s.FinalResult=outcome
 	}
-	bonus:=win && f.FightType!="" && s.Chapter!=4 && r!=nil && objectiveMet(e,f)
+	bonus:=win && f.FightType!="" && s.Chapter!=4 && r!=nil && c.objectiveMet(s,e,f)
 	if bonus {
 		note="Combat objective completed"
 		if points<3 { points++ } else { s.adjustFace(1);note+=" (+1 Face)" }

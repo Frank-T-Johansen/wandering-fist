@@ -1083,3 +1083,7 @@ Frontend tests verify that no merchant profile renders direct equipment trade co
 ## v0.4.66 — cursed equipment tutorial
 
 Tests verify the cursed Equip target for occupied and empty slots, newest eligible curse only, independent ordinary-equipment hint, already-equipped and combat-lock exclusions, acknowledgment across reload, and removal of redundant card text while retaining the catalogue badge. All 35 contextual topics have complete translations.
+
+## v0.4.67 — adaptive combat objective
+
+Regressions cover the three no-rare encounters with and without rare techniques, victories on rounds three and four, rare techniques played, reward caps, and frontend road/combat/reference text. The existing scoring version is unchanged.

@@ -286,3 +286,14 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized cursed equipment hint and auto-equip guidance passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    const rule='If your deck contains no rare techniques, the bonus for winning without playing a rare technique becomes a challenge to win within 3 rounds instead.';
+    const reference='Win without playing a rare technique if your deck contains one; otherwise win within 3 rounds';
+    assert.notEqual(t(rule),rule,code);
+    assert.notEqual(t(reference),reference,code);
+    assert.ok(t('Bonus: '+reference+' · +1 Face').includes(t(reference)),code+' reference objective');
+}
+i18n.set('en');
+console.log('Localized adaptive objective reference and rules passed.');

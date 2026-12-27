@@ -1031,3 +1031,7 @@ Run `go test -count=1 -run '^TestFrontendParity$' -v` on a machine with Go and N
 ## v0.4.53 — version history
 
 Run `node tests/changelog-unit.js` to verify the chronological order, current version, nine-language coverage, local-only open and close, and scrollable modal layout. The Go static asset test checks that the changelog script is delivered and rejects non-read methods. On a phone or desktop, click the footer version during combat, scroll to older releases, close, and confirm the original combat remains unchanged.
+
+## v0.4.54 — fixed reward preview coverage
+
+The frontend parity test now verifies each concrete technique/equipment reward in every encounter against the playable and reference-card preview buttons, including alternatives and loss effects. The frontend unit tests check explicit names, locked-option previews, guided lesson substitutions, mixed outcomes and post-victory loot. Random rewards must not reveal a particular card. The localization test checks named preview labels in all nine languages. In a browser, inspect The Patient Fisherman's Feint Low reward before accepting the lesson; the preview is read-only.

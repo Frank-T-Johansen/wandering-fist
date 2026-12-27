@@ -420,6 +420,21 @@ assert.match(t.roadCard(fixedRoad,true),/data-action="preview_reward" data-abili
 assert.match(t.roadCard(fixedRoad),/Locked · Requires Face 9\+/);
 assert.match(t.roadCard(fixedRoad),/data-action="preview_reward" data-ability="wide"\s*>/);
 assert.doesNotMatch(t.roadCard({...fixedRoad,aEffects:'learn:common:3'},true),/preview_reward/);
+// Fixed lessons must look like an explicit preview, not a second claim action.
+assert.match(t.roadCard(fixedRoad),/data-action="preview_reward" data-ability="wide"\s*>Preview Wide Attack<\/button>/);
+const multi={...road,aEffects:'learn_named:wide',bLabel:'Learn another technique',bEffects:'learn_named:tiger',loss:'learn_named:tiger'};
+for(const reference of [false,true]){
+    const html=t.roadCard(multi,reference);
+    assert.equal((html.match(/data-action="preview_reward"/g)||[]).length,3);
+    assert.match(html,/data-ability="wide"\s*>Preview Wide Attack</);
+    assert.equal((html.match(/data-ability="tiger"\s*>Preview Tiger Prowl Stance</g)||[]).length,2);
+}
+const tutorialState={...s,mode:'tutorial',tutorialLearn:'wide',roads:[road.id]};
+t.set(c,tutorialState);
+assert.match(t.roadCard({...road,aEffects:'learn:common:3'}),/data-ability="wide"\s*>Preview Wide Attack</);
+assert.doesNotMatch(t.roadCard({...road,aEffects:'learn:common:3'},true),/preview_reward/);
+t.set(c,s);
+
 const beforeFixed=JSON.stringify(s);
 listeners.click({target:{closest(){return {dataset:{action:'preview_reward',ability:'wide'}};}}});
 assert.match(dialogContent.innerHTML,/Reward preview/);
@@ -1074,10 +1089,11 @@ function testCampaignUI(){
         assert.match(t.combat(),/data-action="surrender_prompt"/);
         assert.doesNotMatch(t.combat(),/data-action="surrender_prompt"[^>]*disabled/);
     }
-    const guard={...road,aPoints:2,mercy:true};
+    const guard={...road,aPoints:2,mercy:true,aEffects:"learn_named:wide"};
     t.set({...c,encounters:{...c.encounters,watch:guard}},{...s,encounter:'watch',phase:'mercy'});
     assert.match(t.mercy(),/Spare the guards/);
     assert.match(t.mercy(),/Finish the guards and take the loot/);
+    assert.match(t.mercy(),/data-action="preview_reward" data-ability="wide"\s*>Preview Wide Attack</);
     assert.match(t.mercy(),/Victory points: 3/);
     t.set({...c,encounters:{...c.encounters,watch:guard}},{...s,encounter:'watch',phase:'mercy',mercyFlawless:true,mercyBonus:1});
     assert.match(t.mercy(),/Victory points: 4/);

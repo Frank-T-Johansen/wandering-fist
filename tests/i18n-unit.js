@@ -33,6 +33,11 @@ for(const code of codes.slice(1)){
     i18n.set(code);
     assert.notEqual(t('Journey'),'Journey');
     assert.notEqual(t('Straight Punch'),'Straight Punch');
+    for(const reward of ['Feint Low','Breathing Vest']){
+        assert.notEqual(t('Preview '+reward),'Preview '+reward);
+        assert.ok(t('Preview '+reward).includes(t(reward)),code+' preview '+reward);
+    }
+
     assert.equal(t('Straight Punch +'),t('Straight Punch')+' +');
     assert.equal(t('  Straight Punch  '),'  '+t('Straight Punch')+'  ');
     assert.equal(t('ALL'),'ALL');

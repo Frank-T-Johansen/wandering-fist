@@ -17,7 +17,7 @@ vm.runInContext(source.slice(0, end) + `
     globalThis.parity = {
         set(c, s){catalog=c;state=s;},
         actual, cost, targets, synergyPreview, effectiveAttack, effectiveDefense,
-        damage, combat, roadAvailable, price, armorRefinement, equipment
+        damage, combat, roadCard, roadAvailable, price, armorRefinement, equipment
     };
 `, ctx);
 const ui = ctx.parity;
@@ -27,6 +27,41 @@ const idOf = card => card.ability + (card.upgraded ? '+' : '');
 const sum = grid => grid.reduce((a, b) => a + b, 0);
 const initialCatalog = JSON.stringify(c);
 ui.set(c, null);
+
+// Audit every real encounter and branch, not just hand-picked examples.
+// Explicitly derive the expected buttons from the catalog effects; include
+// both playable encounter cards and the read-only About catalogue.
+let fixedRewardCount=0;
+for(const id of c.encounterOrder){
+    const encounter=c.encounters[id];
+    const current={mode:'ranked',face:5,gold:0,roads:[id]};
+    const expected=[];
+    const collect=fx=>{
+        for(const effect of (fx||'').split(';')){
+            const [kind,rewardID]=effect.split(':');
+            if(kind==='learn_named'||kind==='item'){
+                const field=kind==='learn_named'?'ability':'item';
+                assert.ok((field==='ability'?c.abilities:c.items)[rewardID],id+' unknown reward '+rewardID);
+                expected.push(field+':'+rewardID);
+            }
+        }
+    };
+    if(encounter.aLabel){
+        collect(encounter.aEffects);
+        if(encounter.kind==='combat')collect(encounter.loss);
+    }
+    if(encounter.bLabel)collect(encounter.bEffects);
+    for(const reference of [false,true]){
+        ui.set(c, reference?null:current);
+        const html=ui.roadCard(encounter,reference);
+        const actual=[...html.matchAll(/data-action="preview_reward" data-(ability|item)="([^"]+)"\s*>/g)].map(([,field,id])=>field+':'+id);
+        assert.deepEqual(actual,expected,id+' fixed reward previews (reference='+reference+')');
+    }
+    fixedRewardCount+=expected.length;
+}
+assert.ok(fixedRewardCount>0,'no fixed reward previews checked');
+console.log('Fixed reward previews passed: '+fixedRewardCount+' across '+c.encounterOrder.length+' encounters, including the catalogue.');
+ui.set(c,null);
 
 for (const {Card, Actual} of fixture.Cards) {
     assert.deepEqual(plain(ui.actual(Card)), Actual, idOf(Card) + ' actual technique');

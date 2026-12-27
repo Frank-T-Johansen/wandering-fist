@@ -721,7 +721,8 @@ button.stat.stat-nav small{text-decoration:underline;text-underline-offset:.15em
 .deck-synergy-filter p{margin:.15rem 0;font-size:.8rem}
 .deck-synergy-filter .secondary{font-size:.8rem;margin-top:.25rem}
 .reward-previews{display:flex;gap:.35rem;flex-wrap:wrap;margin:.25rem 0}
-.reward-previews button.reward-preview{width:auto;padding:.25rem .45rem;background:transparent;border:1px solid var(--line);color:var(--gold);font-size:.78rem;text-decoration:underline;text-underline-offset:.15em}
+.reward-previews button.reward-preview{width:auto;padding:.4rem .6rem;min-height:32px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-size:.85rem;font-weight:600;text-decoration:underline;text-underline-offset:.15em}
+html[data-layout="portrait"] .reward-previews button.reward-preview{min-height:44px}
 .fixed-reward-preview .ability{width:min(300px,100%);max-width:100%;margin:.75rem auto 0}
 .fixed-reward-preview .matrix{margin:0}
 .fixed-reward-preview .cell{min-width:0;padding:0}

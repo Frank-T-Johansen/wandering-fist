@@ -1572,6 +1572,29 @@ function testGuidedCardCallout(){
     console.log('Guided card callout, exact button, actual damage preview, sticky-bar positioning, disabled cards and target dialog passed.');
 }
 
+// Curses use the same projected damage calculation as server resolution.
+{
+    const z=zero(), curse={id:"curse",name:"Gravewind Boots",slot:"boots",rarity:"rare",price:19,armor:[0,0,0,0,0,0,0,2,0],renewing:true,cursed:true,maxVitality:-3,maxEnergy:2,vulnerability:[0,1,0,0,0,0,0,0,0],description:"A cursed relic."};
+    const haunted={...road,id:"haunted",name:"Lonely Grave",kind:"event",aLabel:"Rob the grave",aFace:{min:2},aEffects:"face:-2;cursed_item:1",bLabel:"Leave",bEffects:"face:1",bFace:{},bCost:0,forcedFace:{},forcedMinGold:null};
+    const run={phase:"travel",chapter:1,chapterLength:16,step:0,face:5,gold:0,vitality:20,deck:[],inventory:[],equipped:{},roads:["haunted"]};
+    t.set({...c,items:{curse},encounters:{haunted}},run);
+    assert.match(t.roadCard(haunted),/Receive 1 random cursed item/);
+    assert.match(t.roadCard(haunted),/Preview possible cursed items/);
+    assert(t.roadAvailable(haunted,"a"));
+    assert.match(t.itemCard(curse),/curse-penalty">-3 maximum vitality/);
+    assert.match(t.itemCard(curse),/\+2 max energy/);
+    assert.match(t.itemCard(curse),/Vulnerability/);
+    run.inventory=["curse"];
+    assert(!t.roadAvailable(haunted,"a"));
+    assert(t.roadAvailable(haunted,"b"));
+    assert.match(t.roadCard(haunted),/You already own every cursed item/);
+    run.equipped={boots:"curse"};
+    assert.match(t.equipment(),/data-action="unequip"/);
+    assert.match(t.equipment(),/Maximum vitality<\/small><strong>17<\/strong>/);
+    const actual=vm.runInContext("damage([0,2,0,0,3,0,0,0,0],[0,1,0,0,3,0,0,0,0],[2,1,0,0,2,0,0,0,0]).join(',')",ctx);
+    assert.equal(actual,"0,2,0,0,0,0,0,0,0");
+    console.log("Cursed reward pool, signed stats, removal and vulnerability projection passed.");
+}
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(testReportedSoftlock).then(testGuidedCardCallout).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
 
 // The first nonempty symbol, not merely the rendered grid, gates its tutorial.

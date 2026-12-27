@@ -43,7 +43,7 @@ func auditJourney(id string, run *Run) string {
 }
 func auditActionType(kind string) string {
 	switch kind {
-	case "new","new_tutorial","restart_lesson","encounter","equip","play","undo","end_round","surrender","mercy","reward","shop","continue","skip_road","submit_score":
+	case "new","new_tutorial","restart_lesson","encounter","equip","unequip","play","undo","end_round","surrender","mercy","reward","shop","continue","skip_road","submit_score":
 		return kind
 	default: return "unknown"
 	}
@@ -90,7 +90,7 @@ func auditSelection(a Action, before map[string]interface{}) map[string]interfac
 		case "item","sell","trade_item","trade_training","refine_item": m["item"]=a.Item
 		case "upgrade", "remove": m["card"]=a.Card
 		}
-	case "equip":
+	case "equip","unequip":
 		m["item"]=a.Item
 	case "submit_score":
 		m["initials"]=strings.ToUpper(a.Initials)

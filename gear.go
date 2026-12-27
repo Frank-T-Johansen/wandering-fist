@@ -23,6 +23,8 @@ type Item struct {
 	Slot string `json:"slot"`
 	Rarity string `json:"rarity"`
 	Price int `json:"price"`
+	Cursed bool `json:"cursed,omitempty"`
+	Vulnerability Grid `json:"vulnerability"`
 	Armor Grid `json:"armor"`
 	Renewing bool `json:"renewing"`
 	HandSize int `json:"handSize"`
@@ -36,6 +38,7 @@ type Item struct {
 }
 
 type gearStats struct {
+	Vulnerability Grid `json:"vulnerability"`
 	MaxEnergy int `json:"maxEnergy"`
 	RegenEnergy int `json:"regenEnergy"`
 	TravelHeal int `json:"travelHeal"`
@@ -51,6 +54,15 @@ func (c *Catalog) loadItems() error {
 	return readCSV("data/item.csv", func(m map[string]string) error {
 		i := Item{ID:m["id"], Name:m["name"], Slot:m["slot"], Rarity:m["rarity"], Price:num(m,"price"), HandSize:num(m,"hand_size"), MaxVitality:num(m,"max_vitality"), MaxEnergy:num(m,"max_energy"), RegenEnergy:num(m,"regen_energy"), TravelHeal:num(m,"travel_heal"), RoundHeal:num(m,"round_heal"), Description:m["description"]}
 		var err error
+		switch m["cursed"] {
+		case "", "false":
+		case "true": i.Cursed = true
+		default: return errors.New("invalid cursed flag")
+		}
+		if m["vulnerability_grid"] != "" {
+			i.Vulnerability, err = parseGrid(m["vulnerability_grid"])
+			if err != nil { return err }
+		}
 		i.Armor, err = parseGrid(m["armor_grid"])
 		if err != nil { return err }
 		i.OpeningSynergy, err = parseMask(m["opening_synergy"])
@@ -63,12 +75,27 @@ func (c *Catalog) loadItems() error {
 		allowed := armorZones[i.Slot]
 		if i.ID == "" || i.Name == "" || c.Items[i.ID].ID != "" || allowed == 0 || i.Price < 1 ||
 			!contains([]string{"common","uncommon","rare"}, i.Rarity) ||
-			(i.MaxVitality != 0 && i.MaxVitality != map[string]int{"common":2,"uncommon":4,"rare":6}[i.Rarity]) ||
-			i.HandSize < 0 || i.HandSize > 1 || (i.HandSize > 0 && (i.MaxEnergy > 0 || i.RegenEnergy > 0)) ||
-			i.MaxEnergy < 0 || i.MaxEnergy > 1 || i.RegenEnergy < 0 || i.RegenEnergy > 1 ||
-			i.TravelHeal < 0 || i.TravelHeal > 1 || i.RoundHeal < 0 || i.RoundHeal > 2 ||
-			i.OpeningSynergy.count() > 1 || (i.Renewing && i.Rarity != "rare") {
+			i.OpeningSynergy.count() > 1 || (i.Renewing && i.Rarity != "rare" && !i.Cursed) {
 			return fmt.Errorf("invalid item %s", i.ID)
+		}
+		// Ordinary gear keeps its original bounds; curses permit deliberately
+		// stronger positive stats paired with signed penalties or exposed zones.
+		if !i.Cursed {
+			if (i.MaxVitality != 0 && i.MaxVitality != map[string]int{"common":2,"uncommon":4,"rare":6}[i.Rarity]) ||
+				i.HandSize < 0 || i.HandSize > 1 || (i.HandSize > 0 && (i.MaxEnergy > 0 || i.RegenEnergy > 0)) ||
+				i.MaxEnergy < 0 || i.MaxEnergy > 1 || i.RegenEnergy < 0 || i.RegenEnergy > 1 ||
+				i.TravelHeal < 0 || i.TravelHeal > 1 || i.RoundHeal < 0 || i.RoundHeal > 2 || i.Vulnerability != (Grid{}) {
+				return fmt.Errorf("invalid ordinary item %s", i.ID)
+			}
+		} else {
+			if i.MaxVitality < -6 || i.MaxVitality > 6 ||
+				i.HandSize < -1 || i.HandSize > 1 ||
+				i.MaxEnergy < -1 || i.MaxEnergy > 2 || i.RegenEnergy < -1 || i.RegenEnergy > 2 ||
+				i.TravelHeal < 0 || i.TravelHeal > 1 || i.RoundHeal < 0 || i.RoundHeal > 2 ||
+				(i.MaxVitality >= 0 && i.HandSize >= 0 && i.MaxEnergy >= 0 && i.RegenEnergy >= 0 && i.Vulnerability == (Grid{})) {
+				return fmt.Errorf("invalid curse for %s", i.ID)
+			}
+			for _, v := range i.Vulnerability { if v > 2 { return fmt.Errorf("invalid vulnerability for %s", i.ID) } }
 		}
 		for z, v := range i.Armor {
 			if v > 2 || (v != 0 && !allowed.has(z)) { return fmt.Errorf("invalid armor zone for %s", i.ID) }
@@ -92,11 +119,17 @@ func (c *Catalog) gear(s *Run) gearStats {
 		g.TravelHeal += i.TravelHeal
 		g.RoundHeal += i.RoundHeal
 		g.OpeningSynergy |= i.OpeningSynergy
+		g.Vulnerability = g.Vulnerability.add(i.Vulnerability)
 		g.Armor = g.Armor.add(refinedArmor(i,contains(s.RefinedItems,id)))
 		if i.Renewing {
 			for n, a := range i.Armor { if a > 0 { g.RenewingArmor |= 1 << n } }
 		}
 	}
+	// Bounds protect against stacked penalties, including future cursed items.
+	g.MaxVitality = max(1,g.MaxVitality)
+	g.HandSize = max(1,g.HandSize)
+	g.MaxEnergy = max(1,g.MaxEnergy)
+	g.RegenEnergy = max(1,g.RegenEnergy)
 	// One opening zone per item, five slots; never all nine zones.
 	return g
 }
@@ -110,10 +143,11 @@ func (c *Catalog) acquire(s *Run, id string) {
 	s.Inventory = append(s.Inventory,id)
 	if s.Equipped == nil { s.Equipped = map[string]string{} }
 	s.msg("Received " + i.Name + ".")
-	if s.Equipped[i.Slot] == "" {
+	if !i.Cursed && s.Equipped[i.Slot] == "" {
 		s.Equipped[i.Slot] = id
 		s.msg("Equipped " + i.Name + ".")
 	}
+	if i.Cursed { s.msg("Cursed equipment must be equipped manually.") }
 }
 
 func (c *Catalog) equip(s *Run, id string) error {
@@ -129,6 +163,38 @@ func (c *Catalog) equip(s *Run, id string) error {
 	return nil
 }
 
+// Curses are always opt-in, and can be removed between fights even if
+// the player has no replacement in that slot.
+func (c *Catalog) unequip(s *Run, id string) error {
+	if !contains([]string{"travel","shop","reward","aftermath"},s.Phase) || s.Combat != nil {
+		return errors.New("Change equipment only between combats.")
+	}
+	i, ok := c.Items[id]
+	if !ok || !i.Cursed || s.Equipped[i.Slot] != id { return errors.New("This cursed item is not equipped.") }
+	delete(s.Equipped,i.Slot)
+	s.Vitality = min(s.Vitality,c.gear(s).MaxVitality)
+	s.msg("Unequipped " + i.Name + ".")
+	return nil
+}
+
+func (c *Catalog) cursedCandidates(s *Run) []string {
+	ids := []string{}
+	for _, id := range c.ItemOrder {
+		if c.Items[id].Cursed && !contains(s.Inventory,id) { ids = append(ids,id) }
+	}
+	return ids
+}
+
+// A vulnerability adds damage once per zone, only after defense and armor
+// have failed to stop a strike. It never damages an unattacked zone.
+func damageWithVulnerability(a, d, vulnerability Grid) (Grid, int) {
+	hits, total := damage(a,d)
+	for z, hit := range hits {
+		if hit > 0 { hits[z] += vulnerability[z]; total += vulnerability[z] }
+	}
+	return hits,total
+}
+
 // Exactly one unowned item per visit; rarity varies by merchant tier.
 func (c *Catalog) shopItem(s *Run, profile string) string {
 	rarities := []string{"common", "uncommon", "rare"}
@@ -142,7 +208,7 @@ func (c *Catalog) shopItem(s *Run, profile string) string {
 	total := 0
 	for n, rarity := range rarities {
 		for _, id := range c.ItemOrder {
-			if c.Items[id].Rarity == rarity && !contains(s.Inventory, id) {
+			if !c.Items[id].Cursed && c.Items[id].Rarity == rarity && !contains(s.Inventory, id) {
 				groups[n] = append(groups[n], id)
 			}
 		}

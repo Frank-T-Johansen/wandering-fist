@@ -334,3 +334,63 @@ func TestRoundHealingAndCombatAccounting(t *testing.T) {
 	if err:=c.endRound(s);err!=nil { t.Fatal(err) }
 	if err:=c.mercy(s,"spare");err!=nil || s.Vitality!=11 { t.Fatal("mercy gave extra healing",err) }
 }
+
+// Cursed items are acquired only via the deterministic unowned event pool.
+// They are deliberately never auto-equipped, even into an empty slot.
+func TestCursedLootAndShopExclusion(t *testing.T) {
+	c := testCatalog(t)
+	seen := map[string]bool{}
+	roads := []string{"plundered_grave","forsaken_shrine","forgotten_battlefield"}
+	for seed:=int64(0); seed<100; seed++ {
+		s := c.newRun(seed)
+		for _, road := range roads {
+			s.Phase, s.Roads, s.Face = "travel", []string{road}, 10
+			old := len(s.Inventory)
+			if err := c.encounter(s,road,"a"); err!=nil { t.Fatal(err) }
+			if len(s.Inventory)!=old+1 || len(s.Equipped)!=0 { t.Fatal("curse acquisition",s.Inventory,s.Equipped) }
+			id := s.Inventory[old]
+			if !c.Items[id].Cursed || s.Face!=10-*c.Encounters[road].AFace.Min { t.Fatal("wrong cursed reward",id,s.Face) }
+			seen[id]=true
+			if s.Vitality!=20 || c.gear(s).MaxVitality!=20 { t.Fatal("unequipped curse changed stats") }
+		}
+	}
+	if len(seen)!=5 { t.Fatal("incomplete cursed pool",seen) }
+	s := c.newRun(1)
+	for _, id := range c.ItemOrder {
+		if !c.Items[id].Cursed { c.acquire(s,id) }
+	}
+	for _, profile := range []string{"roadside","town","capital"} {
+		if got:=c.shopItem(s,profile); got!="" { t.Fatal("curse appeared in shop",got) }
+	}
+	s.Phase, s.Shop, s.Gold = "shop", &Shop{Profile:"capital",Item:"gravewind_boots"},100
+	if c.shop(s,Action{Choice:"item",Item:"gravewind_boots"})==nil { t.Fatal("cursed shop purchase allowed") }
+	for id := range seen { c.acquire(s,id) }
+	s.Phase,s.Roads,s.Face="travel",[]string{roads[0]},10
+	if c.roadChoiceAllowed(s,roads[0],"a") || c.encounter(s,roads[0],"a")==nil || s.Face!=10 { t.Fatal("exhausted curse pool should lock looting") }
+	if err:=c.encounter(s,roads[0],"b"); err!=nil { t.Fatal("safe option unavailable",err) }
+}
+
+func TestCursedGearTradeoffsAndDamage(t *testing.T) {
+	c:=testCatalog(t)
+	s:=c.newRun(12)
+	c.acquire(s,"gravewind_boots")
+	if err:=c.equip(s,"gravewind_boots"); err!=nil { t.Fatal(err) }
+	g:=c.gear(s)
+	if s.Vitality!=17 || g.MaxVitality!=17 || g.MaxEnergy!=6 || g.Vulnerability[1]!=1 { t.Fatal("curse stats",g,s.Vitality) }
+	if err:=c.unequip(s,"gravewind_boots"); err!=nil || c.gear(s).MaxVitality!=20 || s.Vitality!=17 { t.Fatal("removing curse must not heal",err) }
+	if err:=c.equip(s,"gravewind_boots"); err!=nil { t.Fatal(err) }
+	a,d,v:=Grid{0,2,0,0,3,0,0,0,0},Grid{0,1,0,0,3,0,0,0,0},Grid{2,1,0,0,2,0,0,0,0}
+	hits,total:=damageWithVulnerability(a,d,v)
+	if hits!=(Grid{0,2,0,0,0,0,0,0,0}) || total!=2 { t.Fatal("vulnerability must require an unblocked hit",hits,total) }
+	if err:=c.startCombat(s,c.Encounters["bridge_toll_bully"]); err!=nil { t.Fatal(err) }
+	f:=s.Combat
+	if f.Vulnerability!=g.Vulnerability || f.MaxEnergy!=6 { t.Fatal("curse not applied at combat start") }
+	if c.unequip(s,"gravewind_boots")==nil { t.Fatal("unequip during combat allowed") }
+	f.Player, f.Enemy=freshTurn(),freshTurn()
+	f.Player.Defense[1],f.Enemy.Attack[1]=1,2
+	if err:=c.endRound(s); err!=nil { t.Fatal(err) }
+	if s.Vitality!=15 || s.LastFight.ToPlayer[1]!=2 || s.Stats.DamageReceived!=2 { t.Fatal("curse damage resolution",s.Vitality,s.LastFight) }
+	if s.Combat==nil || s.Combat.Vulnerability[1]!=1 { t.Fatal("curse lost across rounds") }
+	final:=c.finalEquipment(s)
+	if final.Totals.Vulnerability[1]!=1 || !final.Items[0].Cursed { t.Fatal("curse absent in score snapshot") }
+}

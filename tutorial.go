@@ -262,9 +262,9 @@ func tutorialPreview(c *Catalog, f *Combat, a Action) *tutorialPlayPreview {
 		next, ok := tutorialSimulate(f.Player, ability, card, a.Target)
 		if !ok { return nil }
 		_, beforeDeal := damage(f.Player.effectiveAttack(), f.Enemy.effectiveDefense())
-		_, beforeReceive := damage(f.Enemy.effectiveAttack(), f.Player.effectiveDefense())
+		_, beforeReceive := damageWithVulnerability(f.Enemy.effectiveAttack(), f.Player.effectiveDefense(), f.Vulnerability)
 		_, afterDeal := damage(next.effectiveAttack(), f.Enemy.effectiveDefense())
-		_, afterReceive := damage(f.Enemy.effectiveAttack(), next.effectiveDefense())
+		_, afterReceive := damageWithVulnerability(f.Enemy.effectiveAttack(), next.effectiveDefense(), f.Vulnerability)
 		cost := f.Player.price(ability)
 		return &tutorialPlayPreview{cost, ability.Cost-cost, beforeDeal, afterDeal, beforeReceive, afterReceive}
 	}
@@ -303,7 +303,7 @@ func tutorialAlternative(c *Catalog, s *Run) *Action {
 	type quality struct { alive, knockout, balance, nextEnergy int }
 	rate := func(t Turn) quality {
 		_, deal := damage(t.effectiveAttack(), f.Enemy.effectiveDefense())
-		_, receive := damage(f.Enemy.effectiveAttack(), t.effectiveDefense())
+		_, receive := damageWithVulnerability(f.Enemy.effectiveAttack(), t.effectiveDefense(), f.Vulnerability)
 		q := quality{balance:min(deal,f.EnemyVitality)*maxHP-min(receive,s.Vitality)*e.Vitality,
 			nextEnergy:min(f.MaxEnergy,t.Energy+f.RegenEnergy)}
 		if receive < s.Vitality { q.alive = 1; if deal >= f.EnemyVitality { q.knockout = 1 } }

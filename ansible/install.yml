@@ -155,7 +155,7 @@
       ansible.builtin.assert:
         quiet: true
         that:
-          - wf_local_art.matched >= 298
+          - wf_local_art.matched >= 324
         fail_msg: "The web/art directory is incomplete. Apply the artwork patch using git apply."
       run_once: true
 

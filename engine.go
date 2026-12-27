@@ -185,6 +185,7 @@ type Combat struct {
 	RegenEnergy int `json:"regenEnergy"`
 	RoundStartEnergy int `json:"roundStartEnergy"`
 	Armor Grid `json:"armor"`
+	Vulnerability Grid `json:"vulnerability"`
 	WornArmor Mask `json:"wornArmor"`
 	RenewingArmor Mask `json:"renewingArmor"`
 	OpeningSynergy Mask `json:"openingSynergy"`
@@ -439,7 +440,9 @@ func (c *Catalog) hasForcedRoad(s *Run) bool {
 func (c *Catalog) roadChoiceAllowed(s *Run, id, choice string) bool {
 	e := c.Encounters[id]
 	if c.hasForcedRoad(s) && !e.forced(s.Face, s.Gold) { return false }
-	return e.canChoose(s, choice)
+	fx := e.AEffects
+	if choice == "b" { fx = e.BEffects }
+	return e.canChoose(s, choice) && (!contains(splitEffects(fx),"cursed_item:1") || len(c.cursedCandidates(s)) > 0)
 }
 
 func (c *Catalog) discardRoads(s *Run, chosen string) {
@@ -482,6 +485,9 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	if choice == "b" && e.BMaxGold != nil && s.Gold > *e.BMaxGold {
 		return fmt.Errorf("This option requires %d gold or less.", *e.BMaxGold)
 	}
+	if contains(splitEffects(fx),"cursed_item:1") && len(c.cursedCandidates(s)) == 0 {
+		return errors.New("You already own every cursed item.")
+	}
 	s.EncounterMessages = nil
 	s.adjustGold(-cost)
 	s.Encounter = id
@@ -500,7 +506,7 @@ func (c *Catalog) startCombat(s *Run, e Encounter) error {
 	f := &Combat{FightType: e.FightType, Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, StartEnemyVitality: e.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
 	g := c.gear(s)
 	f.MaxEnergy, f.RegenEnergy, f.HandSize = g.MaxEnergy, g.RegenEnergy, g.HandSize
-	f.Armor, f.RenewingArmor, f.OpeningSynergy = g.Armor, g.RenewingArmor, g.OpeningSynergy
+	f.Armor, f.RenewingArmor, f.OpeningSynergy, f.Vulnerability = g.Armor, g.RenewingArmor, g.OpeningSynergy, g.Vulnerability
 	f.RoundStartEnergy = min(f.MaxEnergy, f.RegenEnergy)
 	s.Combat = f
 	s.Phase = "combat"
@@ -628,7 +634,7 @@ func (c *Catalog) endRound(s *Run) error {
 	}
 	f := s.Combat
 	e := c.Encounters[f.Encounter]
-	gp, dp := damage(f.Enemy.effectiveAttack(), f.Player.effectiveDefense())
+	gp, dp := damageWithVulnerability(f.Enemy.effectiveAttack(), f.Player.effectiveDefense(), f.Vulnerability)
 	ge, de := damage(f.Player.effectiveAttack(), f.Enemy.effectiveDefense())
 	playerBefore, enemyBefore := s.Vitality, f.EnemyVitality
 	s.Vitality = max(0, playerBefore-dp)
@@ -755,7 +761,9 @@ func (c *Catalog) validateEffect(t string) error {
 			return bad
 		}
 	case "item":
-		if len(p) != 2 || c.Items[p[1]].ID == "" { return bad }
+		if len(p) != 2 || c.Items[p[1]].ID == "" || c.Items[p[1]].Cursed { return bad }
+	case "cursed_item":
+		if len(p) != 2 || p[1] != "1" || len(c.cursedCandidates(&Run{})) == 0 { return bad }
 	case "shop":
 		if len(p) != 2 || !contains([]string{"roadside", "town", "capital"}, p[1]) {
 			return bad
@@ -877,6 +885,9 @@ func (c *Catalog) advanceEffects(s *Run) error {
 			s.msg("No eligible card for " + p[0] + ".")
 		case "item":
 			c.acquire(s, p[1])
+		case "cursed_item":
+			ids := c.cursedCandidates(s)
+			if len(ids) > 0 { c.acquire(s,ids[s.rng().Intn(len(ids))]) }
 		case "shop":
 			s.Shop = &Shop{Profile: p[1], Offers: []string{}, Used: []string{}}
 			if s.Mode==modeTutorial {
@@ -989,7 +1000,7 @@ func (c *Catalog) shop(s *Run, a Action) error {
 		price = map[string]int{"common": 4, "uncommon": 7, "rare": 10}[c.Abilities[a.Ability].Rarity]
 	case "item":
 		i, ok := c.Items[a.Item]
-		if !ok || sh.Item != a.Item { return errors.New("Item not in stock.") }
+		if !ok || i.Cursed || sh.Item != a.Item { return errors.New("Item not in stock.") }
 		if contains(s.Inventory,a.Item) { return errors.New("You already own this item.") }
 		key = "item:" + a.Item
 		price = i.Price
@@ -1085,6 +1096,8 @@ func (c *Catalog) act(s *Run, a Action) error {
 		return c.encounter(s, a.Encounter, a.Choice)
 	case "equip":
 		return c.equip(s,a.Item)
+	case "unequip":
+		return c.unequip(s,a.Item)
 	case "play":
 		return c.play(s, a.Card, a.Target)
 	case "undo":

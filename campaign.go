@@ -73,6 +73,7 @@ func (c *Catalog) recordRound(s *Run,f *Combat,playerBefore,enemyBefore int,r *R
 		without:=max(0,atk-(defense[i]-f.Player.Armor[i]))
 		with:=max(0,atk-defense[i])
 		s.Stats.ArmorPrevented+=without-with
+		if without>0 && with==0 { s.Stats.ArmorPrevented+=f.Vulnerability[i] }
 		if atk>with { f.BlockedRows |= 1<<(i/3) }
 	}
 }
@@ -261,7 +262,7 @@ func (c *Catalog) gearService(s *Run,a Action) error {
 		s.adjustGold(-cost);s.RefinedItems=append(s.RefinedItems,i.ID);s.msg("Upgraded "+i.Name)
 	case "trade_item":
 		next,ok:=c.Items[sh.Item]
-		if !ok || contains(s.Inventory,next.ID) || contains(sh.Used,"item:"+next.ID) { return errors.New("No equipment available to exchange.") }
+		if !ok || next.Cursed || contains(s.Inventory,next.ID) || contains(sh.Used,"item:"+next.ID) { return errors.New("No equipment available to exchange.") }
 		if s.Equipped[i.Slot]==i.ID { return errors.New("Equip other gear before trading this item.") }
 		cost:=max(0,s.price(next.Price)-value)
 		if s.Gold<cost { return errors.New("Not enough gold.") }

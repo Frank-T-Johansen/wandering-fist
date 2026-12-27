@@ -70,7 +70,7 @@ func publicRun(run *Run, c *Catalog) interface{} {
 			"hand": f.Hand, "stances": f.Stances, "spentStances": f.SpentStances,
 			"handSize": f.HandSize, "maxEnergy": f.MaxEnergy,
 			"regenEnergy": f.RegenEnergy, "roundHealing": f.LastRoundHealing, "armor": f.Armor, "wornArmor": f.WornArmor,
-			"renewingArmor": f.RenewingArmor,
+			"renewingArmor": f.RenewingArmor, "vulnerability": f.Vulnerability,
 			"player": f.Player, "enemy": f.Enemy, "last": f.Last,
 		}
 	}

@@ -767,3 +767,9 @@ html[data-layout="portrait"] .reward-previews button.reward-preview{min-height:4
   .changelog-entries li{grid-template-columns:4.8em minmax(0,1fr);gap:.45rem;font-size:.9rem}
   #footer-version{min-height:44px;text-align:left}
 }
+
+/* Cursed equipment: visibly distinct from ordinary rarity accents. */
+.gear-card.cursed-gear{border:2px solid var(--red)}
+.cursed-gear .card-type,.curse-penalty{color:var(--danger-text);font-weight:600}
+.curse-vulnerability{color:var(--danger-text)}
+.curse-vulnerability .cell.hit{font-weight:700}

@@ -194,6 +194,9 @@ for a in abilities.values():
 assert sum(strike_scores["common"]) / len(strike_scores["common"]) > sum(strike_scores["starter"]) / len(strike_scores["starter"])
 print("Common fixed strikes meet the score floor and common strikes average above starters.")
 
+cursed = {i["id"] for i in items.values() if i["cursed"] == "true"}
+assert len(cursed) == 5 and {items[i]["slot"] for i in cursed} == set(SLOTS)
+ordinary = [i for i in items.values() if i["id"] not in cursed]
 for item in items.values():
     assert item["rarity"] in {"common","uncommon","rare"}
     assert int(item["price"]) > 0
@@ -202,14 +205,35 @@ for item in items.values():
     assert item["armor_mode"] in {"wear","renew"}
     assert item["armor_mode"] != "renew" or item["rarity"] == "rare"
     assert len(mask(item["opening_synergy"])) <= 1
-    assert all(int(item[k]) in (0,1) for k in ("max_energy","regen_energy","travel_heal","hand_size"))
     assert 0 <= int(item["round_heal"]) <= 2
-    assert int(item["max_vitality"]) in (0, {"common":2,"uncommon":4,"rare":6}[item["rarity"]])
-    if int(item["hand_size"]):
-        assert int(item["max_energy"]) == int(item["regen_energy"]) == 0
+    assert int(item["travel_heal"]) in (0,1)
+    if item["id"] in cursed:
+        vulnerability = grid(item["vulnerability_grid"])
+        assert all(0 <= v <= 2 for v in vulnerability)
+        assert -6 <= int(item["max_vitality"]) <= 6
+        assert -1 <= int(item["hand_size"]) <= 1
+        assert all(-1 <= int(item[k]) <= 2 for k in ("max_energy","regen_energy"))
+        assert any(int(item[k]) < 0 for k in ("max_energy","regen_energy","hand_size","max_vitality")) or any(vulnerability)
+        assert any(armor)
+    else:
+        assert not item["vulnerability_grid"] and not item["cursed"]
+        assert all(int(item[k]) in (0,1) for k in ("max_energy","regen_energy","hand_size"))
+        assert int(item["max_vitality"]) in (0, {"common":2,"uncommon":4,"rare":6}[item["rarity"]])
+        if int(item["hand_size"]):
+            assert int(item["max_energy"]) == int(item["regen_energy"]) == 0
 
-assert sum(int(i["hand_size"]) for i in items.values()) == 5
-assert sum(int(i["max_vitality"]) > 0 for i in items.values()) == 5
+assert sum(int(i["hand_size"]) for i in ordinary) == 5
+assert sum(int(i["max_vitality"]) > 0 for i in ordinary) == 5
+curse_roads = [r for r in encounters.values() if "cursed_item:1" in r["win_or_a_effects"].split(";")]
+assert {r["chapter"] for r in curse_roads} == {"1","2","3"} and len(curse_roads) == 3
+for r in curse_roads:
+    cost = int(r["option_a_min_face"])
+    assert cost in (2,3) and f"face:-{cost}" in r["win_or_a_effects"].split(";")
+    assert r["kind"] == "event" and r["option_b_effects"] == "face:1"
+    assert r["option_b_label"] and r["option_a_points"] == "1" and r["option_b_points"] == "2"
+    assert not any(r[k] for k in ("option_b_min_face","option_b_max_face","option_b_max_gold","forced_min_face","forced_max_face","forced_min_gold"))
+assert all(not any(fx == "item:"+i for i in cursed) for r in encounters.values() for col in ("win_or_a_effects","loss_effects","option_b_effects") for fx in r[col].split(";"))
+print("Validated five cursed items and three reputation-costed encounter rewards.")
 
 # Reputation-triggered encounters include noncombat alternatives. These
 # requirements are independent of the existing inclusive forced bounds.

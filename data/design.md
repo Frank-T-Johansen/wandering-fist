@@ -32,8 +32,8 @@ The names draw loosely on Chinese, Japanese, Korean and Thai martial arts, plus 
 | Encounters resolved per chapter | 16 |
 | Total encounters in a normal run | 49 |
 | Technique designs | 167 |
-| Travel card designs | 110 |
-| Equipment designs | 27 |
+| Travel card designs | 113 |
+| Equipment designs | 32 |
 
 These are initial tuning values, not playtested balance targets. New runs are intended to last roughly 50 encounters. Older saved journeys still follow the previous 13-encounter format. Physical play can use the same numbers as the browser prototype.
 
@@ -398,7 +398,7 @@ Equipment energy and hand-size modifiers remain active even after the item's arm
 Opening synergy does not persist into round two. At Face 6+ the normal shop
 discount applies to items as well. No item changes the enemy's energy budget.
 
-### `travel.csv` (116 rows of encounters)
+### `travel.csv` (119 rows of encounters)
 
 | Column | Meaning |
 |---|---|
@@ -640,3 +640,7 @@ while preserving historical entries, recorded points and complete stats.
 ## v0.4.56: common strike balance
 
 Using the design rubric attack + 0.5 × defense + affinity + immediate synergy + 2 × persistent synergy − 2 × base energy, twenty weak common strikes gain one damage in their attack pattern. The six weakest one-energy strikes gain an additional immediate opening, and the six weakest two-energy strikes gain an additional affinity. All nine zones retain equal unweighted affinity and output incidence; no starter or higher-rarity technique changes. Crane Beak retains its low-cost flexible attack. Opponents use the same improved techniques, and all existing patterns remain legal. This scoring rubric is for balance analysis, not gameplay or ranked scoring.
+
+### Cursed equipment
+
+The optional `cursed` and `vulnerability_grid` item fields identify encounter-exclusive gear. Cursed items may have signed stat modifiers and stronger bonuses. A vulnerability is a flat extra damage amount once per zone when positive damage penetrates defense and armor, not an attack or a defense reduction. It lasts the entire combat while equipped. New curses enter inventory without auto-equipping; players may remove them between combats, and increasing maximum vitality never heals. `cursed_item:1` samples uniformly from unowned curses using the journey RNG, never the shop pool. The three forbidden roads require and deduct 2–3 Face, and always offer an unrestricted respectful alternative. If all curses are owned the looting choice is unavailable.

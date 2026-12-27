@@ -1075,3 +1075,7 @@ Go regressions test cursed-loot availability for every Face value and vitality o
 ## v0.4.64 — shop headings
 
 Frontend checks distinguish roadside, town and capital equipment service headings while retaining selling and trading and the existing upgrade restrictions. The new label is translated in every supported language.
+
+## v0.4.65 — remove direct equipment trades
+
+Frontend tests verify that no merchant profile renders direct equipment trade controls, while sales, purchases, technique exchanges and armor upgrades retain their restrictions. The Go test verifies stale direct trade requests are rejected without mutation and separate sale and purchase use the usual prices. All live Rules translations describe the remaining services.

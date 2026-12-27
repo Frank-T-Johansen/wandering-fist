@@ -253,20 +253,13 @@ func (c *Catalog) gearService(s *Run,a Action) error {
 		c.removeItem(s,i);s.adjustGold(value);s.msg(fmt.Sprintf("Sold %s for %d gold.",i.Name,value));return nil
 	}
 	if contains(sh.Used,a.Choice) { return errors.New("Service already used this visit.") }
-	if sh.Profile=="roadside" && a.Choice!="trade_item" { return errors.New("Find a town or capital merchant for this service.") }
+	if sh.Profile=="roadside" { return errors.New("Find a town or capital merchant for this service.") }
 	switch a.Choice {
 	case "refine_item":
 		if contains(s.RefinedItems,i.ID) || i.Armor==(Grid{}) { return errors.New("This item cannot be upgraded.") }
 		cost:=s.price(6)
 		if s.Gold<cost { return errors.New("Not enough gold.") }
 		s.adjustGold(-cost);s.RefinedItems=append(s.RefinedItems,i.ID);s.msg("Upgraded "+i.Name)
-	case "trade_item":
-		next,ok:=c.Items[sh.Item]
-		if !ok || next.Cursed || contains(s.Inventory,next.ID) || contains(sh.Used,"item:"+next.ID) { return errors.New("No equipment available to exchange.") }
-		if s.Equipped[i.Slot]==i.ID { return errors.New("Equip other gear before trading this item.") }
-		cost:=max(0,s.price(next.Price)-value)
-		if s.Gold<cost { return errors.New("Not enough gold.") }
-		c.removeItem(s,i);s.adjustGold(-cost);c.acquire(s,next.ID);sh.Used=append(sh.Used,"item:"+next.ID)
 	case "trade_training":
 		if s.Equipped[i.Slot]==i.ID { return errors.New("Equip other gear before trading this item.") }
 		if !s.upgradable() { return errors.New("No technique available to upgrade.") }

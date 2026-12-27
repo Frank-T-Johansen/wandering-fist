@@ -988,7 +988,7 @@ func (c *Catalog) shop(s *Run, a Action) error {
 		return errors.New("No shop available.")
 	}
 	sh := s.Shop
-	if contains([]string{"sell","trade_item","trade_training","refine_item"},a.Choice) { return c.gearService(s,a) }
+	if contains([]string{"sell","trade_training","refine_item"},a.Choice) { return c.gearService(s,a) }
 	if a.Choice == "leave" {
 		s.Shop = nil
 		return c.advanceEffects(s)

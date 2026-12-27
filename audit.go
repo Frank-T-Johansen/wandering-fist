@@ -87,7 +87,7 @@ func auditSelection(a Action, before map[string]interface{}) map[string]interfac
 		m["choice"]=a.Choice
 		switch a.Choice {
 		case "learn": m["ability"]=a.Ability
-		case "item","sell","trade_item","trade_training","refine_item": m["item"]=a.Item
+		case "item","sell","trade_training","refine_item": m["item"]=a.Item
 		case "upgrade", "remove": m["card"]=a.Card
 		}
 	case "equip","unequip":

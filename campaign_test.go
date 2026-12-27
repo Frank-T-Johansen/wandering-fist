@@ -215,8 +215,13 @@ func TestGearServicesAndSpecialTraining(t *testing.T) {
 	if c.gear(s).Armor[7]!=original[7]+1 || s.Gold!=94 { t.Fatal("armor refinement",s) }
 	before:=undoSnapshot(t,s)
 	if c.shop(s,Action{Choice:"refine_item",Item:"springstep_boots"})==nil || undoSnapshot(t,s)!=before { t.Fatal("repeat refinement") }
-	if err:=c.shop(s,Action{Choice:"trade_item",Item:"pilgrim_boots"});err!=nil { t.Fatal(err) }
-	if contains(s.Inventory,"pilgrim_boots") || !contains(s.Inventory,"focus_wraps") { t.Fatal("item exchange",s) }
+	// A stale browser cannot use the removed direct trade service.
+	if c.shop(s,Action{Choice:"trade_item",Item:"pilgrim_boots"})==nil || undoSnapshot(t,s)!=before { t.Fatal("removed trade must not mutate state") }
+	// Selling and purchasing separately remains the supported workflow.
+	expectedGold:=s.Gold+max(1,c.Items["pilgrim_boots"].Price/2)-s.price(c.Items["focus_wraps"].Price)
+	if err:=c.shop(s,Action{Choice:"sell",Item:"pilgrim_boots"});err!=nil { t.Fatal(err) }
+	if err:=c.shop(s,Action{Choice:"item",Item:"focus_wraps"});err!=nil { t.Fatal(err) }
+	if contains(s.Inventory,"pilgrim_boots") || !contains(s.Inventory,"focus_wraps") || s.Gold!=expectedGold { t.Fatal("separate sale and purchase",s) }
 	old:=s.Gold
 	if err:=c.shop(s,Action{Choice:"sell",Item:"springstep_boots"});err!=nil { t.Fatal(err) }
 	if contains(s.Inventory,"springstep_boots") || contains(s.RefinedItems,"springstep_boots") || s.Equipped["boots"]!="" || s.Gold!=old+max(1,c.Items["springstep_boots"].Price/2) { t.Fatal("sale did not remove ownership/refinement",s) }

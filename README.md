@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.64
+# The Wandering Fist — browser prototype v0.4.65
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 119 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -322,11 +322,11 @@ constraints remain unchanged; the pattern validator checks all 168 scripts.
 
 Shops buy equipment for half its listed base price, rounded down (minimum
 1); selling equipped gear removes it from its slot and clamps vitality to
-the new maximum. Spare equipment can be exchanged toward the item in stock
-using this same credit. Town and capital merchants can exchange spare gear
+the new maximum. Buy desired equipment separately using gold. Town and
+capital merchants can exchange spare gear
 for one technique refinement, or refine owned armor once per item for 6
 gold (5 at high Face). Refinement strengthens the first existing armor zone
-by one, retaining its wear-out/renewing behavior. Selling/trading the item
+by one, retaining its wear-out/renewing behavior. Selling or exchanging the item for training
 removes the refinement. Consumables are intentionally not included.
 
 Journey results and ranked score details include per-encounter points and
@@ -781,3 +781,7 @@ Forbidden-site looting no longer requires minimum Face. It still deducts 2–3 F
 ### v0.4.64 — shop heading
 
 Roadside merchants label the equipment section Sell equipment. Town and capital merchants retain Sell or improve equipment. Selling and trading remain unchanged.
+
+### v0.4.65 — simpler equipment transactions
+
+Removed direct equipment-to-equipment trades. Sell unwanted items and buy the desired item separately. Town and capital merchants still offer technique upgrades in exchange for unequipped equipment, and paid armor upgrades.

@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.64','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.65','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -552,13 +552,11 @@ function deckServiceCards(kind,type,attrs={}){
 }
 function reward(){let r=state.reward,e=encounter(state.encounter),desc={learn:r.forgetAfter?'Learn a technique and optionally forget an old one.':'Add one technique to your deck, or decline.',upgrade:'Choose a card to upgrade. Each copy may be upgraded once.',remove:'Forget one technique. Your deck must retain at least eight cards.'}[r.kind];let cards=r.kind==='learn'?arr(r.offers).map(id=>cardHTML(ability(id),{button:action(faceAllowed(ability(id).learnFace)?'Learn technique':'Face requirement not met','reward',{ability:id},!faceAllowed(ability(id).learnFace))})):deckServiceCards(r.kind,'reward');return heading(e?.name||'Reward',titleCase(r.kind==='learn'?'Learn a technique':r.kind==='upgrade'?'Upgrade your technique':'Forget a technique'),desc)+fightSummary(state.lastFight,state.vitality)+`<div class="row">${action('Decline reward','reward',{choice:'skip'},false,'secondary')}</div>${encounterMessageLine(3,true)}<div class="collection">${cards.join('')}</div>`;}
 function equipmentServices(sh){
-  const owned=arr(state.inventory).map(item).filter(Boolean),used=arr(sh.used),stock=item(sh.item),special=sh.profile!=='roadside';
+  const owned=arr(state.inventory).map(item).filter(Boolean),used=arr(sh.used),special=sh.profile!=='roadside';
   if(!owned.length)return '';
   return `<h2 class="combat-toolbar">${special?'Sell or improve equipment':'Sell equipment'}</h2><div class="collection">${owned.map(i=>{
-    const equipped=state.equipped?.[i.slot]===i.id,value=Math.max(1,Math.floor(i.price/2)),tradePrice=stock?Math.max(0,price(stock.price)-value):0;
-    const trade=stock&&!arr(state.inventory).includes(stock.id)&&!used.includes('item:'+stock.id)&&!used.includes('trade_item');
+    const equipped=state.equipped?.[i.slot]===i.id,value=Math.max(1,Math.floor(i.price/2));
     const buttons=[action(`Sell · +${value} gold`,'gear_service_prompt',{choice:'sell',item:i.id},false,'secondary')];
-    if(trade&&!equipped)buttons.push(action(`Trade · ${tradePrice} gold`,'gear_service_prompt',{choice:'trade_item',item:i.id},state.gold<tradePrice,'secondary'));
     if(special){
       if(!equipped)buttons.push(action('Exchange for a technique upgrade','gear_service_prompt',{choice:'trade_training',item:i.id},used.includes('trade_training')||!state.deck.some(c=>!c.upgraded),'secondary'));
       const upgrade=armorRefinement(i),refined=arr(state.refinedItems).includes(i.id),serviceUsed=used.includes('refine_item');
@@ -906,7 +904,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
   </ul>
 
   <h3 id="rules-rewards">Rewards, shops and managing your deck</h3>
-  <p>Schools and martial artists can teach techniques matching their advertised thematic tags (any listed tag). For example, Stone Steps teaches footwork, kicks and sweeps; palm schools teach palm techniques. The usual reward rarity mix still applies, and themed rewards only offer techniques you can learn at your current Face. Some specialist lessons still offer a mechanical category such as guarding or forms. From Chapter 2 some lessons let you forget an older card after learning. Sell equipment in shops for half its base price (rounded down, minimum 1). Exchange unequipped gear toward the item in stock or, at town and capital merchants, for a technique upgrade. Those merchants can also upgrade owned armor once per item for 6 gold before the Face discount; the first protected zone gains +1 armor. Sold or exchanged gear and its upgrade are lost.</p>
+  <p>Schools and martial artists can teach techniques matching their advertised thematic tags (any listed tag). For example, Stone Steps teaches footwork, kicks and sweeps; palm schools teach palm techniques. The usual reward rarity mix still applies, and themed rewards only offer techniques you can learn at your current Face. Some specialist lessons still offer a mechanical category such as guarding or forms. From Chapter 2 some lessons let you forget an older card after learning. Sell equipment in shops for half its base price (rounded down, minimum 1). At town and capital merchants, exchange unequipped gear for a technique upgrade. Those merchants can also upgrade owned armor once per item for 6 gold before the Face discount; the first protected zone gains +1 armor. Sold or exchanged gear and its upgrade are lost.</p>
   <ul>
     <li>Encounters can award gold, healing, Face, equipment, new techniques, upgrades or removals. Choose from the available reward options or decline a technique, upgrade or removal. Review the outcome before selecting Continue travelling.</li>
     <li>Learn techniques from encounter rewards or buy them at shops. You may own multiple copies of the same technique. Some offers require a particular Face range; that requirement is checked only when acquiring the card. A three-choice rare reward offers one rare, one uncommon and one common technique; an uncommon reward offers one uncommon and two common techniques. Common rewards offer common techniques.</li>

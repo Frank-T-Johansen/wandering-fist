@@ -586,7 +586,7 @@ recovery; lethal fights end the journey at zero vitality. Surrender is available
 and consumes 2 Face and earns zero points. Four guard fights offer a
 post-victory mercy choice: spare for Face and higher points or take loot.
 Optional combat objectives award one point up to the three-point cap, otherwise Face. A global flawless victory grants one additional point without that cap, including either mercy decision and the final challenge. Check cumulative damage including damage later healed; a draw, defeat, surrender or noncombat action cannot earn a flawless victory bonus. The final victory awards 150 base points (151 if flawless). Low-Face recovery roads, specialist
-training from Chapters 2–3, gear selling/trades/refinement and public
+training from Chapters 2–3, gear selling/technique exchanges/refinement and public
 end-of-journey statistics expand the campaign. Existing ranked results
 are archived as legacy under the new rules version.
 

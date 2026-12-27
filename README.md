@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.54
+# The Wandering Fist — browser prototype v0.4.55
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 116 encounters and 27 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -741,3 +741,7 @@ Click the footer version number to open the concise, localized changelog without
 ### v0.4.54 — fixed reward previews
 
 Named technique and equipment rewards have explicit, named preview buttons with larger touch targets. Every encounter option and post-victory loot choice uses the same preview renderer. No reward, balance, ranking or save changes.
+
+### v0.4.55 — victory reputation
+
+Ordinary duel and lethal victories grant +1 Face. Final victories retain +3, and official patrols/checkpoints retain the existing mercy reward instead of awarding Face for loot. Practice rewards, victory points, score eligibility and save format are unchanged.

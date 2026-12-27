@@ -1035,3 +1035,7 @@ Run `node tests/changelog-unit.js` to verify the chronological order, current ve
 ## v0.4.54 — fixed reward preview coverage
 
 The frontend parity test now verifies each concrete technique/equipment reward in every encounter against the playable and reference-card preview buttons, including alternatives and loss effects. The frontend unit tests check explicit names, locked-option previews, guided lesson substitutions, mixed outcomes and post-victory loot. Random rewards must not reveal a particular card. The localization test checks named preview labels in all nine languages. In a browser, inspect The Patient Fisherman's Feint Low reward before accepting the lesson; the preview is read-only.
+
+## v0.4.55 — victory reputation
+
+The catalogue check in `tests/gear-catalog.py` verifies all duel and lethal base Face rewards. `TestDuelAndLethalVictoryFace` in the Go suite wins each such fight at Face 3, 9 and 10 with combat objectives disabled to isolate base rewards. It checks the cap, highest-Face statistic, officials' loot choice, optional reward skipping and lack of a victory bonus on non-wins. The Roadside Cutpurse outcome test also verifies +1 Face for both knockout and opponent surrender. Ansible runs the Go regression with the regular suite.

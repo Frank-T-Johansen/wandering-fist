@@ -274,6 +274,23 @@ for row in encounters.values():
         assert actual == expected, (row["id"], option, actual, expected)
 print("Risk/reward VP policy validated for every encounter choice, including the final challenge.")
 
+# A voluntary contest or bandit victory builds reputation. Official challenges
+# award Face through mercy instead; existing final-master prestige is higher.
+for row in encounters.values():
+    if row["kind"] != "combat" or row["fight_type"] not in ("duel", "lethal"):
+        continue
+    effects = row["win_or_a_effects"].split(";")
+    face = sum(int(fx.split(":")[1]) for fx in effects if fx.startswith("face:"))
+    expected = 0 if row["mercy"] == "true" else 3 if row["chapter"] == "final" else 1
+    assert face == expected, (row["id"], face, expected)
+    if expected:
+        # The win's reputation must be available when optional training opens.
+        face_index = next(i for i, fx in enumerate(effects) if fx.startswith("face:"))
+        assert all(not fx.startswith(("learn:", "learn_named:", "learn_special:", "upgrade:", "replace:", "remove:"))
+                   for fx in effects[:face_index]), row["id"]
+print("Duel/lethal victory Face policy validated across the full encounter catalogue.")
+
+
 # A free shop with no alternative reward should open directly; meaningful
 # noncombat alternatives (perform, proofread, exchange stories) remain.
 for id in ("the_traveling_merchant", "the_covered_bazaar"):

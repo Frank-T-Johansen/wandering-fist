@@ -161,12 +161,12 @@ func TestCutpurseSurrenderAtRoundLimit(t *testing.T) {
 		dealt, received, gold, hp, face, points int
 		outcome, rule string
 	}{
-		{"clear lead", 6, 4, 19, 17, 3, 3, "Victory", "yield"},
-		{"proportional lead despite raw deficit", 5, 7, 19, 14, 3, 3, "Victory", "yield"},
-		{"flawless surrender", 1, 0, 19, 20, 3, 4, "Victory", "yield"},
+		{"clear lead", 6, 4, 19, 17, 4, 3, "Victory", "yield"},
+		{"proportional lead despite raw deficit", 5, 7, 19, 14, 4, 3, "Victory", "yield"},
+		{"flawless surrender", 1, 0, 19, 20, 4, 4, "Victory", "yield"},
 		{"opponent leads", 2, 5, 6, 15, 2, 0, "Defeat", "yield"},
 		{"tie no surrender", 0, 0, 6, 20, 2, 0, "Defeat", "yield"},
-		{"knockout", 11, 3, 19, 18, 3, 3, "Victory", ""},
+		{"knockout", 11, 3, 19, 18, 4, 3, "Victory", ""},
 		{"player dies", 5, 20, 12, 0, 3, 0, "Death", ""},
 		{"double knockout fatal", 11, 20, 12, 0, 3, 0, "Death", ""},
 	} {
@@ -593,6 +593,84 @@ func TestRiskRewardVictoryPoints(t *testing.T) {
 			if len(s.EntryPoints)!=1 || s.EntryPoints[0]!=want || s.Log[0].Outcome!="Victory" {
 				t.Fatalf("%s, damage %d: got points %v, want %d",tc.id,damage,s.EntryPoints,want)
 			}
+		}
+	}
+}
+
+// Victory reputation is independent of the optional combat objective and
+// does not require the player to claim an offered technique or item.
+func TestDuelAndLethalVictoryFace(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range c.EncounterOrder {
+		e := c.Encounters[id]
+		if e.Kind != "combat" || (e.FightType != "duel" && e.FightType != "lethal") {
+			continue
+		}
+		t.Run(id, func(t *testing.T) {
+			gain := 1
+			if e.Chapter == "final" {
+				gain = 3
+			}
+			if e.Mercy {
+				gain = 0 // Defeating officials for loot is not prestigious.
+			}
+			// Isolate the base Face reward from optional objective rewards.
+			original := e
+			e.Objective = ""
+			c.Encounters[id] = e
+			defer func() { c.Encounters[id] = original }()
+			for _, startingFace := range []int{3, 9, 10} {
+				s := c.newRun(42)
+				s.Encounter = id
+				if e.Chapter == "final" {
+					s.Chapter = 4
+				}
+				s.Face, s.Stats.HighestFace = startingFace, startingFace
+				if err := c.startCombat(s, e); err != nil {
+					t.Fatal(err)
+				}
+				s.Combat.Player, s.Combat.Enemy = Turn{Attack: Grid{100}}, Turn{}
+				if err := c.endRound(s); err != nil {
+					t.Fatal(err)
+				}
+				want := min(10, startingFace+gain)
+				if e.Mercy {
+					if s.Phase != "mercy" || s.Face != startingFace {
+						t.Fatalf("authority fight granted Face before decision: %d", s.Face)
+					}
+					if err := c.mercy(s, "loot"); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if s.Face != want || s.Stats.HighestFace != want || s.Stats.Wins != 1 {
+					t.Fatalf("starting Face %d: got %d, highest %d; want %d", startingFace, s.Face, s.Stats.HighestFace, want)
+				}
+				for s.Phase == "reward" {
+					if err := c.reward(s, Action{Choice: "skip"}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if s.Face != want {
+					t.Fatalf("declining optional rewards changed Face: got %d, want %d", s.Face, want)
+				}
+			}
+		})
+	}
+	// A draw or loss cannot grant the added victory Face.
+	e := c.Encounters["bridge_toll_bully"]
+	for _, enemyAttack := range []int{0, 1} {
+		s := c.newRun(42)
+		s.Encounter = e.ID
+		if err := c.startCombat(s, e); err != nil {
+			t.Fatal(err)
+		}
+		s.Combat.Round = e.RoundLimit
+		s.Combat.Player, s.Combat.Enemy = Turn{}, Turn{Attack: Grid{enemyAttack}}
+		if err := c.endRound(s); err != nil {
+			t.Fatal(err)
+		}
+		if s.Face != 2 || s.Stats.Wins != 0 {
+			t.Fatalf("non-win improperly granted Face: %d", s.Face)
 		}
 	}
 }

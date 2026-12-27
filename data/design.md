@@ -289,6 +289,8 @@ Examples:
 
 Start with a single **Face** track: public reputation, credibility and recognition by other martial artists. It is not a moral alignment score. Losing a friendly duel may cost Face without making the character dishonorable. Returning a lost purse can improve reputation, while keeping it earns gold and may harm Face.
 
+Ordinary duel and lethal victories award +1 Face, including victories over bandits and voluntary gear wagers. The three final masters award +3 Face. In the four official authority challenges, taking loot does not award base Face; sparing the guards grants +1 Face instead. Practice retains its individual rewards. Victory Face is applied before optional technique rewards; existing bonus objectives may grant additional Face.
+
 Face is capped at 10 and cannot be spent. At Face 6 or higher, receive a one-gold discount on each shop purchase or service (minimum price 1). Low Face has no extra shop surcharge. Face 0 does not end the run. This makes sparring and social events useful without imposing another resource economy.
 
 **Face requirements (v0.2.3).** Individual A and B options may require an inclusive minimum and/or maximum Face. Show locked options and their requirements rather than hiding them. The player may pick another legal option or road; if none are legal and affordable, continue uneventfully. Some techniques have Face requirements at acquisition (reward or purchase), including named offers. Once a technique is owned, it remains playable, upgradeable and removable at any Face. Do not check these requirements during combat or undo. Technique offers may include locked cards so players can inspect what different reputations unlock; learning is optional. Six of 163 techniques have such requirements:

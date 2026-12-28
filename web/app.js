@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.69','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.70','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -934,6 +934,8 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
 const tutorialCookie=testInstance?'wf_tutorial_test':'wf_tutorial';
 const tutorialGame=phase=>view==='game'&&(phase==='intro'?!state:state?.phase===phase);
 const tutorialSteps=[
+  {id:'learn-the-way',when:()=>view==='home'&&!inTutorialSlot,target:'#app .home-actions [data-action="open_tutorial"]',
+    title:'Learn the Way',text:'Start a guided tutorial journey to learn how to play in eight lessons. It is unranked and does not affect your regular journey.'},
   {id:'welcome',when:()=>tutorialGame('travel'),target:'#app .heading',
     title:'Begin your journey',text:'Your journey has begun. Start with a basic deck and build your martial arts repertoire by travelling. Your progress is saved automatically in this browser.'},
   {id:'resources',when:()=>view==='game'&&!!state&&state.phase!=='finished',target:'#stats',

@@ -32,7 +32,7 @@ const ctx=vm.createContext({document,console});
 vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
 globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,clearClosedTutorial,placeTutorial,readTutorialCookie,
    setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
-   setView(v){view=v;},getView(){return view;},getState(){return state;},
+   setSlot(v){inTutorialSlot=v;},setView(v){view=v;},getView(){return view;},getState(){return state;},
    setGear(phase,inventory,equipped,combat=null){catalog={items:{old:{id:'old',slot:'boots'},newer:{id:'newer',slot:'boots'},helmet:{id:'helmet',slot:'helmet'},curse:{id:'curse',slot:'boots',cursed:true},curse2:{id:'curse2',slot:'helmet',cursed:true}}};state={phase,inventory,equipped,combat};},
    activeTarget(){return tutorialActive?.target;},
    setBusyFlag(v){busy=v;},setRecovering(v){recovering=v;},
@@ -41,7 +41,7 @@ globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybe
    mockRender(fn){render=fn;},about};
 `,ctx);
 const t=ctx.test,steps=t.tutorialSteps,byID=id=>steps.find(s=>s.id===id);
-assert.equal(steps.length,35);assert.equal(new Set(steps.map(s=>s.id)).size,35);
+assert.equal(steps.length,36);assert.equal(new Set(steps.map(s=>s.id)).size,36);
 assert.match(t.about(),/data-action="reset_tutorial"/);
 t.mockRender(()=>{renderCount++;t.maybeTutorial();});
 function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
@@ -51,10 +51,26 @@ function active(id){
   if(id){assert.equal(title.textContent,byID(id).title);assert.equal(copy.textContent,byID(id).text);}
 }
 function ok(id){active(id);t.acknowledgeTutorial();}
+// The Home hint is new for returning players as well as new players.
 t.setPhase('intro');t.setView('home');see('welcome');t.maybeTutorial();active(undefined);
+see('learn-the-way');t.setSlot(true);t.maybeTutorial();active(undefined);t.setSlot(false);
+t.maybeTutorial();active('learn-the-way');t.closeTutorial();
+cookie='wf_tutorial=v1.skip';t.reload();t.maybeTutorial();active(undefined);
+cookie='wf_tutorial=v1.welcome';t.reload();t.setPhase('travel');t.setView('home');
+t.maybeTutorial();active('learn-the-way');
+const savedJourney=t.getState();ok('learn-the-way');assert.equal(t.getState(),savedJourney);
+assert.equal(cookie,'wf_tutorial=v1.welcome.learn-the-way');
+t.reload();t.maybeTutorial();active(undefined);
+cookie='';t.reload();t.setPhase('intro');t.setView('home');see('learn-the-way');
+win.innerWidth=390;win.innerHeight=700;t.maybeTutorial();
+active('learn-the-way');assert.match(copy.textContent,/guided tutorial journey/);
+assert(Number.parseFloat(modal.style.left)>=12);
+assert(Number.parseFloat(modal.style.top)+modal.getBoundingClientRect().height<=688);
+ok('learn-the-way');t.reload();t.maybeTutorial();active(undefined);
+win.innerWidth=1440;win.innerHeight=850;
 t.setPhase('travel');see('welcome');t.maybeTutorial();active('welcome');
 t.maybeTutorial();active('welcome');ok('welcome');active(undefined);
-assert.equal(cookie,'wf_tutorial=v1.welcome');assert.match(lastWrite,/Max-Age=31536000; Path=\/; SameSite=Lax; Secure$/);
+assert.equal(cookie,'wf_tutorial=v1.learn-the-way.welcome');assert.match(lastWrite,/Max-Age=31536000; Path=\/; SameSite=Lax; Secure$/);
 t.reload();t.maybeTutorial();active(undefined);
 t.setPhase('travel');see('resources','roads','fight-duel','forced');t.maybeTutorial();
 for(const id of ['resources','roads','fight-duel','forced'])ok(id);
@@ -128,7 +144,7 @@ t.setView('deck');see('deck');t.maybeTutorial();ok('deck');active(undefined);
 t.setView('gear');see('equipment');t.maybeTutorial();active(undefined);
 t.setPhase('finished',null,'practice');see('score');t.maybeTutorial();active(undefined);
 t.setPhase('finished');t.maybeTutorial();ok('score');active(undefined);
-assert.equal(t.readTutorialCookie().seen.size,34);
+assert.equal(t.readTutorialCookie().seen.size,35);
 // A new independent topic remains unseen for players with all previous hints acknowledged.
 assert(!t.readTutorialCookie().seen.has('equip-cursed-item'));
 t.setView('gear');see('equip-cursed-item','equip-item');
@@ -151,7 +167,7 @@ t.maybeTutorial();active('equip-cursed-item');assert.match(copy.textContent,/nev
 assert(Number.parseFloat(modal.style.left)>=12);
 ok('equip-cursed-item');active(undefined);
 assert(t.readTutorialCookie().seen.has('equip-cursed-item'));
-assert.equal(t.readTutorialCookie().seen.size,35);
+assert.equal(t.readTutorialCookie().seen.size,36);
 t.reload();t.setGear('aftermath',['curse','curse2'],{});t.maybeTutorial();active(undefined);
 win.innerWidth=1440;win.innerHeight=850;
 
@@ -177,7 +193,7 @@ blocked=true;t.reload();t.setPhase('travel');see('welcome');t.maybeTutorial();ok
 t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
 blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
-console.log('Tutorial unit checks passed: 35 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
+console.log('Tutorial unit checks passed: 36 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
 
 
 // A portrait combat tutorial may show the complete overview, but must

@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.69
+# The Wandering Fist — browser prototype v0.4.70
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 122 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -12,8 +12,9 @@ The title screen provides Begin or Continue, with a confirmation before
 replacing any saved journey. Home and Continue are view-only navigation,
 including during combat. Custom practice seeds are under Advanced options.
 Language, theme, reference pages and scores remain available from the header.
-The contextual help popups begin with the first regular travel screen, not the
-title screen. **Learn the Way** on the title screen opens an optional, separately
+A one-time hint points to Learn the Way on the regular title screen, including
+for players with an existing journey. Other contextual hints begin on the
+first regular travel screen. **Learn the Way** on the title screen opens an optional, separately
 saved tutorial. Its eight authored lessons use fixed encounters, hands, rewards
 and shop stock, not a randomly generated practice seed. You can return to your
 regular journey at any time. Tutorial scores are never ranked.
@@ -801,3 +802,7 @@ Three chapter-specific roads offer exclusively stances: the cave hermit (two com
 ### v0.4.69 — current encounter progress
 
 The regular journey header now shows the current encounter rather than the number already completed: 1/49 at the beginning, 49/49 when the final challenge is offered. The timeline and journey log keep their existing completion semantics; a finished or fatal journey retains its actual last encounter number. The separate tutorial progress display is unchanged.
+
+### v0.4.70 — discover the tutorial
+
+A one-time Home screen hint explains Learn the Way to new and returning players. It points to the tutorial button, explains the eight guided lessons and confirms that the tutorial is separate from the regular journey. Existing skip preferences are respected.

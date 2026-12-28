@@ -87,7 +87,11 @@ const server=http.createServer(async(req,res)=>{
         const audioRequests=[];
         page.on('request',req=>{if(new URL(req.url()).pathname.startsWith('/music/'))audioRequests.push(new URL(req.url()).pathname);});
         await page.goto(url);
-        await page.locator('.home-screen').waitFor();await none();
+        await page.locator('.home-screen').waitFor();
+        await topic('Learn the Way');
+        assert.equal(await focus.getAttribute('data-action'),'open_tutorial');
+        assert.match(await page.locator('#tutorial-text').textContent(),/guided tutorial journey/);
+        await ok.click();await none();
         assert.equal(await page.locator('#stats').isVisible(),false);
         await page.locator('.home-art').evaluate(img=>img.decode());
         assert.equal(posts.length,0);
@@ -120,7 +124,7 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await page.locator('html').getAttribute('lang'),'fr');
         await languages.selectOption('en');
         assert.equal(posts.length,0);
-        assert.equal((await context.cookies()).find(c=>c.name==='wf_tutorial'),undefined);
+        assert.equal((await context.cookies()).find(c=>c.name==='wf_tutorial').value,'v1.learn-the-way');
         // First hint is not repeated when the page is reloaded or a new tab opens.
         await page.reload();await page.locator('[data-action="new"]').waitFor();await none();
         const tab=await context.newPage();await tab.goto(url);await tab.locator('[data-action="new"]').waitFor();
@@ -194,7 +198,7 @@ const server=http.createServer(async(req,res)=>{
         await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
         await acknowledge('Your resources');await topic('Learn a technique');assert.equal(posts.length,3);
         // Unacknowledged hints resume after reload; once acknowledged they stay done.
-        await page.reload();await page.locator('[data-action="resume_journey"]').click();await acknowledge('Learn a technique');await none();
+        await page.reload();await acknowledge('Learn the Way');await page.locator('[data-action="resume_journey"]').click();await acknowledge('Learn a technique');await none();
         await page.locator('[data-view="gear"]').click();await acknowledge('Wear your equipment');await none();
         // Responsive position, keyboard dismissal, and reset during combat.
         state=combat;
@@ -210,7 +214,7 @@ const server=http.createServer(async(req,res)=>{
         // Cookie-blocked browsers can still dismiss and skip within one page.
         const blocked=await browser.newContext({locale:'en-US'});
         await blocked.addInitScript(()=>Object.defineProperty(document,'cookie',{get(){throw Error('blocked');},set(){throw Error('blocked');}}));
-        const blockedPage=await blocked.newPage();await blockedPage.goto(url);await blockedPage.locator('[data-action="resume_journey"]').click();
+        const blockedPage=await blocked.newPage();await blockedPage.goto(url);await blockedPage.locator('#tutorial-ok').click();await blockedPage.locator('[data-action="resume_journey"]').click();
         await blockedPage.locator('#tutorial-ok').click();await blockedPage.locator('#tutorial-skip').click();
         await blockedPage.locator('#tutorial-dialog').waitFor({state:'hidden'});
         await blockedPage.locator('[data-view="gear"]').click();
@@ -395,7 +399,18 @@ const server=http.createServer(async(req,res)=>{
         shopper.on('pageerror',e=>errors.push(e.message));
         state={...travel,phase:'shop',encounter:'shop',shop:{profile:'roadside',item:'',offers:[],used:[]}};
         async function visitShop(){
-            await shopper.goto(url);await shopper.locator('[data-action="resume_journey"]').tap();
+            await shopper.goto(url);
+            // Existing progress cookies do not suppress the new Home hint.
+            const seen=(await shopping.cookies()).find(c=>c.name==='wf_tutorial')?.value||'';
+            if(!seen.includes('learn-the-way')&&!seen.includes('skip')){
+                await shopper.locator('#tutorial-dialog').waitFor({state:'visible'});
+                assert.equal(await shopper.locator('#tutorial-title').textContent(),'Learn the Way');
+                assert.equal(await shopper.locator('[data-action="open_tutorial"].tutorial-focus').count(),1);
+                const b=await shopper.locator('#tutorial-dialog').boundingBox(),v=shopper.viewportSize();
+                assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1);
+                await shopper.locator('#tutorial-ok').tap();
+            }
+            await shopper.locator('[data-action="resume_journey"]').tap();
             await shopper.locator('.services').waitFor();
         }
         async function shopHint(title,selector){
@@ -444,7 +459,7 @@ const server=http.createServer(async(req,res)=>{
         await shopping.close();
         // Only the first filled symbol in each individual grid invokes a tutorial.
         const learning=await browser.newContext({locale:'en-US',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-        await learning.addCookies([{name:'wf_tutorial',value:'v1.resources.fight-duel.enemy.card.zones.synergy-preview.energy.piles.stance.resolve.grid-armor',url}]);
+        await learning.addCookies([{name:'wf_tutorial',value:'v1.learn-the-way.resources.fight-duel.enemy.card.zones.synergy-preview.energy.piles.stance.resolve.grid-armor',url}]);
         const learner=await learning.newPage();learner.on('pageerror',e=>errors.push(e.message));
         const lModal=learner.locator('#tutorial-dialog'),lTitle=learner.locator('#tutorial-title');
         async function gridTopic(title,key){

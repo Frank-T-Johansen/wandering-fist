@@ -1095,3 +1095,7 @@ The catalogue check audits all non-starter designs for at least one tagged, cate
 ## v0.4.69 — current encounter progress
 
 The frontend progression regression checks the opening, chapter boundaries, final challenge selection, combat and aftermath, final result, fatal encounters, legacy journey length and the tutorial. The timeline must still show 48 completed segments and the 49th current on the final road screen.
+
+## v0.4.70 — Learn the Way discovery
+
+The contextual hint tests verify the Home screen tutorial button for new and existing journeys, old acknowledgment cookies, persistence after acknowledgment, existing skip preferences, and the absence of the hint inside Learn the Way. The browser regression also checks the target and mobile popup placement.

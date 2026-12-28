@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.71','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.72','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -100,7 +100,8 @@ function applyLayout(){
     if(target!==tutorialActive.target&&target?.getClientRects?.().length){
       tutorialActive.target.classList.remove('tutorial-focus');
       tutorialActive.target=target;target.classList.add('tutorial-focus');
-      target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      if(tutorialActive.guided)scrollGuidedTarget(target);
+      else target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
     }
   }
   hideGridHelp();clearSynergyPreview();placeTutorial();
@@ -168,7 +169,7 @@ function rememberJourneySlot(tutorial){
   inTutorialSlot=tutorial;
   try{sessionStorage.setItem('wf-journey-slot',tutorial?'tutorial':'regular');}catch{/* Memory fallback. */}
 }
-let catalog, catalogVersion='', state=null, view='home', busy=false, recovering=false, filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all',curse:'all',synergyZone:-1};
+let catalog, catalogVersion='', state=null, view='home', lastPrimaryView='home', busy=false, recovering=false, filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all',curse:'all',synergyZone:-1};
 const item=id=>catalog.items?.[id], gearSlots=['boots','pants','gloves','chest','helmet'];
 const ability=id=>catalog.abilities[id], encounter=id=>catalog.encounters[id], price=n=>Math.max(1,n-(state.face>=6?1:0));
 function faceAllowed(requirement,face=state?.face){return face==null||((requirement?.min==null||face>=requirement.min)&&(requirement?.max==null||face<=requirement.max));}
@@ -1005,17 +1006,29 @@ const tutorialSteps=[
     title:'Record your score',text:'Enter three letters to publish your score, journey results and statistics. Seeded practice runs are not ranked. Publishing is optional.'},
 ];
 const tutorialIDs=new Set(tutorialSteps.map(step=>step.id));
-// Teach the four basic technique grids in the first guided combat, before
-// the recommended sequence. Prefer cards with a visible example in each grid.
+// First guided combat: read the hand and enemy plan before playing, then
+// explain the player's own totals as the first techniques contribute to them.
+const guidedBeforePlay=()=>!!state?.combat?.player&&!arr(state.combat.player.played).length;
+const guidedPlayed=kind=>arr(state?.combat?.player?.played).length>0&&arr(state.combat.player[kind]).some(v=>v>0);
 const guidedGridSteps=[
   {id:'guided-attack',target:'#app .hand [data-technique-grid="attack"]:has(.cell.atk)',fallbackTarget:'#app .hand [data-technique-grid="attack"]',
     title:'Attack',text:'The nine squares represent high, middle and low zones on the left, center and right. Red numbers add attack in those zones.'},
   {id:'guided-defense',target:'#app .hand [data-technique-grid="defense"]:has(.cell.def)',fallbackTarget:'#app .hand [data-technique-grid="defense"]',
     title:'Defense',text:'Blue numbers block attack in the same square. Unblocked damage reduces vitality when the round ends.'},
   {id:'guided-affinity',target:'#app .hand [data-technique-grid="affinity"]:has(.cell.syn)',fallbackTarget:'#app .hand [data-technique-grid="affinity"]',
-    title:'Affinity',text:'Hollow circles mark the synergies this technique can use. Each match with an active synergy saves 1 energy, down to zero.'},
+    title:'Affinity',text:'Hollow circles mark the synergies this technique can use. On the <b>next</b> technique played, each matching active synergy saves 1 energy, down to zero.',emphasis:true},
   {id:'guided-synergy',target:'#app .hand [data-technique-grid="synergy"]:has(.cell.syn)',fallbackTarget:'#app .hand [data-technique-grid="synergy"]',
     title:'Synergy →',text:'Filled dots create openings for later techniques. Ordinary dots last until the next technique; underlined dots last the whole round.'},
+  {id:'guided-enemy-attack',when:guidedBeforePlay,target:'#app .combat-plan [data-grid-help="enemy-attack"]',fallbackTarget:'#app .combat-overview [data-grid-help="enemy-attack"]',
+    title:'Enemy attack',text:'Your opponent has already planned their attacks for this round. Red numbers show the zones you need to defend.'},
+  {id:'guided-enemy-defense',when:guidedBeforePlay,target:'#app .combat-plan [data-grid-help="enemy-defense"]',fallbackTarget:'#app .combat-overview [data-grid-help="enemy-defense"]',
+    title:'Enemy defense',text:'Your opponent has also planned their defense. Blue numbers block your attacks in those squares, so look for unprotected zones.'},
+  {id:'guided-no-technique',when:guidedBeforePlay,target:'#app .combat-toolbar .status-live',
+    title:'Projected damage',text:'If you end the round without playing a technique, these numbers show how much damage you deal and receive. They update as you play.'},
+  {id:'guided-player-defense',when:()=>guidedPlayed('defense'),target:'#app .combat-overview [data-grid-help="player-defense"]',
+    title:'Your defense',text:'The defense values from your technique have been added here. They reduce incoming damage in the matching squares this round.'},
+  {id:'guided-player-attack',when:()=>guidedPlayed('attack'),target:'#app .combat-overview [data-grid-help="player-attack"]',
+    title:'Your attack',text:'The attack values from your technique have been added here. Only attack that exceeds the enemy defense in each square deals damage when the round ends.'},
 ];
 const guidedGridIDs=new Set(guidedGridSteps.map(step=>step.id));
 const emptyTutorialProgress=()=>({skipped:false,seen:new Set()});
@@ -1115,7 +1128,10 @@ function maybeTutorial(){
       if(guided)scrollGuidedTarget(target);
       else target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
       $('#tutorial-title').textContent=tr(step.title);
-      $('#tutorial-text').textContent=tr(step.text);
+      const copy=$('#tutorial-text'),message=tr(step.text);
+      // Escape all content, allowing only the authored emphasis markers.
+      if(step.emphasis)copy.innerHTML=esc(message).replace(/&lt;b&gt;([\s\S]*?)&lt;\/b&gt;/g,'<b>$1</b>');
+      else copy.textContent=message;
       const skipButton=$('#tutorial-skip');
       if(skipButton)skipButton.textContent=tr(guided?'Skip grid hints':'Skip tutorial');
       d.showModal();
@@ -1146,7 +1162,7 @@ function resetTutorial(){
   const guided=state?.mode==='tutorial';
   if(guided)guidedGridProgress=emptyTutorialProgress();else tutorialProgress=emptyTutorialProgress();
   saveTutorialProgress(guided);
-  view=state?'game':'home';
+  view=state?lastPrimaryView:'home';
   render();
 }
 
@@ -1209,8 +1225,10 @@ function positionGuidePopup(){
 }
 function scrollGuidedTarget(target,note){
   const w=document.defaultView;
-  target.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
-  if(!w?.scrollBy||!target.getBoundingClientRect||!isPortrait())return;
+  // Portrait enemy grids and damage readout already sit in sticky bars.
+  const pinned=isPortrait()&&(target.closest?.('.combat-plan')||target.closest?.('.combat-toolbar'));
+  target.scrollIntoView({block:pinned?'nearest':'center',inline:'center',behavior:'instant'});
+  if(pinned||!w?.scrollBy||!target.getBoundingClientRect||!isPortrait())return;
   const r=target.getBoundingClientRect();
   // The sticky enemy board and action toolbar consume different amounts of
   // space on each phone. Center the callout + action in the actual gap.
@@ -1225,7 +1243,7 @@ function scrollGuidedTarget(target,note){
   if(Math.abs(delta)>1)w.scrollBy(0,delta);
 }
 function locateGuidedAction(explicit=true){
-  if(state?.mode!=='tutorial'||view!=='game'&&view!=='gear')return;
+  if(tutorialActive||state?.mode!=='tutorial'||view!=='game'&&view!=='gear')return;
   try{
     if(explicit)guideFollow=true;
     const a=state.tutorialHint?.action;
@@ -1256,7 +1274,7 @@ function syncGuidedHand(hand){
     if(t.left<h.left)hand.scrollLeft+=t.left-h.left;else if(t.right>h.right)hand.scrollLeft+=t.right-h.right;
   }
 }
-function render(){hideGuidePopup();hideGridHelp();clearSynergyPreview();if(view==='game'&&!state)view='home';const oldHand=app.querySelector('.combat-screen .hand'),anchor=captureHandPosition(oldHand);closeTutorial();const handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=(state.mode==='tutorial'&&state.phase!=='combat'&&state.phase!=='finished'?guidedPanel():state.mode==='tutorial'&&state.phase==='finished'&&state.outcome!=='Tutorial complete'?guidedPanel():'')+({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();syncGuidedHand(hand);}music?.setScene(view,state,catalog);syncMusicControls();syncLayoutControls();syncCombatOrder();restoreHandPosition(anchor,hand);prepareTouchHints();maybeTutorial();}
+function render(){hideGuidePopup();hideGridHelp();clearSynergyPreview();if(view==='game'&&!state)view='home';if(view==='home'||view==='game')lastPrimaryView=view;const oldHand=app.querySelector('.combat-screen .hand'),anchor=captureHandPosition(oldHand);closeTutorial();const handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=(state.mode==='tutorial'&&state.phase!=='combat'&&state.phase!=='finished'?guidedPanel():state.mode==='tutorial'&&state.phase==='finished'&&state.outcome!=='Tutorial complete'?guidedPanel():'')+({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();syncGuidedHand(hand);}music?.setScene(view,state,catalog);syncMusicControls();syncLayoutControls();syncCombatOrder();restoreHandPosition(anchor,hand);prepareTouchHints();maybeTutorial();}
 function error(msg){let el=$('#error');el.textContent=tr(msg||'');el.hidden=!msg;}
 // A saved state can reference content added by a deployment since this tab
 // loaded. Check IDs as a fallback for servers without the version header.

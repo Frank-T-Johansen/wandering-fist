@@ -1702,6 +1702,23 @@ function testGuidedCardCallout(){
     vm.runInContext('scrollGuidedTarget(scrollTarget,scrollNote)',ctx);
     assert.equal(alignments[0].inline,'center');
     assert.deepEqual(scrolls,[[0,117]]);
+    // Compact opponent and damage-summary hints target sticky surfaces.
+    for(const selector of ['.combat-plan','.combat-toolbar']){
+        target.closest=s=>s===selector?{}:null;
+        vm.runInContext('scrollGuidedTarget(scrollTarget)',ctx);
+        assert.equal(alignments.at(-1).block,'nearest');
+        assert.deepEqual(scrolls,[[0,117]]);
+    }
+    const oldDocumentQuery=ctx.document.querySelector;
+    let guideLookups=0;
+    ctx.document.querySelector=selector=>{if(selector.includes('[data-guide-action]'))guideLookups++;return oldDocumentQuery(selector);};
+    vm.runInContext('view="game";tutorialActive={};locateGuidedAction(false);tutorialActive=null',ctx);
+    assert.equal(guideLookups,0);
+    vm.runInContext('locateGuidedAction(false)',ctx);
+    assert.ok(guideLookups>0);
+    ctx.document.querySelector=oldDocumentQuery;
+    assert.equal(alignments.length,3);
+
     ctx.document.defaultView=oldWindow;ctx.document.documentElement=oldRoot;appElement.querySelector=oldQuery;
     delete ctx.scrollTarget;delete ctx.scrollNote;
     // Select a dynamic target: its dialog includes the actual target zone,

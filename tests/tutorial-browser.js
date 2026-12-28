@@ -35,8 +35,11 @@ const server=http.createServer(async(req,res)=>{
                 else if(a.type==='play'&&a.revision===99&&a.card===2){
                     const f=state.combat,p=f.player,card=f.hand.find(c=>c.id===2),ability=softlock.catalog.abilities[card.ability];
                     state={...state,revision:100,combat:{...f,hand:f.hand.filter(c=>c.id!==2),player:{...p,energy:2,defense:ability.defense,immediate:ability.next,history:ability.next,played:[{card,cost:1}]}}};
-                    if(state.mode==='tutorial')state.tutorialHint={title:'The first lesson',text:'Check the predicted damage and end the round.',action:{type:'end_round'}};
-
+                    if(state.mode==='tutorial')state.tutorialHint={title:'The first lesson',text:'Attack the exposed left and center.',action:{type:'play',card:5}};
+                }else if(state.mode==='tutorial'&&a.type==='play'&&a.revision===100&&a.card===5){
+                    const f=state.combat,p=f.player,card=f.hand.find(c=>c.id===5),ability=softlock.catalog.abilities[card.ability];
+                    state={...state,revision:101,combat:{...f,hand:f.hand.filter(c=>c.id!==5),player:{...p,energy:0,attack:ability.attack,immediate:ability.next,history:p.history|ability.next,played:[...p.played,{card,cost:2}]}}};
+                    state.tutorialHint={title:'The first lesson',text:'Check the predicted damage and end the round.',action:{type:'end_round'}};
                 }else {res.writeHead(400);res.end(JSON.stringify({error:'Unexpected reported-save mock POST'}));return;}
             }
             else if(a.type==='new')state=travel;
@@ -193,6 +196,13 @@ const server=http.createServer(async(req,res)=>{
         await page.locator('[data-view="deck"]').click();
         await topic('Review your deck');await skip.click();await none();
         assert.equal((await context.cookies()).find(c=>c.name==='wf_tutorial').value,'v1.skip');
+        // A saved journey must remain on Home after Home -> About -> Reset.
+        await page.reload();
+        await page.locator('[data-action="resume_journey"]').waitFor();
+        await page.locator('[data-view="about"]').click();
+        await page.locator('[data-action="reset_tutorial"]').click();
+        await page.locator('.home-screen').waitFor();await topic('Learn the Way');
+        await skip.click();await none();assert.equal(posts.length,3);
         await page.reload();await page.locator('[data-action="resume_journey"]').click();await page.locator('.collection').waitFor();await none();
         await page.locator('[data-view="gear"]').click();await page.locator('.gear-slots').waitFor();await none();
         await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
@@ -548,21 +558,36 @@ const server=http.createServer(async(req,res)=>{
                 const before=posts.length;
                 await player.goto(url);
                 await player.getByRole('button',{name:'Continue lessons →'}).click();
-                for(const [name,key] of [['Attack','attack'],['Defense','defense'],['Affinity','affinity'],['Synergy →','synergy']]){
-                    const gridModal=player.locator('#tutorial-dialog');
+                const gridModal=player.locator('#tutorial-dialog');
+                async function guidedTopic(name,selector){
                     await gridModal.waitFor({state:'visible'});
                     assert.equal(await player.locator('#tutorial-title').textContent(),name);
-                    assert.equal(await player.locator('.tutorial-focus').getAttribute('data-technique-grid'),key);
+                    const focused=player.locator(selector);
+                    assert.equal(await focused.count(),1);
+                    assert.ok(await focused.isVisible());
                     assert.equal(await player.locator('#tutorial-skip').textContent(),'Skip grid hints');
                     const bounds=await gridModal.boundingBox();
                     assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=viewport.width+1&&bounds.y+bounds.height<=viewport.height+1);
+                    if(name==='Affinity')assert.equal(await player.locator('#tutorial-text b').textContent(),'next');
+                    if(name==='Projected damage')assert.match(await focused.textContent(),/If resolved now: deal 0 · receive 9/);
+                    if(name==='Your defense'||name==='Your attack'){
+                        assert.ok(await focused.locator(name==='Your defense'?'.cell.def':'.cell.atk').count()>0);
+                        if(viewport.width<500)assert.equal(await player.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'true');
+                    }
                     await player.locator('#tutorial-ok').click();
                 }
+                for(const [name,key] of [['Attack','attack'],['Defense','defense'],['Affinity','affinity'],['Synergy →','synergy']]){
+                    await guidedTopic(name,'[data-technique-grid="'+key+'"].tutorial-focus');
+                }
+                const enemyBoard=viewport.width<500?'.combat-plan':'.combat-overview';
+                await guidedTopic('Enemy attack',enemyBoard+' [data-grid-help="enemy-attack"].tutorial-focus');
+                await guidedTopic('Enemy defense',enemyBoard+' [data-grid-help="enemy-defense"].tutorial-focus');
+                await guidedTopic('Projected damage','.combat-toolbar .status-live.tutorial-focus');
                 await player.locator('#tutorial-dialog').waitFor({state:'hidden'});
                 assert.equal(posts.length,before);
                 const prefs=await guided.cookies();
                 assert.equal(prefs.find(c=>c.name==='wf_tutorial').value,'v1.skip');
-                assert.equal(prefs.find(c=>c.name==='wf_guided_grids').value,'v1.guided-attack.guided-defense.guided-affinity.guided-synergy');
+                assert.equal(prefs.find(c=>c.name==='wf_guided_grids').value,'v1.guided-attack.guided-defense.guided-affinity.guided-synergy.guided-enemy-attack.guided-enemy-defense.guided-no-technique');
                 const note=player.locator('[data-hand-card="2"] .guide-card-note'),button=player.locator('[data-hand-card="2"] [data-guide-action]');
                 assert.match(await note.textContent(),/Recommended: Right Gate Guard.*Defend the exposed right zone/);
                 await player.locator('[data-action="guide_locate"]').click();
@@ -578,8 +603,15 @@ const server=http.createServer(async(req,res)=>{
                 const bounds=await button.boundingBox();
                 assert.ok(bounds.x>=0&&bounds.x+bounds.width<=viewport.width+1);
                 await button.click();
+                await guidedTopic('Your defense','.combat-overview [data-grid-help="player-defense"].tutorial-focus');
+                await gridModal.waitFor({state:'hidden'});
+                if(viewport.width<500)assert.equal(await player.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'false');
+                await player.locator('[data-action="play"][data-card="5"][data-guide-action]').click();
+                await guidedTopic('Your attack','.combat-overview [data-grid-help="player-attack"].tutorial-focus');
+                await gridModal.waitFor({state:'hidden'});
+                if(viewport.width<500)assert.equal(await player.locator('#combat-detail-toggle').getAttribute('aria-expanded'),'false');
                 await player.locator('[data-action="end_round"][data-guide-action]').waitFor();
-                assert.deepEqual(posts.slice(before),[{type:'play',revision:99,card:2}]);
+                assert.deepEqual(posts.slice(before),[{type:'play',revision:99,card:2},{type:'play',revision:100,card:5}]);
                 assert.equal(await player.locator('.guide-card-note').count(),0);
             }finally{await guided.close();}
         }

@@ -1103,3 +1103,7 @@ The contextual hint tests verify the Home screen tutorial button for new and exi
 ## v0.4.71 — guided grid basics
 
 The guided first-combat grid regression checks four ordered hints, actual card-grid targets, independent persistence and skip behavior, returning to the recommendation, desktop/mobile geometry, and separation from regular contextual hints. The original authored lessons and scoring rules are unchanged.
+
+## v0.4.72 — guided combat feedback and reset navigation
+
+Regression tests check opponent and damage hints before play, independent first defense and attack triggers after accepted techniques (including a hybrid), portrait targets and temporary detail expansion, no interruptions from automatic recommendation scrolling, bold localized affinity wording, and reset navigation from Home with a saved journey.

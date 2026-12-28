@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.71
+# The Wandering Fist — browser prototype v0.4.72
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 122 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -810,3 +810,7 @@ A one-time Home screen hint explains Learn the Way to new and returning players.
 ### v0.4.71 — guided grid basics
 
 The first combat of Learn the Way introduces the four technique grids with short, individually highlighted explanations before the recommended sequence. These hints have independent acknowledgment and skip preferences, and the recommended action is brought back into view afterward.
+
+### v0.4.72 — guided combat feedback
+
+Learn the Way highlights the opponent’s attack and defense, the projected damage before playing, and the player's own attack and defense as techniques contribute to them. On portrait screens the enemy hints use the compact planning board, the damage hint uses the readout above Undo, and the player hints temporarily reveal Details. Reset tutorial returns to the most recent Home or Journey screen.

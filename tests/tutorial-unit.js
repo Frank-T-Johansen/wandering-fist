@@ -31,8 +31,8 @@ const document={
 const ctx=vm.createContext({document,console});
 vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
 globalThis.test={tutorialSteps,guidedGridSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,clearClosedTutorial,placeTutorial,readTutorialCookie,
-   setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
-   setSlot(v){inTutorialSlot=v;},setStep(v){state.step=v;},mockLocate(fn){locateGuidedAction=fn;},setView(v){view=v;},getView(){return view;},getState(){return state;},
+   setPhase(phase,kind,mode='ranked'){catalog={};view='game';lastPrimaryView='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
+   setSlot(v){inTutorialSlot=v;},setStep(v){state.step=v;},setPlan(attack,defense,played){state.combat={round:1,player:{attack:[0,0,0,0,attack,0,0,0,0],defense:[0,0,0,0,defense,0,0,0,0],played:Array.from({length:played},()=>({}))}};},mockLocate(fn){locateGuidedAction=fn;},setView(v){view=v;if(v==='home'||v==='game')lastPrimaryView=v;},getView(){return view;},getState(){return state;},
    setGear(phase,inventory,equipped,combat=null){catalog={items:{old:{id:'old',slot:'boots'},newer:{id:'newer',slot:'boots'},helmet:{id:'helmet',slot:'helmet'},curse:{id:'curse',slot:'boots',cursed:true},curse2:{id:'curse2',slot:'helmet',cursed:true}}};state={phase,inventory,equipped,combat};},
    activeTarget(){return tutorialActive?.target;},
    setBusyFlag(v){busy=v;},setRecovering(v){recovering=v;},
@@ -48,7 +48,7 @@ function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
 function highlights(){return [...targetBySelector.values()].filter(x=>x.classes.has('tutorial-focus')).length;}
 function active(id){
   assert.equal(t.active(),id);assert.equal(modal.open,!!id);assert.equal(highlights(),id?1:0);
-  if(id){assert.equal(title.textContent,byID(id).title);assert.equal(copy.textContent,byID(id).text);}
+  if(id){assert.equal(title.textContent,byID(id).title);const step=byID(id);if(step.emphasis)assert.equal(copy.innerHTML,step.text);else assert.equal(copy.textContent,step.text);}
 }
 function ok(id){active(id);t.acknowledgeTutorial();}
 // The Home hint is new for returning players as well as new players.
@@ -258,21 +258,26 @@ Object.defineProperty(document,'cookie',{
   }
 });
 const gridIds=['guided-attack','guided-defense','guided-affinity','guided-synergy'];
-assert.deepEqual(Array.from(t.guidedGridSteps,s=>s.id),gridIds);
+const beforeIds=[...gridIds,'guided-enemy-attack','guided-enemy-defense','guided-no-technique'];
+const afterIds=['guided-player-defense','guided-player-attack'],allIds=[...beforeIds,...afterIds];
+assert.deepEqual(Array.from(t.guidedGridSteps,s=>s.id),allIds);
 for(const [i,key] of ['attack','defense','affinity','synergy'].entries()){
   assert.match(byID(gridIds[i]).target,new RegExp('data-technique-grid="'+key+'"'));
 }
+assert.match(byID('guided-affinity').text,/<b>next<\/b>/);
+assert.match(byID('guided-no-technique').target,/\.combat-toolbar \.status-live/);
 let located=0;t.mockLocate(explicit=>{assert.equal(explicit,false);located++;});
 cookie='wf_tutorial=v1.skip';t.reload();t.setSlot(true);
-t.setPhase('travel',null,'tutorial');t.setStep(0);see(...gridIds);t.maybeTutorial();active(undefined);
-t.setPhase('combat',null,'tutorial');t.setStep(1);t.maybeTutorial();active(undefined);
+t.setPhase('travel',null,'tutorial');t.setStep(0);see(...allIds);t.maybeTutorial();active(undefined);
+t.setPhase('combat',null,'tutorial');t.setStep(1);t.setPlan(0,0,0);t.maybeTutorial();active(undefined);
 t.setStep(0);t.setView('home');t.maybeTutorial();active(undefined);
 t.setView('game');t.setBusyFlag(true);t.maybeTutorial();active(undefined);t.setBusyFlag(false);
 normalDialog.open=true;t.maybeTutorial();active(undefined);normalDialog.open=false;
 win.innerWidth=390;win.innerHeight=700;
+document.documentElement.dataset.layout='portrait';
 t.maybeTutorial();active('guided-attack');assert.equal(skipLabel.textContent,'Skip grid hints');
 const guidedState=t.getState();
-for(const id of gridIds){
+for(const id of beforeIds){
   active(id);
   assert.equal(t.activeTarget(),targetBySelector.get(byID(id).target));
   assert(Number.parseFloat(modal.style.left)>=12);
@@ -282,20 +287,63 @@ for(const id of gridIds){
 }
 active(undefined);assert.equal(located,1);assert.equal(t.getState(),guidedState);
 assert(t.readTutorialCookie().skipped);
-assert.deepEqual([...t.readTutorialCookie(true).seen],gridIds);
+assert.deepEqual([...t.readTutorialCookie(true).seen],beforeIds);
 t.reload();t.maybeTutorial();active(undefined);
+// Only the first real contribution from a played technique triggers the
+// matching totals hint. Portrait opens the full details just for that hint.
+for(const id of afterIds){
+  const target=document.querySelector(byID(id).target);
+  target.closest=selector=>selector==='.combat-overview'?{}:null;
+}
+t.setCombatDetails(false);
+t.setPlan(0,3,1);t.setBusyFlag(true);t.maybeTutorial();active(undefined);
+t.setBusyFlag(false);t.maybeTutorial();active('guided-player-defense');assert(t.detailsVisible());
+ok('guided-player-defense');active(undefined);assert(!t.detailsVisible());assert.equal(located,2);
+t.reload();t.maybeTutorial();active(undefined);
+t.setPlan(2,3,2);t.maybeTutorial();active('guided-player-attack');assert(t.detailsVisible());
+ok('guided-player-attack');active(undefined);assert(!t.detailsVisible());assert.equal(located,3);
+assert.deepEqual([...t.readTutorialCookie(true).seen],allIds);
+t.reload();t.maybeTutorial();active(undefined);
+// Existing cookies preserve the old hints. A hybrid triggers both post-play
+// topics, not the "no technique played" projection.
+cookie='wf_tutorial=v1.skip; wf_guided_grids=v1.'+gridIds.join('.');
+t.reload();t.setPlan(2,3,1);t.maybeTutorial();
+ok('guided-player-defense');ok('guided-player-attack');active(undefined);
+assert.equal(located,4);assert(!t.readTutorialCookie(true).seen.has('guided-no-technique'));
+// When no technique has been played, desktop points to the full opponent
+// grids instead of opening a hidden portrait planning board.
+document.documentElement.dataset.layout='standard';win.innerWidth=1440;win.innerHeight=850;
+t.setPlan(0,0,0);see(...allIds);
+for(const id of ['guided-enemy-attack','guided-enemy-defense']){
+  visible.delete(byID(id).target);visible.add(byID(id).fallbackTarget);
+}
+t.maybeTutorial();active('guided-enemy-attack');assert.equal(t.activeTarget(),targetBySelector.get(byID('guided-enemy-attack').fallbackTarget));
+ok('guided-enemy-attack');active('guided-enemy-defense');
+assert.equal(t.activeTarget(),targetBySelector.get(byID('guided-enemy-defense').fallbackTarget));
+ok('guided-enemy-defense');ok('guided-no-technique');active(undefined);assert.equal(located,5);
 t.resetTutorial();active('guided-attack');assert(t.readTutorialCookie().skipped);
 ok('guided-attack');active('guided-defense');
-t.acknowledgeTutorial(true);active(undefined);assert.equal(located,2);
+t.acknowledgeTutorial(true);active(undefined);assert.equal(located,6);
 assert(t.readTutorialCookie(true).skipped);assert(t.readTutorialCookie().skipped);
 t.reload();t.maybeTutorial();active(undefined);
 // A guided skip must not suppress the normal tour.
 cookie='wf_guided_grids=v1.skip';t.reload();t.setSlot(false);
-t.setPhase('combat');see('enemy',...gridIds);t.maybeTutorial();active('enemy');
+t.setPhase('combat');see('enemy',...allIds);t.maybeTutorial();active('enemy');
 assert.equal(skipLabel.textContent,'Skip tutorial');ok('enemy');active(undefined);
-// Cookie blocking still permits all four hints to be dismissed.
+// Cookie blocking still permits all hints to be dismissed.
 cookie='';blocked=true;t.reload();t.setSlot(true);
-t.setPhase('combat',null,'tutorial');t.setStep(0);see(...gridIds);
-t.maybeTutorial();for(const id of gridIds)ok(id);
+t.setPhase('combat',null,'tutorial');t.setStep(0);t.setPlan(0,0,0);see(...allIds);
+t.maybeTutorial();for(const id of beforeIds)ok(id);
+active(undefined);t.setPlan(2,3,1);t.maybeTutorial();
+for(const id of afterIds)ok(id);
 active(undefined);t.maybeTutorial();active(undefined);blocked=false;
-console.log('Guided grid hints: ordered targets, separate skip and persistence, modal guards, mobile position, blocked cookies, and return to recommendation passed.');
+console.log('Guided combat hints: pre-play and first attack/defense triggers, compact/full targets, independent persistence, mobile details and return to recommendation passed.');
+
+// Reset from About preserves the last primary screen even with a saved run.
+t.setSlot(false);t.setPhase('travel');const saved=t.getState();
+t.setView('home');t.setView('about');see('learn-the-way','resources','roads');
+cookie='wf_tutorial=v1.skip';t.reload();
+t.resetTutorial();assert.equal(t.getView(),'home');assert.equal(t.getState(),saved);ok('learn-the-way');active(undefined);
+t.setView('game');t.setView('about');see('resources');t.resetTutorial();
+assert.equal(t.getView(),'game');assert.equal(t.getState(),saved);ok('resources');active(undefined);
+console.log('About reset preserves Home or Journey and the saved run.');

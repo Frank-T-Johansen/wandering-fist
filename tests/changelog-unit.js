@@ -61,6 +61,10 @@ const rows = u.t.rows;
 assert.equal(rows[0][0],current);
 assert.equal(rows.at(-1)[0],'0.2');
 assert.equal(new Set(rows.map(r=>r[0])).size, rows.length);
+// The public GitHub release notes must cover the same releases exactly,
+// in the same newest-first order, regardless of how detailed each note is.
+const markdownVersions = Array.from(read('CHANGELOG.md').matchAll(/^## v(\d+(?:\.\d+)+)(?=\s|$)/gm), m=>m[1]);
+assert.deepEqual(markdownVersions, Array.from(rows, r=>r[0]), 'CHANGELOG.md and in-game release history differ');
 for (const row of rows) {
     assert.match(row[0],/^\d+\.\d+(?:\.\d+)?$/);
     assert.equal(row.length, languages.length+1, 'translation columns '+row[0]);

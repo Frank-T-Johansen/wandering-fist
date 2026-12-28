@@ -1,4 +1,94 @@
-# Prototype v0.2 verification
+# Testing The Wandering Fist
+
+## Running the current tests
+
+From the repository root, run the Go unit and HTTP integration tests and the
+embedded catalogue validation:
+
+```bash
+go test -count=1 ./...
+go vet ./...
+go build -trimpath -o wandering-fist .
+./wandering-fist -check
+```
+
+Ansible runs the Go suite and catalogue check before replacing the deployed
+application, and checks the served release afterward. See [INSTALL.md](INSTALL.md)
+for deployment verification.
+
+Optional developer-side JavaScript regression checks use Node.js 18+; no
+JavaScript tooling is needed to run the game server:
+
+```bash
+node --check web/app.js
+node tests/frontend-unit.js
+node tests/tutorial-unit.js
+node tests/music-unit.js
+node tests/mobile-unit.js
+node tests/i18n-unit.js
+node tests/changelog-unit.js
+```
+
+The cross-language parity regression runs automatically with `go test ./...`
+if a compatible Node.js is available. Run it explicitly with
+`go test -count=1 -run '^TestFrontendParity$' -v`. It compares browser
+predictions with the current Go engine and catalogue without a running server.
+
+For the HTTP/rendering smoke test, start a **disposable** local server using
+a dedicated save directory (not your deployed instance):
+
+```bash
+./wandering-fist -listen 127.0.0.1:8080 -data-dir ./smoke-saves
+```
+
+In a second terminal:
+
+```bash
+node tests/frontend-smoke.js http://127.0.0.1:8080
+```
+
+The smoke test exercises actual HTTP requests and frontend rendering in a mock
+DOM. It is not a real browser layout test. For the optional real-browser
+tutorial/mobile regression, install Playwright and its Chromium browser in
+a separate development environment and run `node tests/tutorial-browser.js`.
+Set `CHROMIUM_PATH` to use an existing Chromium executable.
+
+Additional data and deployment configuration checks:
+
+```bash
+python3 tests/locale-catalog.py
+python3 tests/gear-catalog.py
+python3 tests/catalog_balance.py
+python3 tests/deploy-config.py
+```
+
+The deployment check needs PyYAML and Jinja2; it does not provision a server.
+The balance report inspects the catalogue, not the quality of human play.
+
+### Manual acceptance checklist
+
+1. Start a regular journey and inspect the 12-card starter deck and three
+   travel choices. Start Learn the Way separately and confirm returning to
+   the regular journey preserves it.
+2. Enter combat. Verify the hand, enemy intent, energy costs and projected
+   damage; play and repeatedly undo cards, replay them, then end the round.
+   Confirm Undo cannot cross a round boundary.
+3. Reload mid-round and restart the local service to verify persistence.
+4. Finish a fight and inspect the combat summary and rewards. Verify
+   purchasing, equipping and upgrading gear, learning and refining techniques,
+   and the handling of cursed equipment.
+5. Complete a regular run and inspect final progress, result and score
+   details. Verify tutorial or custom-seed runs cannot submit ranked scores.
+6. Check portrait and desktop layouts, touch and keyboard interactions,
+   tooltips, language switching and music controls.
+
+## Historical verification log
+
+The following entries document checks performed at the time of each release.
+They are not a claim that every historical result has been rerun against the
+current version. Run the current checks above to verify your checkout.
+
+### Prototype v0.2 verification
 
 Verification was performed against the packaged source using Go 1.23.2 and Node.js 22.16.0 in the build environment. No external Go modules are required.
 
@@ -20,13 +110,13 @@ Verification was performed against the packaged source using Go 1.23.2 and Node.
 | Ansible YAML parsed; source file references checked | Passed |
 | systemd Jinja template rendered with IPv4, IPv6 and both secure-cookie settings | Passed |
 
-## Limitations
+### Limitations of the v0.2 verification
 
 - Chromium was installed in the build environment, but navigation to the local HTTP test server was blocked by an administrator policy (`ERR_BLOCKED_BY_ADMINISTRATOR`). The frontend smoke test therefore exercises the actual API and the same rendering and card calculations in a mocked DOM, not browser click handling, layout, focus, CSS or screenshots. A real browser acceptance test remains necessary.
 - Ansible was not installed in the build environment and no Fedora, Debian or Ubuntu VM was available for provisioning. The YAML and unit template were checked, but `ansible-playbook --syntax-check`, a live deployment, systemd execution under its sandbox, SELinux behavior and OS-specific package installation were not tested. The playbook runs engine and HTTP tests on the target before replacing the executable, then checks service health.
 - Automated journeys are functional checks, not a balance simulation or a human playtest. There is no benchmark, load test, independent security audit or multiplayer test.
 
-Run `go test ./...` locally or use the deployment playbook to repeat the backend tests. The optional Node smoke script is documented in README.md. The manual acceptance checklist in README.md covers the remaining browser and deployment verification.
+See the current test commands and manual acceptance checklist above for repeatable checks.
 
 
 ## v0.2.2 — seven-card hand and combat undo

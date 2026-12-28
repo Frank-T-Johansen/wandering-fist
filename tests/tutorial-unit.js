@@ -9,9 +9,9 @@ assert.match(html,/<button id="tutorial-skip" type="button" class="secondary">Sk
 
 let cookie='',lastWrite='',blocked=false,visible=new Set(),targetBySelector=new Map(),events={},renderCount=0;
 const win={innerWidth:1440,innerHeight:850,location:{protocol:'https:'},addEventListener(){}};
-const title={},copy={},normalDialog={open:false},changelogDialog={open:false};
+const title={},copy={},skipLabel={},normalDialog={open:false},changelogDialog={open:false};
 const modal={open:false,style:{setProperty(k,v){this[k]=v;}},dataset:{},showModal(){assert(!this.open);this.open=true;},close(){this.open=false;},getBoundingClientRect(){return {width:Math.min(368,win.innerWidth-24),height:210};}};
-const elements={'#tutorial-dialog':modal,'#tutorial-title':title,'#tutorial-text':copy,'#dialog':normalDialog,'#changelog-dialog':changelogDialog};
+const elements={'#tutorial-dialog':modal,'#tutorial-title':title,'#tutorial-text':copy,'#tutorial-skip':skipLabel,'#dialog':normalDialog,'#changelog-dialog':changelogDialog};
 const document={
   defaultView:win,
   get cookie(){if(blocked)throw Error('blocked');return cookie;},
@@ -30,17 +30,17 @@ const document={
 };
 const ctx=vm.createContext({document,console});
 vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
-globalThis.test={tutorialSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,clearClosedTutorial,placeTutorial,readTutorialCookie,
+globalThis.test={tutorialSteps,guidedGridSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,clearClosedTutorial,placeTutorial,readTutorialCookie,
    setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
-   setSlot(v){inTutorialSlot=v;},setView(v){view=v;},getView(){return view;},getState(){return state;},
+   setSlot(v){inTutorialSlot=v;},setStep(v){state.step=v;},mockLocate(fn){locateGuidedAction=fn;},setView(v){view=v;},getView(){return view;},getState(){return state;},
    setGear(phase,inventory,equipped,combat=null){catalog={items:{old:{id:'old',slot:'boots'},newer:{id:'newer',slot:'boots'},helmet:{id:'helmet',slot:'helmet'},curse:{id:'curse',slot:'boots',cursed:true},curse2:{id:'curse2',slot:'helmet',cursed:true}}};state={phase,inventory,equipped,combat};},
    activeTarget(){return tutorialActive?.target;},
    setBusyFlag(v){busy=v;},setRecovering(v){recovering=v;},
-   reload(){closeTutorial();tutorialProgress={skipped:false,seen:new Set()};},
+   reload(){closeTutorial();tutorialProgress=emptyTutorialProgress();guidedGridProgress=emptyTutorialProgress();},
    active(){return tutorialActive?.step.id;},
    mockRender(fn){render=fn;},about};
 `,ctx);
-const t=ctx.test,steps=t.tutorialSteps,byID=id=>steps.find(s=>s.id===id);
+const t=ctx.test,steps=t.tutorialSteps,byID=id=>[...steps,...t.guidedGridSteps].find(s=>s.id===id);
 assert.equal(steps.length,36);assert.equal(new Set(steps.map(s=>s.id)).size,36);
 assert.match(t.about(),/data-action="reset_tutorial"/);
 t.mockRender(()=>{renderCount++;t.maybeTutorial();});
@@ -213,6 +213,7 @@ const testCtx=vm.createContext({document,console});
 vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.')),testCtx);
 assert.equal(vm.runInContext('testInstance',testCtx),true);
 assert.equal(vm.runInContext('tutorialCookie',testCtx),'wf_tutorial_test');
+assert.equal(vm.runInContext('guidedGridCookie',testCtx),'wf_guided_grids_test');
 cookie='wf_tutorial=v1.skip; wf_tutorial_test=v1.welcome';
 assert.equal(vm.runInContext('readTutorialCookie().seen.has("welcome")',testCtx),true);
 assert.equal(vm.runInContext('readTutorialCookie().skipped',testCtx),false);
@@ -244,3 +245,57 @@ assert(!t.readTutorialCookie().seen.has('enemy'));
 t.maybeTutorial();active(undefined);
 t.resetTutorial();active('enemy');ok('enemy');
 console.log('Failed tutorial setup and unexpected native close release the action lock; reset retries the hint.');
+
+// A new tutorial player must get the grid introduction even after opting
+// out of the separate regular-journey contextual tour.
+Object.defineProperty(document,'cookie',{
+  get(){if(blocked)throw Error('blocked');return cookie;},
+  set(v){
+    if(blocked)throw Error('blocked');
+    lastWrite=v;
+    const pair=v.split(';')[0],name=pair.split('=')[0];
+    cookie=[...cookie.split(';').map(x=>x.trim()).filter(x=>x&&!x.startsWith(name+'=')),pair].join('; ');
+  }
+});
+const gridIds=['guided-attack','guided-defense','guided-affinity','guided-synergy'];
+assert.deepEqual(Array.from(t.guidedGridSteps,s=>s.id),gridIds);
+for(const [i,key] of ['attack','defense','affinity','synergy'].entries()){
+  assert.match(byID(gridIds[i]).target,new RegExp('data-technique-grid="'+key+'"'));
+}
+let located=0;t.mockLocate(explicit=>{assert.equal(explicit,false);located++;});
+cookie='wf_tutorial=v1.skip';t.reload();t.setSlot(true);
+t.setPhase('travel',null,'tutorial');t.setStep(0);see(...gridIds);t.maybeTutorial();active(undefined);
+t.setPhase('combat',null,'tutorial');t.setStep(1);t.maybeTutorial();active(undefined);
+t.setStep(0);t.setView('home');t.maybeTutorial();active(undefined);
+t.setView('game');t.setBusyFlag(true);t.maybeTutorial();active(undefined);t.setBusyFlag(false);
+normalDialog.open=true;t.maybeTutorial();active(undefined);normalDialog.open=false;
+win.innerWidth=390;win.innerHeight=700;
+t.maybeTutorial();active('guided-attack');assert.equal(skipLabel.textContent,'Skip grid hints');
+const guidedState=t.getState();
+for(const id of gridIds){
+  active(id);
+  assert.equal(t.activeTarget(),targetBySelector.get(byID(id).target));
+  assert(Number.parseFloat(modal.style.left)>=12);
+  assert(Number.parseFloat(modal.style.left)+modal.getBoundingClientRect().width<=378);
+  assert(Number.parseFloat(modal.style.top)+modal.getBoundingClientRect().height<=688);
+  ok(id);
+}
+active(undefined);assert.equal(located,1);assert.equal(t.getState(),guidedState);
+assert(t.readTutorialCookie().skipped);
+assert.deepEqual([...t.readTutorialCookie(true).seen],gridIds);
+t.reload();t.maybeTutorial();active(undefined);
+t.resetTutorial();active('guided-attack');assert(t.readTutorialCookie().skipped);
+ok('guided-attack');active('guided-defense');
+t.acknowledgeTutorial(true);active(undefined);assert.equal(located,2);
+assert(t.readTutorialCookie(true).skipped);assert(t.readTutorialCookie().skipped);
+t.reload();t.maybeTutorial();active(undefined);
+// A guided skip must not suppress the normal tour.
+cookie='wf_guided_grids=v1.skip';t.reload();t.setSlot(false);
+t.setPhase('combat');see('enemy',...gridIds);t.maybeTutorial();active('enemy');
+assert.equal(skipLabel.textContent,'Skip tutorial');ok('enemy');active(undefined);
+// Cookie blocking still permits all four hints to be dismissed.
+cookie='';blocked=true;t.reload();t.setSlot(true);
+t.setPhase('combat',null,'tutorial');t.setStep(0);see(...gridIds);
+t.maybeTutorial();for(const id of gridIds)ok(id);
+active(undefined);t.maybeTutorial();active(undefined);blocked=false;
+console.log('Guided grid hints: ordered targets, separate skip and persistence, modal guards, mobile position, blocked cookies, and return to recommendation passed.');

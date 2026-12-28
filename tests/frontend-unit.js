@@ -176,6 +176,10 @@ assert.match(gearHTML,/data-action="card_details" data-card="2"/);
 assert.match(gearHTML,/data-action="end_round"/);
 assert.doesNotMatch(gearHTML,/class="flavor"|class="upgrade-info"/);
 assert.match(t.cardHTML(strike),/class="flavor"/);
+// Stable grid hooks select the actual technique grid, independent of locale.
+const firstHandCard=t.cardHTML(strike,{compact:true});
+assert.deepEqual([...firstHandCard.matchAll(/data-technique-grid="([^"]+)"/g)].map(m=>m[1]),['attack','defense','affinity','synergy']);
+
 assert.match(t.cardHTML(strike),/class="upgrade-info"/);
 assert.match(t.cardHTML(ability,{compact:true}),/Replaces stance/);
 // Hybrid stances keep both bonus grids, with upgrade highlights restricted to

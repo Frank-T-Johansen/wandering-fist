@@ -1099,3 +1099,7 @@ The frontend progression regression checks the opening, chapter boundaries, fina
 ## v0.4.70 — Learn the Way discovery
 
 The contextual hint tests verify the Home screen tutorial button for new and existing journeys, old acknowledgment cookies, persistence after acknowledgment, existing skip preferences, and the absence of the hint inside Learn the Way. The browser regression also checks the target and mobile popup placement.
+
+## v0.4.71 — guided grid basics
+
+The guided first-combat grid regression checks four ordered hints, actual card-grid targets, independent persistence and skip behavior, returning to the recommendation, desktop/mobile geometry, and separation from regular contextual hints. The original authored lessons and scoring rules are unchanged.

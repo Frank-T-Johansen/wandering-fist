@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.70','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.71','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -330,7 +330,7 @@ function gridCellText({values=null,mask=0,persistent=0,affinity=false,showZero=f
 function upgradeValue(current,improved,changed){
   return changed?`<span class="upgrade-before">${current}</span><span class="upgrade-after">${improved}</span>`:current;
 }
-function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false,extra=false,help='',preview=null}={}){
+function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false,extra=false,help='',preview=null,techniqueGrid=''}={}){
   let cells=zones.map((z,i)=>{
     const v=values?values[i]:0,on=values?v>0:has(mask|persistent,i),p=has(persistent,i);
     const text=gridCellText({values,mask,persistent,affinity,showZero},i);
@@ -341,7 +341,7 @@ function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affini
     return `<span class="${classes}" title="${zoneNames[i]}: ${valueLabel}${changed&&values&&preview.values[i]!==v?' → '+preview.values[i]:''}"${changed?'':' aria-label="'+zoneNames[i]+' '+(values?v:on?'marked':'empty')+'"'}>${upgradeValue(text,improved,changed)}</span>`;
   }).join('');
   const info=help&&combatGridHelp[help]? ` data-grid-help="${esc(help)}"${(values?values.some(v=>v>0):mask|persistent)?' data-grid-active':''} tabindex="0" role="button" aria-haspopup="dialog" aria-label="${esc(label)}"`:'';
-  return `<div class="grid-unit${extra?' combat-extra':''}"${info}><div class="grid-label">${esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''}${affinity?' data-affinity-grid':''} aria-label="${esc(label)} grid">${cells}</div></div>`;
+  return `<div class="grid-unit${extra?' combat-extra':''}"${info}${techniqueGrid?' data-technique-grid="'+esc(techniqueGrid)+'"':''}><div class="grid-label">${esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''}${affinity?' data-affinity-grid':''} aria-label="${esc(label)} grid">${cells}</div></div>`;
 }
 // Artwork is optional; only same-origin, versioned card assets are accepted.
 function artwork(group,id,cls){const url=catalog?.artwork?.[group]?.[id];if(typeof url!=='string'||!/^\/art\/(abilities|items|encounters)\/[a-z0-9_-]+\.webp\?v=[a-f0-9]{64}$/.test(url))return '';return `<img class="${cls}" src="${esc(url)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;}
@@ -388,7 +388,7 @@ function cardHTML(a,{card=null,turn=null,button='',dim=false,showUpgrade=true,co
   const mechanic=rule?`<p class="mechanic${preview?.targetChanged?' upgrade-change':''}">${upgradeValue(esc(rule),esc(techniqueRule(improved,compact)),!!preview?.targetChanged)}</p>`:'';
   const upgrade=showUpgrade&&!compact?`<p class="upgrade-info"><button type="button" class="upgrade-preview-trigger" data-ui="upgrade-preview" aria-pressed="false" title="Hover or tap to highlight the upgrade.">${card?.upgraded?'Upgraded':'Preview upgrade'} · ${esc(upgradeText(a))}</button></p>`:'';
   const art=artwork('abilities',a.id,'ability-art');
-  return `<article class="ability ${compact?'combat-card ':''}${esc(a.rarity)} ${card?.upgraded?'upgraded':''} ${dim?'unavailable':''}${art?' has-art':''}"${a.category==='stance'?' data-tutorial-stance':''}${compact&&card?` data-hand-card="${esc(card.id)}" tabindex="0" aria-label="${esc('Preview synergies for '+a.name)}"${a.persistent?' data-tutorial-round-synergy':''}${a.targetRule==='synergy_history'?' data-tutorial-history':''}`:''}>${art}<div class="card-top"><div><h3>${esc(a.name)}${card?.upgraded?' +':''}</h3><div class="card-type">${esc(a.rarity)} · ${esc(a.category)}${card&&!compact&&card.id!=null?' · #'+card.id:''}</div></div><div class="card-costs"><div class="cost ${effective<a.cost?'discount':''}${costChanged?' upgrade-change':''}" title="${effective} energy (${a.cost} base)${costChanged&&a.cost!==improved.cost?' → '+previewEffective+' energy ('+improved.cost+' base)':''}">${costHTML}</div>${baseCost}${compact?'<span class="preview-cost" hidden></span>':''}</div></div>${!compact&&arr(a.tags).length?`<div class="card-type technique-tags" aria-label="Technique tags">${arr(a.tags).map(x=>esc(tagLabel(x))).join(' · ')}</div>`:''}${compact?'':card?(faceLabel(a.learnFace)?`<p class="face-req owned">Learned · ${esc(faceLabel(a.learnFace))} to acquire</p>`:''):faceMark(a.learnFace,'Learn with ')}<div class="card-grids">${grid(a.category==='stance'?'Attack bonus':'Attack',{values:a.category==='stance'?bonusValues(a.stanceAttack):a.attack,type:'atk',preview:preview?.attack})}${grid(a.category==='stance'?'Defense bonus':'Defense',{values:a.category==='stance'?bonusValues(a.stanceDefense):a.defense,type:'def',preview:preview?.defense})}${grid('Affinity',{mask:a.affinity,matched:matches,affinity:true})}${a.category==='stance'?grid('Combat synergy',{persistent:a.stanceSynergy}):grid('Synergy →',{mask:a.next,persistent:a.persistent,preview:preview?.synergy})}</div>${mechanic}${compact?'':`<p class="flavor">${esc(a.flavor)}</p>`}${upgrade}${button}</article>`;
+  return `<article class="ability ${compact?'combat-card ':''}${esc(a.rarity)} ${card?.upgraded?'upgraded':''} ${dim?'unavailable':''}${art?' has-art':''}"${a.category==='stance'?' data-tutorial-stance':''}${compact&&card?` data-hand-card="${esc(card.id)}" tabindex="0" aria-label="${esc('Preview synergies for '+a.name)}"${a.persistent?' data-tutorial-round-synergy':''}${a.targetRule==='synergy_history'?' data-tutorial-history':''}`:''}>${art}<div class="card-top"><div><h3>${esc(a.name)}${card?.upgraded?' +':''}</h3><div class="card-type">${esc(a.rarity)} · ${esc(a.category)}${card&&!compact&&card.id!=null?' · #'+card.id:''}</div></div><div class="card-costs"><div class="cost ${effective<a.cost?'discount':''}${costChanged?' upgrade-change':''}" title="${effective} energy (${a.cost} base)${costChanged&&a.cost!==improved.cost?' → '+previewEffective+' energy ('+improved.cost+' base)':''}">${costHTML}</div>${baseCost}${compact?'<span class="preview-cost" hidden></span>':''}</div></div>${!compact&&arr(a.tags).length?`<div class="card-type technique-tags" aria-label="Technique tags">${arr(a.tags).map(x=>esc(tagLabel(x))).join(' · ')}</div>`:''}${compact?'':card?(faceLabel(a.learnFace)?`<p class="face-req owned">Learned · ${esc(faceLabel(a.learnFace))} to acquire</p>`:''):faceMark(a.learnFace,'Learn with ')}<div class="card-grids">${grid(a.category==='stance'?'Attack bonus':'Attack',{values:a.category==='stance'?bonusValues(a.stanceAttack):a.attack,type:'atk',preview:preview?.attack,techniqueGrid:'attack'})}${grid(a.category==='stance'?'Defense bonus':'Defense',{values:a.category==='stance'?bonusValues(a.stanceDefense):a.defense,type:'def',preview:preview?.defense,techniqueGrid:'defense'})}${grid('Affinity',{mask:a.affinity,matched:matches,affinity:true,techniqueGrid:'affinity'})}${a.category==='stance'?grid('Combat synergy',{persistent:a.stanceSynergy}):grid('Synergy →',{mask:a.next,persistent:a.persistent,preview:preview?.synergy,techniqueGrid:'synergy'})}</div>${mechanic}${compact?'':`<p class="flavor">${esc(a.flavor)}</p>`}${upgrade}${button}</article>`;
 }
 function heading(kicker,title,sub=''){return `<div class="heading"><div><div class="kicker">${esc(kicker)}</div><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}</div></div>`;}
 function timeline(){let n=journeyProgress(),total=journeyTotal();return `<div class="timeline" aria-label="Journey progress ${n} of ${total}">${Array.from({length:total},(_,i)=>`<span class="${i<n?'done':i===n?'current':''}" title="Encounter ${i+1}"></span>`).join('')}</div>`;}
@@ -932,6 +932,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
 // A browser-only tour. Stable topic IDs, independent of game save, seed and
 // rules version. Only acknowledged topics (or an explicit skip) are persisted.
 const tutorialCookie=testInstance?'wf_tutorial_test':'wf_tutorial';
+const guidedGridCookie=testInstance?'wf_guided_grids_test':'wf_guided_grids';
 const tutorialGame=phase=>view==='game'&&(phase==='intro'?!state:state?.phase===phase);
 const tutorialSteps=[
   {id:'learn-the-way',when:()=>view==='home'&&!inTutorialSlot,target:'#app .home-actions [data-action="open_tutorial"]',
@@ -1004,26 +1005,43 @@ const tutorialSteps=[
     title:'Record your score',text:'Enter three letters to publish your score, journey results and statistics. Seeded practice runs are not ranked. Publishing is optional.'},
 ];
 const tutorialIDs=new Set(tutorialSteps.map(step=>step.id));
-let tutorialProgress={skipped:false,seen:new Set()},tutorialActive=null;
+// Teach the four basic technique grids in the first guided combat, before
+// the recommended sequence. Prefer cards with a visible example in each grid.
+const guidedGridSteps=[
+  {id:'guided-attack',target:'#app .hand [data-technique-grid="attack"]:has(.cell.atk)',fallbackTarget:'#app .hand [data-technique-grid="attack"]',
+    title:'Attack',text:'The nine squares represent high, middle and low zones on the left, center and right. Red numbers add attack in those zones.'},
+  {id:'guided-defense',target:'#app .hand [data-technique-grid="defense"]:has(.cell.def)',fallbackTarget:'#app .hand [data-technique-grid="defense"]',
+    title:'Defense',text:'Blue numbers block attack in the same square. Unblocked damage reduces vitality when the round ends.'},
+  {id:'guided-affinity',target:'#app .hand [data-technique-grid="affinity"]:has(.cell.syn)',fallbackTarget:'#app .hand [data-technique-grid="affinity"]',
+    title:'Affinity',text:'Hollow circles mark the synergies this technique can use. Each match with an active synergy saves 1 energy, down to zero.'},
+  {id:'guided-synergy',target:'#app .hand [data-technique-grid="synergy"]:has(.cell.syn)',fallbackTarget:'#app .hand [data-technique-grid="synergy"]',
+    title:'Synergy →',text:'Filled dots create openings for later techniques. Ordinary dots last until the next technique; underlined dots last the whole round.'},
+];
+const guidedGridIDs=new Set(guidedGridSteps.map(step=>step.id));
+const emptyTutorialProgress=()=>({skipped:false,seen:new Set()});
+let tutorialProgress=emptyTutorialProgress(),guidedGridProgress=emptyTutorialProgress(),tutorialActive=null;
 const tutorialFailedTopics=new Set();
-function readTutorialCookie(){
+function readTutorialCookie(guided=false){
+  const key=guided?guidedGridCookie:tutorialCookie,ids=guided?guidedGridIDs:tutorialIDs;
   try{
-    const raw=(document.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(tutorialCookie+'='));
+    const raw=(document.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='));
     if(!raw)return null;
-    const parts=raw.slice(tutorialCookie.length+1).split('.');
+    const parts=raw.slice(key.length+1).split('.');
     if(parts[0]!=='v1')return null;
-    return {skipped:parts.includes('skip'),seen:new Set(parts.slice(1).filter(id=>tutorialIDs.has(id)))};
+    return {skipped:parts.includes('skip'),seen:new Set(parts.slice(1).filter(id=>ids.has(id)))};
   }catch{return null;}
 }
-function refreshTutorialProgress(){
-  const saved=readTutorialCookie();
-  if(saved)tutorialProgress=saved;
+function refreshTutorialProgress(guided=false){
+  const saved=readTutorialCookie(guided);
+  if(saved){if(guided)guidedGridProgress=saved;else tutorialProgress=saved;}
+  return guided?guidedGridProgress:tutorialProgress;
 }
-function saveTutorialProgress(){
+function saveTutorialProgress(guided=false){
   // IDs are fixed strings; no personal data or game state enters this cookie.
-  const value=['v1',...(tutorialProgress.skipped?['skip']:[...tutorialProgress.seen])].join('.');
+  const progress=guided?guidedGridProgress:tutorialProgress,key=guided?guidedGridCookie:tutorialCookie;
+  const value=['v1',...(progress.skipped?['skip']:[...progress.seen])].join('.');
   try{
-    document.cookie=tutorialCookie+'='+value+'; Max-Age=31536000; Path=/; SameSite=Lax'+
+    document.cookie=key+'='+value+'; Max-Age=31536000; Path=/; SameSite=Lax'+
       (document.defaultView?.location.protocol==='https:'?'; Secure':'');
   }catch{/* The in-memory progress still works if cookies are blocked. */}
 }
@@ -1077,24 +1095,29 @@ function clearClosedTutorial(){
 function maybeTutorial(){
   clearClosedTutorial();
   const d=tutorialDialog();
-  if(state?.mode==='tutorial'||!d||tutorialActive||d.open||dlg.open||$('#hint-dialog')?.open||$('#changelog-dialog')?.open||busy||recovering||!catalog)return;
-  refreshTutorialProgress();
-  if(tutorialProgress.skipped)return;
-  for(const step of tutorialSteps){
-    if(tutorialProgress.seen.has(step.id)||tutorialFailedTopics.has(step.id))continue;
+  if(!d||tutorialActive||d.open||dlg.open||$('#hint-dialog')?.open||$('#changelog-dialog')?.open||busy||recovering||!catalog)return;
+  const guided=state?.mode==='tutorial';
+  if(guided&&!(view==='game'&&state.phase==='combat'&&state.step===0))return;
+  const progress=refreshTutorialProgress(guided);
+  if(progress.skipped)return;
+  for(const step of guided?guidedGridSteps:tutorialSteps){
+    if(progress.seen.has(step.id)||tutorialFailedTopics.has(step.id))continue;
     try{
-      if(!step.when())continue;
+      if(step.when&&!step.when())continue;
       let target=$(step.target);
       // Reveal folded detail targets only for the current tutorial topic.
       if(target&&isPortrait()&&target.closest?.('.combat-overview')&&!combatDetailsOpen){tutorialDetailsOpen=true;syncCombatDetails();}
       target=tutorialFallbackTarget(step,target);
       if(!target?.getClientRects?.().length){if(tutorialDetailsOpen){tutorialDetailsOpen=false;syncCombatDetails();}continue;}
       hideGridHelp();clearSynergyPreview();
-      tutorialActive={step,target};
+      tutorialActive={step,target,guided};
       target.classList.add('tutorial-focus');
-      target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      if(guided)scrollGuidedTarget(target);
+      else target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
       $('#tutorial-title').textContent=tr(step.title);
       $('#tutorial-text').textContent=tr(step.text);
+      const skipButton=$('#tutorial-skip');
+      if(skipButton)skipButton.textContent=tr(guided?'Skip grid hints':'Skip tutorial');
       d.showModal();
       placeTutorial();
       return; // Exactly one popup; OK continues with the next relevant topic.
@@ -1107,18 +1130,22 @@ function maybeTutorial(){
 }
 function acknowledgeTutorial(skip=false){
   if(!tutorialActive)return;
-  refreshTutorialProgress();
-  if(skip)tutorialProgress.skipped=true;
-  else tutorialProgress.seen.add(tutorialActive.step.id);
-  saveTutorialProgress();
+  const guided=tutorialActive.guided,progress=refreshTutorialProgress(guided);
+  if(skip)progress.skipped=true;
+  else progress.seen.add(tutorialActive.step.id);
+  saveTutorialProgress(guided);
   closeTutorial();
   if(!skip)maybeTutorial();
+  // After grid teaching, return to the current recommended play, especially
+  // if a different card had to be scrolled into view on a phone.
+  if(guided&&!tutorialActive)locateGuidedAction(false);
 }
 function resetTutorial(){
   closeTutorial();
   tutorialFailedTopics.clear();
-  tutorialProgress={skipped:false,seen:new Set()};
-  saveTutorialProgress();
+  const guided=state?.mode==='tutorial';
+  if(guided)guidedGridProgress=emptyTutorialProgress();else tutorialProgress=emptyTutorialProgress();
+  saveTutorialProgress(guided);
   view=state?'game':'home';
   render();
 }

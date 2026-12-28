@@ -537,16 +537,32 @@ const server=http.createServer(async(req,res)=>{
         // clearly indicated action, with its reason and Play button visible.
         for(const viewport of [{width:1440,height:850},{width:390,height:700}]){
             state=structuredClone(softlock.roundTwo);
-            state.mode='tutorial';state.tutorialTotal=8;
+            state.mode='tutorial';state.tutorialTotal=8;state.step=0;
             state.combat.hand.push(state.combat.hand.shift());
             state.tutorialHint={title:'The first lesson',text:'Defend the exposed right zone.',action:{type:'play',card:2},preview:{cost:1,saved:0,dealBefore:0,dealAfter:0,receiveBefore:9,receiveAfter:6}};
             const guided=await browser.newContext({locale:'en-US',viewport,hasTouch:viewport.width<500,isMobile:viewport.width<500});
             try{
                 await guided.addInitScript(()=>sessionStorage.setItem('wf-journey-slot','tutorial'));
+                await guided.addCookies([{name:'wf_tutorial',value:'v1.skip',url}]);
                 const player=await guided.newPage();player.on('pageerror',e=>errors.push(e.message));
                 const before=posts.length;
                 await player.goto(url);
                 await player.getByRole('button',{name:'Continue lessons →'}).click();
+                for(const [name,key] of [['Attack','attack'],['Defense','defense'],['Affinity','affinity'],['Synergy →','synergy']]){
+                    const gridModal=player.locator('#tutorial-dialog');
+                    await gridModal.waitFor({state:'visible'});
+                    assert.equal(await player.locator('#tutorial-title').textContent(),name);
+                    assert.equal(await player.locator('.tutorial-focus').getAttribute('data-technique-grid'),key);
+                    assert.equal(await player.locator('#tutorial-skip').textContent(),'Skip grid hints');
+                    const bounds=await gridModal.boundingBox();
+                    assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=viewport.width+1&&bounds.y+bounds.height<=viewport.height+1);
+                    await player.locator('#tutorial-ok').click();
+                }
+                await player.locator('#tutorial-dialog').waitFor({state:'hidden'});
+                assert.equal(posts.length,before);
+                const prefs=await guided.cookies();
+                assert.equal(prefs.find(c=>c.name==='wf_tutorial').value,'v1.skip');
+                assert.equal(prefs.find(c=>c.name==='wf_guided_grids').value,'v1.guided-attack.guided-defense.guided-affinity.guided-synergy');
                 const note=player.locator('[data-hand-card="2"] .guide-card-note'),button=player.locator('[data-hand-card="2"] [data-guide-action]');
                 assert.match(await note.textContent(),/Recommended: Right Gate Guard.*Defend the exposed right zone/);
                 await player.locator('[data-action="guide_locate"]').click();

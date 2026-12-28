@@ -5,17 +5,22 @@ const source=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
 assert.match(html,/<dialog id="tutorial-dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">/);
 assert.match(html,/<button id="tutorial-ok" type="button" autofocus>OK<\/button>/);
-assert.match(html,/<button id="tutorial-skip" type="button" class="secondary">Skip tutorial<\/button>/);
+assert.match(html,/<button id="tutorial-skip" type="button" class="secondary">Skip tooltips<\/button>/);
 
 let cookie='',lastWrite='',blocked=false,visible=new Set(),targetBySelector=new Map(),events={},renderCount=0;
 const win={innerWidth:1440,innerHeight:850,location:{protocol:'https:'},addEventListener(){}};
-const title={},copy={},skipLabel={},normalDialog={open:false},changelogDialog={open:false};
+const title={},copy={},skipLabel={},resetStatus={hidden:true},normalDialog={open:false},changelogDialog={open:false};
 const modal={open:false,style:{setProperty(k,v){this[k]=v;}},dataset:{},showModal(){assert(!this.open);this.open=true;},close(){this.open=false;},getBoundingClientRect(){return {width:Math.min(368,win.innerWidth-24),height:210};}};
-const elements={'#tutorial-dialog':modal,'#tutorial-title':title,'#tutorial-text':copy,'#tutorial-skip':skipLabel,'#dialog':normalDialog,'#changelog-dialog':changelogDialog};
+const elements={'#tutorial-dialog':modal,'#tutorial-title':title,'#tutorial-text':copy,'#tutorial-skip':skipLabel,'#tooltip-reset-status':resetStatus,'#dialog':normalDialog,'#changelog-dialog':changelogDialog};
 const document={
   defaultView:win,
   get cookie(){if(blocked)throw Error('blocked');return cookie;},
-  set cookie(v){if(blocked)throw Error('blocked');lastWrite=v;cookie=v.split(';')[0];},
+  set cookie(v){
+    if(blocked)throw Error('blocked');
+    lastWrite=v;
+    const pair=v.split(';')[0],name=pair.split('=')[0];
+    cookie=[...cookie.split(';').map(x=>x.trim()).filter(x=>x&&!x.startsWith(name+'=')),pair].join('; ');
+  },
   querySelector(s){
     if(elements[s])return elements[s];
     if(!visible.has(s))return null;
@@ -30,9 +35,9 @@ const document={
 };
 const ctx=vm.createContext({document,console});
 vm.runInContext(source.slice(0,source.lastIndexOf('// Start the application.'))+`
-globalThis.test={tutorialSteps,guidedGridSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTutorial,closeTutorial,clearClosedTutorial,placeTutorial,readTutorialCookie,
-   setPhase(phase,kind,mode='ranked'){catalog={};view='game';lastPrimaryView='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
-   setSlot(v){inTutorialSlot=v;},setStep(v){state.step=v;},setPlan(attack,defense,played){state.combat={round:1,player:{attack:[0,0,0,0,attack,0,0,0,0],defense:[0,0,0,0,defense,0,0,0,0],played:Array.from({length:played},()=>({}))}};},mockLocate(fn){locateGuidedAction=fn;},setView(v){view=v;if(v==='home'||v==='game')lastPrimaryView=v;},getView(){return view;},getState(){return state;},
+globalThis.test={tutorialSteps,guidedGridSteps,applyLayout,detailsVisible,setCombatDetails,maybeTutorial,acknowledgeTutorial,resetTooltips,resetTooltipProgress,closeTutorial,clearClosedTutorial,placeTutorial,readTutorialCookie,
+   setPhase(phase,kind,mode='ranked'){catalog={};view='game';state=phase==='intro'?null:{phase,mode,reward:{kind}};},
+   setSlot(v){inTutorialSlot=v;},setStep(v){state.step=v;},setPlan(attack,defense,played){state.combat={round:1,player:{attack:[0,0,0,0,attack,0,0,0,0],defense:[0,0,0,0,defense,0,0,0,0],played:Array.from({length:played},()=>({}))}};},mockLocate(fn){locateGuidedAction=fn;},setView(v){view=v;},getView(){return view;},getState(){return state;},
    setGear(phase,inventory,equipped,combat=null){catalog={items:{old:{id:'old',slot:'boots'},newer:{id:'newer',slot:'boots'},helmet:{id:'helmet',slot:'helmet'},curse:{id:'curse',slot:'boots',cursed:true},curse2:{id:'curse2',slot:'helmet',cursed:true}}};state={phase,inventory,equipped,combat};},
    activeTarget(){return tutorialActive?.target;},
    setBusyFlag(v){busy=v;},setRecovering(v){recovering=v;},
@@ -42,7 +47,7 @@ globalThis.test={tutorialSteps,guidedGridSteps,applyLayout,detailsVisible,setCom
 `,ctx);
 const t=ctx.test,steps=t.tutorialSteps,byID=id=>[...steps,...t.guidedGridSteps].find(s=>s.id===id);
 assert.equal(steps.length,36);assert.equal(new Set(steps.map(s=>s.id)).size,36);
-assert.match(t.about(),/data-action="reset_tutorial"/);
+assert.match(t.about(),/data-action="reset_tooltips"/);
 t.mockRender(()=>{renderCount++;t.maybeTutorial();});
 function see(...ids){visible=new Set(ids.map(id=>byID(id).target));}
 function highlights(){return [...targetBySelector.values()].filter(x=>x.classes.has('tutorial-focus')).length;}
@@ -173,18 +178,19 @@ win.innerWidth=1440;win.innerHeight=850;
 
 // Reset clears only tutorial progress; it doesn't send actions or change the journey.
 t.setPhase('travel');const before=t.getState();t.setView('about');see('resources','roads');
-t.resetTutorial();assert.equal(renderCount,1);assert.equal(t.getView(),'game');assert.equal(t.getState(),before);
-active('resources');ok('resources');active('roads');
+t.resetTooltips();assert.equal(renderCount,1);assert.equal(t.getView(),'about');assert.equal(t.getState(),before);
+assert.equal(resetStatus.hidden,false);assert.equal(resetStatus.textContent,'Tooltips reset.');active(undefined);
+t.setView('game');t.maybeTutorial();active('resources');ok('resources');active('roads');
 t.reload();t.maybeTutorial();active('roads'); // Acknowledgement required, not merely display.
 win.innerWidth=320;win.innerHeight=568;t.placeTutorial();
 assert(Number.parseFloat(modal.style.left)>=12);
 assert(Number.parseFloat(modal.style.left)+modal.getBoundingClientRect().width<=308);
 assert(Number.parseFloat(modal.style.top)+modal.getBoundingClientRect().height<=556);
-t.acknowledgeTutorial(true);active(undefined);assert.equal(cookie,'wf_tutorial=v1.skip');
+t.acknowledgeTutorial(true);active(undefined);assert(t.readTutorialCookie().skipped);
 t.reload();t.setPhase('combat');see('enemy');t.maybeTutorial();active(undefined);
-t.resetTutorial();active('enemy');let prevented=false;
+t.resetTooltips();active('enemy');let prevented=false;
 events.cancel({target:{id:'tutorial-dialog'},preventDefault(){prevented=true;}});
-assert(prevented);active(undefined);assert.equal(cookie,'wf_tutorial=v1.skip');
+assert(prevented);active(undefined);assert(t.readTutorialCookie().skipped);
 // Malformed or future cookies are ignored. Unknown IDs cannot enter progress.
 cookie='other=x; wf_tutorial=v2.skip';assert.equal(t.readTutorialCookie(),null);
 cookie='wf_tutorial=v1.welcome.unknown';assert.deepEqual([...t.readTutorialCookie().seen],['welcome']);
@@ -192,7 +198,7 @@ cookie='wf_tutorial=v1.welcome.unknown';assert.deepEqual([...t.readTutorialCooki
 blocked=true;t.reload();t.setPhase('travel');see('welcome');t.maybeTutorial();ok('welcome');active(undefined);
 t.setPhase('travel');see('resources','roads');t.maybeTutorial();ok('resources');active('roads');
 t.acknowledgeTutorial(true);active(undefined);see('forced');t.maybeTutorial();active(undefined);
-blocked=false;win.location.protocol='http:';cookie='';t.resetTutorial();ok('forced');assert(!lastWrite.includes('Secure'));
+blocked=false;win.location.protocol='http:';cookie='';t.resetTooltips();ok('forced');assert(!lastWrite.includes('Secure'));
 console.log('Tutorial unit checks passed: 36 topics, one active popup, conditional targets, cookie, skip/reset, modal guards, mobile bounds and blocked cookies.');
 
 
@@ -201,9 +207,9 @@ console.log('Tutorial unit checks passed: 36 topics, one active popup, condition
 document.documentElement={dataset:{layout:'portrait'}};
 const enemyTarget=targetBySelector.get(byID('enemy').target);
 enemyTarget.closest=selector=>selector==='.combat-overview'?{}:null;
-t.setCombatDetails(false);t.setPhase('combat');see('enemy');cookie='';t.resetTutorial();
+t.setCombatDetails(false);t.setPhase('combat');see('enemy');cookie='';t.resetTooltips();
 active('enemy');assert(t.detailsVisible());ok('enemy');assert(!t.detailsVisible());
-t.setCombatDetails(true);cookie='';t.resetTutorial();active('enemy');ok('enemy');assert(t.detailsVisible());
+t.setCombatDetails(true);cookie='';t.resetTooltips();active('enemy');ok('enemy');assert(t.detailsVisible());
 t.setCombatDetails(false);
 console.log('Portrait tutorial detail expansion is temporary; manual disclosure choice preserved.');
 
@@ -230,33 +236,24 @@ document.documentElement={dataset:{layout:'standard'}};
 cookie='';t.setPhase('combat');see('enemy');
 const scroll=enemyTarget.scrollIntoView;
 enemyTarget.scrollIntoView=()=>{throw Error('simulated scroll failure');};
-t.resetTutorial();active(undefined);
+t.resetTooltips();active(undefined);
 assert(!t.readTutorialCookie().seen.has('enemy'));
 t.maybeTutorial();active(undefined);
 enemyTarget.scrollIntoView=scroll;
 const show=modal.showModal;
 modal.showModal=()=>{throw Error('simulated modal failure');};
-t.resetTutorial();active(undefined);
+t.resetTooltips();active(undefined);
 assert(!t.readTutorialCookie().seen.has('enemy'));
 modal.showModal=show;
-t.resetTutorial();active('enemy');
+t.resetTooltips();active('enemy');
 modal.close();t.clearClosedTutorial();active(undefined);
 assert(!t.readTutorialCookie().seen.has('enemy'));
 t.maybeTutorial();active(undefined);
-t.resetTutorial();active('enemy');ok('enemy');
+t.resetTooltips();active('enemy');ok('enemy');
 console.log('Failed tutorial setup and unexpected native close release the action lock; reset retries the hint.');
 
 // A new tutorial player must get the grid introduction even after opting
 // out of the separate regular-journey contextual tour.
-Object.defineProperty(document,'cookie',{
-  get(){if(blocked)throw Error('blocked');return cookie;},
-  set(v){
-    if(blocked)throw Error('blocked');
-    lastWrite=v;
-    const pair=v.split(';')[0],name=pair.split('=')[0];
-    cookie=[...cookie.split(';').map(x=>x.trim()).filter(x=>x&&!x.startsWith(name+'=')),pair].join('; ');
-  }
-});
 const gridIds=['guided-attack','guided-defense','guided-affinity','guided-synergy'];
 const beforeIds=[...gridIds,'guided-enemy-attack','guided-enemy-defense','guided-no-technique'];
 const afterIds=['guided-player-defense','guided-player-attack'],allIds=[...beforeIds,...afterIds];
@@ -275,7 +272,7 @@ t.setView('game');t.setBusyFlag(true);t.maybeTutorial();active(undefined);t.setB
 normalDialog.open=true;t.maybeTutorial();active(undefined);normalDialog.open=false;
 win.innerWidth=390;win.innerHeight=700;
 document.documentElement.dataset.layout='portrait';
-t.maybeTutorial();active('guided-attack');assert.equal(skipLabel.textContent,'Skip grid hints');
+t.maybeTutorial();active('guided-attack');assert.equal(skipLabel.textContent,'Skip lesson tooltips');
 const guidedState=t.getState();
 for(const id of beforeIds){
   active(id);
@@ -321,7 +318,9 @@ t.maybeTutorial();active('guided-enemy-attack');assert.equal(t.activeTarget(),ta
 ok('guided-enemy-attack');active('guided-enemy-defense');
 assert.equal(t.activeTarget(),targetBySelector.get(byID('guided-enemy-defense').fallbackTarget));
 ok('guided-enemy-defense');ok('guided-no-technique');active(undefined);assert.equal(located,5);
-t.resetTutorial();active('guided-attack');assert(t.readTutorialCookie().skipped);
+const oldGuidedCookie=cookie;
+t.resetTooltipProgress(true,1);assert.equal(cookie,oldGuidedCookie); // No tooltips belong to lesson 2.
+t.setStep(0);t.resetTooltipProgress(true,0);t.maybeTutorial();active('guided-attack');assert(t.readTutorialCookie().skipped);
 ok('guided-attack');active('guided-defense');
 t.acknowledgeTutorial(true);active(undefined);assert.equal(located,6);
 assert(t.readTutorialCookie(true).skipped);assert(t.readTutorialCookie().skipped);
@@ -329,7 +328,7 @@ t.reload();t.maybeTutorial();active(undefined);
 // A guided skip must not suppress the normal tour.
 cookie='wf_guided_grids=v1.skip';t.reload();t.setSlot(false);
 t.setPhase('combat');see('enemy',...allIds);t.maybeTutorial();active('enemy');
-assert.equal(skipLabel.textContent,'Skip tutorial');ok('enemy');active(undefined);
+assert.equal(skipLabel.textContent,'Skip tooltips');ok('enemy');active(undefined);
 // Cookie blocking still permits all hints to be dismissed.
 cookie='';blocked=true;t.reload();t.setSlot(true);
 t.setPhase('combat',null,'tutorial');t.setStep(0);t.setPlan(0,0,0);see(...allIds);
@@ -339,11 +338,17 @@ for(const id of afterIds)ok(id);
 active(undefined);t.maybeTutorial();active(undefined);blocked=false;
 console.log('Guided combat hints: pre-play and first attack/defense triggers, compact/full targets, independent persistence, mobile details and return to recommendation passed.');
 
-// Reset from About preserves the last primary screen even with a saved run.
+// Reset from About never changes views or either saved run. Both kinds
+// of tooltips are re-enabled, but no hint is displayed until navigation.
 t.setSlot(false);t.setPhase('travel');const saved=t.getState();
 t.setView('home');t.setView('about');see('learn-the-way','resources','roads');
-cookie='wf_tutorial=v1.skip';t.reload();
-t.resetTutorial();assert.equal(t.getView(),'home');assert.equal(t.getState(),saved);ok('learn-the-way');active(undefined);
-t.setView('game');t.setView('about');see('resources');t.resetTutorial();
-assert.equal(t.getView(),'game');assert.equal(t.getState(),saved);ok('resources');active(undefined);
-console.log('About reset preserves Home or Journey and the saved run.');
+cookie='wf_tutorial=v1.skip; wf_guided_grids=v1.skip';t.reload();
+t.resetTooltips();assert.equal(t.getView(),'about');assert.equal(t.getState(),saved);active(undefined);
+assert.equal(t.readTutorialCookie().skipped,false);assert.equal(t.readTutorialCookie().seen.size,0);
+assert.equal(t.readTutorialCookie(true).skipped,false);assert.equal(t.readTutorialCookie(true).seen.size,0);
+assert.equal(resetStatus.textContent,'Tooltips reset.');
+t.setView('home');t.maybeTutorial();ok('learn-the-way');active(undefined);
+t.setView('game');t.setView('about');see('resources');t.resetTooltips();
+assert.equal(t.getView(),'about');assert.equal(t.getState(),saved);active(undefined);
+t.setView('game');t.maybeTutorial();ok('resources');active(undefined);
+console.log('About reset stays on About, clears both kinds of tooltips, and preserves the saved run.');

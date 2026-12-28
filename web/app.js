@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.72','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tutorial','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.73','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -169,7 +169,7 @@ function rememberJourneySlot(tutorial){
   inTutorialSlot=tutorial;
   try{sessionStorage.setItem('wf-journey-slot',tutorial?'tutorial':'regular');}catch{/* Memory fallback. */}
 }
-let catalog, catalogVersion='', state=null, view='home', lastPrimaryView='home', busy=false, recovering=false, filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all',curse:'all',synergyZone:-1};
+let catalog, catalogVersion='', state=null, view='home', busy=false, recovering=false, filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all',curse:'all',synergyZone:-1};
 const item=id=>catalog.items?.[id], gearSlots=['boots','pants','gloves','chest','helmet'];
 const ability=id=>catalog.abilities[id], encounter=id=>catalog.encounters[id], price=n=>Math.max(1,n-(state.face>=6?1:0));
 function faceAllowed(requirement,face=state?.face){return face==null||((requirement?.min==null||face>=requirement.min)&&(requirement?.max==null||face<=requirement.max));}
@@ -763,9 +763,10 @@ function about(){return `<section class="panel rules about" aria-labelledby="abo
   <p>Music pauses when the game is hidden or loses focus, when the browser reports it. On supported browsers, enable screen-lock detection for additional protection. This requires browser permission and does not send activity data to the server.</p>
   <button type="button" class="secondary" id="screen-lock-toggle" aria-pressed="false" hidden>Enable screen-lock detection</button>
   <p id="screen-lock-status" role="status" hidden></p>
-  <h3>Guided tutorial</h3>
-  <p>Tutorial hints appear once as you discover the game. They are remembered in a cookie in this browser. Resetting the tutorial shows them again without changing your saved journey or high scores.</p>
-  ${action('Reset tutorial','reset_tutorial',{},false,'secondary')}
+  <h3>Tooltips</h3>
+  <p>Tooltips explain the game as you discover it, including in Learn the Way. Reset them to see the explanations again without changing your saved journeys or high scores.</p>
+  ${action('Reset tooltips','reset_tooltips',{},false,'secondary')}
+  <p id="tooltip-reset-status" role="status" hidden></p>
   <h3>Open source</h3>
   <p>The game code is licensed under the <strong>GNU General Public License v3.0 (GPL-3.0)</strong>.</p>
   <p>Source code and development: <a href="https://github.com/Frank-T-Johansen/wandering-fist" target="_blank" rel="noopener noreferrer">Frank-T-Johansen/wandering-fist on GitHub</a>.</p>
@@ -1030,6 +1031,7 @@ const guidedGridSteps=[
   {id:'guided-player-attack',when:()=>guidedPlayed('attack'),target:'#app .combat-overview [data-grid-help="player-attack"]',
     title:'Your attack',text:'The attack values from your technique have been added here. Only attack that exceeds the enemy defense in each square deals damage when the round ends.'},
 ];
+const guidedStepsForLesson=lesson=>lesson===0?guidedGridSteps:[];
 const guidedGridIDs=new Set(guidedGridSteps.map(step=>step.id));
 const emptyTutorialProgress=()=>({skipped:false,seen:new Set()});
 let tutorialProgress=emptyTutorialProgress(),guidedGridProgress=emptyTutorialProgress(),tutorialActive=null;
@@ -1110,10 +1112,11 @@ function maybeTutorial(){
   const d=tutorialDialog();
   if(!d||tutorialActive||d.open||dlg.open||$('#hint-dialog')?.open||$('#changelog-dialog')?.open||busy||recovering||!catalog)return;
   const guided=state?.mode==='tutorial';
-  if(guided&&!(view==='game'&&state.phase==='combat'&&state.step===0))return;
+  const steps=guided?(view==='game'&&state.phase==='combat'?guidedStepsForLesson(state.step):[]):tutorialSteps;
+  if(!steps.length)return;
   const progress=refreshTutorialProgress(guided);
   if(progress.skipped)return;
-  for(const step of guided?guidedGridSteps:tutorialSteps){
+  for(const step of steps){
     if(progress.seen.has(step.id)||tutorialFailedTopics.has(step.id))continue;
     try{
       if(step.when&&!step.when())continue;
@@ -1133,7 +1136,7 @@ function maybeTutorial(){
       if(step.emphasis)copy.innerHTML=esc(message).replace(/&lt;b&gt;([\s\S]*?)&lt;\/b&gt;/g,'<b>$1</b>');
       else copy.textContent=message;
       const skipButton=$('#tutorial-skip');
-      if(skipButton)skipButton.textContent=tr(guided?'Skip grid hints':'Skip tutorial');
+      if(skipButton)skipButton.textContent=tr(guided?'Skip lesson tooltips':'Skip tooltips');
       d.showModal();
       placeTutorial();
       return; // Exactly one popup; OK continues with the next relevant topic.
@@ -1156,14 +1159,25 @@ function acknowledgeTutorial(skip=false){
   // if a different card had to be scrolled into view on a phone.
   if(guided&&!tutorialActive)locateGuidedAction(false);
 }
-function resetTutorial(){
-  closeTutorial();
-  tutorialFailedTopics.clear();
-  const guided=state?.mode==='tutorial';
-  if(guided)guidedGridProgress=emptyTutorialProgress();else tutorialProgress=emptyTutorialProgress();
+// Reset one lesson independently of completed tooltip groups and the
+// regular journey. A new guided journey resets every guided topic.
+function resetTooltipProgress(guided=false,lesson=null){
+  const steps=guided?(lesson===null?guidedGridSteps:guidedStepsForLesson(lesson)):tutorialSteps;
+  if(lesson!==null&&!steps.length)return;
+  const progress=lesson===null?emptyTutorialProgress():refreshTutorialProgress(guided);
+  progress.skipped=false;
+  for(const step of steps){progress.seen.delete(step.id);tutorialFailedTopics.delete(step.id);}
+  if(guided)guidedGridProgress=progress;else tutorialProgress=progress;
   saveTutorialProgress(guided);
-  view=state?lastPrimaryView:'home';
+}
+function resetTooltips(){
+  closeTutorial();
+  resetTooltipProgress(false);
+  resetTooltipProgress(true);
+  // This is a local preference, not a journey action or navigation.
   render();
+  const status=$('#tooltip-reset-status');
+  if(view==='about'&&status){status.hidden=false;status.textContent=tr('Tooltips reset.');}
 }
 
 function log(){if(!state)return '';return `<details class="log"><summary>Journey log · ${arr(state.log).length} completed</summary><ul>${arr(state.log).map(x=>`<li>${esc(x.name)} — ${esc(x.outcome)}</li>`).join('')}</ul><h4>Recent events</h4><ul>${arr(state.messages).map(m=>`<li>${esc(m)}</li>`).join('')}</ul><p class="muted">${state.mode==='ranked'?'Ranked journey':state.mode==='practice'?'Practice journey · Seed: '+esc(state.seed):'Legacy journey · Unranked'}</p></details>`;}
@@ -1274,7 +1288,7 @@ function syncGuidedHand(hand){
     if(t.left<h.left)hand.scrollLeft+=t.left-h.left;else if(t.right>h.right)hand.scrollLeft+=t.right-h.right;
   }
 }
-function render(){hideGuidePopup();hideGridHelp();clearSynergyPreview();if(view==='game'&&!state)view='home';if(view==='home'||view==='game')lastPrimaryView=view;const oldHand=app.querySelector('.combat-screen .hand'),anchor=captureHandPosition(oldHand);closeTutorial();const handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=(state.mode==='tutorial'&&state.phase!=='combat'&&state.phase!=='finished'?guidedPanel():state.mode==='tutorial'&&state.phase==='finished'&&state.outcome!=='Tutorial complete'?guidedPanel():'')+({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();syncGuidedHand(hand);}music?.setScene(view,state,catalog);syncMusicControls();syncLayoutControls();syncCombatOrder();restoreHandPosition(anchor,hand);prepareTouchHints();maybeTutorial();}
+function render(){hideGuidePopup();hideGridHelp();clearSynergyPreview();if(view==='game'&&!state)view='home';const oldHand=app.querySelector('.combat-screen .hand'),anchor=captureHandPosition(oldHand);closeTutorial();const handScroll=oldHand?.scrollLeft||0,helpOpen=app.querySelector('.combat-help')?.open||false;const inCombat=view==='game'&&state?.phase==='combat';document.body.classList.toggle('combat-view',inCombat);document.body.classList.toggle('home-view',view==='home');stats();const reset=$('#reset');if(reset)reset.hidden=view==='home';document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{const active=b.dataset.view===(aboutViews.includes(view)?'about':view);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});let html='';if(view==='home')html=intro();else if(view==='deck')html=state?collection(true):heading('Your repertoire','Start a journey to acquire a deck');else if(aboutViews.includes(view))html=aboutNavigation()+(view==='about'?about():activeCollection());else if(view==='gear')html=equipment();else if(view==='help')html=rules();else if(view==='scores')html=leaderboard();else if(!state)html=intro();else html=(state.mode==='tutorial'&&state.phase!=='combat'&&state.phase!=='finished'?guidedPanel():state.mode==='tutorial'&&state.phase==='finished'&&state.outcome!=='Tutorial complete'?guidedPanel():'')+({travel,combat,reward,shop,mercy,aftermath,finished}[state.phase]||(()=>'<p>Unknown save phase.</p>'))()+log();app.innerHTML=html;localize(app);localize($('#stats'));const hand=app.querySelector('.combat-screen .hand');if(hand){if(oldHand?.dataset.round===hand.dataset.round)hand.scrollLeft=handScroll;const help=app.querySelector('.combat-help');if(help)help.open=helpOpen;updateHandHint();syncGuidedHand(hand);}music?.setScene(view,state,catalog);syncMusicControls();syncLayoutControls();syncCombatOrder();restoreHandPosition(anchor,hand);prepareTouchHints();maybeTutorial();}
 function error(msg){let el=$('#error');el.textContent=tr(msg||'');el.hidden=!msg;}
 // A saved state can reference content added by a deployment since this tab
 // loaded. Check IDs as a fallback for servers without the version header.
@@ -1344,11 +1358,22 @@ function recoveryScreen(message){
   error(message);
   app.innerHTML='<section class="panel intro"><h2>Could not display the saved journey</h2><p>Retry loading your saved journey. This will not start a new game or repeat your previous action.</p>'+action('Reload saved journey','reload_saved')+'</section>';localize(app);
 }
+// Session storage can survive deletion/expiry of the save cookies.
+async function loadSelectedSave(force=false){
+  await syncState(await request('/api/state'),force);
+  // Only an explicit Learn the Way click may create a missing tutorial.
+  if(inTutorialSlot&&!state){
+    rememberJourneySlot(false);view='home';
+    await syncState(await request('/api/state'));
+  }
+}
 async function loadGame(){
   if(busy)return;
   setBusy(true);error('');
-  try{await syncState(await request('/api/state'),true);render();}
-  catch(e){recoveryScreen(e.message||'Could not load game.');}
+  try{
+    await loadSelectedSave(true);
+    render();
+  }catch(e){recoveryScreen(e.message||'Could not load game.');}
   finally{setBusy(false);}
 }
 // Switching modes loads the other saved game before offering any new game.
@@ -1374,6 +1399,9 @@ async function send(type,attrs={}){
   try{
     const next=await request('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-WF-Action':'1'},body:JSON.stringify({type,revision:state?.revision||0,...attrs})});
     accepted=true;
+    // Reset the tooltip progress only after the server accepted this action.
+    if(type==='new_tutorial')resetTooltipProgress(true);
+    else if(type==='restart_lesson'&&Number.isInteger(next.body?.step))resetTooltipProgress(true,next.body.step);
     if(dlg.open)dlg.close();
     await syncState(next);
     if(type==='new'||type==='new_tutorial')view='game';
@@ -1382,7 +1410,7 @@ async function send(type,attrs={}){
     if(accepted){
       recoveryScreen('Your action was saved, but the updated game could not be displayed. '+(e.message||'Please retry.'));
     }else if(e.status===409){
-      try{await syncState(await request('/api/state'));if(dlg.open)dlg.close();render();error(e.message||'Game changed.');}
+      try{await loadSelectedSave();if(dlg.open)dlg.close();render();error(e.message||'Game changed.');}
       catch(cause){recoveryScreen(cause.message||'Could not reload the saved journey.');}
     }else if(e.status==null||e.status>=500){
       console.warn('Action response unavailable:',e);
@@ -1474,7 +1502,7 @@ function newGame(input){let raw=$(input)?.value,attrs={};if(raw!==undefined&&raw
 document.addEventListener('click',e=>{const b=e.target.closest('button');const card=handCard(e.target);
   if(!b&&gridHelpElement(e.target)){clearSynergyPreview();openGridHelp(gridHelpElement(e.target));return;}
   if(!b&&card){if(e.pointerType!=='mouse'){if(synergyPreviewCard===card&&synergyPreviewMode==='tap')clearSynergyPreview();else showSynergyPreview(card,'tap');}return;}
-  hideGuidePopup();hideGridHelp();clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.dataset?.ui==='upgrade-preview'){toggleUpgradePreview(b);return;}if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='changelog-close'){$('#changelog-dialog')?.close();return;}if(b.id==='footer-version'){openChangelog();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}clearClosedTutorial();if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all',curse:'all',synergyZone:-1};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tutorial'){resetTutorial();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
+  hideGuidePopup();hideGridHelp();clearSynergyPreview();if(!b){const target=e.target.closest?.(touchHintSelector);if(target)touchHint(target);return;}if(b.disabled)return;if(b.dataset?.ui==='upgrade-preview'){toggleUpgradePreview(b);return;}if(b.id==='hint-close'){$('#hint-dialog')?.close();return;}if(b.id==='changelog-close'){$('#changelog-dialog')?.close();return;}if(b.id==='footer-version'){openChangelog();return;}if(b.id==='tutorial-ok'){acknowledgeTutorial();return;}if(b.id==='tutorial-skip'){acknowledgeTutorial(true);return;}if(b.id==='music-toggle'){music?.toggle();return;}if(b.id==='screen-lock-toggle'){music?.toggleScreenLock();return;}clearClosedTutorial();if(tutorialActive)return;if(b.id==='menu-toggle'){setMenu(!menuOpen);return;}if(b.id==='combat-detail-toggle'){setCombatDetails(!combatDetailsOpen);return;}if(b.id==='theme-toggle'){toggleTheme();return;}if(busy)return;if(b.dataset.action==='reload_saved'){loadGame();return;}if(recovering||!catalog)return;if(b.dataset.view){setMenu(false);if(b.dataset.view==='scores'){openScores();return;}view=b.dataset.view==='game'&&!state?'home':b.dataset.view;filter={q:'',rarity:'all',category:'all',chapter:'all',tag:'all',curse:'all',synergyZone:-1};render();return;}if(b.id==='reset'){newPrompt();return;}if(b.id==='cancel-dialog'){dlg.close();return;}let type=b.dataset.action;if(!type||busy)return;if(type==='reset_tooltips'){resetTooltips();return;}let d=b.dataset,attrs={};for(const k of ['encounter','choice','ability','target','item'])if(d[k]!==undefined)attrs[k]=d[k];if(d.card!==undefined)attrs.card=Number(d.card);switch(type){case 'surrender_prompt':dc.innerHTML='<h3>Give up the fight?</h3><p>You will lose 2 Face and receive no victory reward. No more damage will be resolved.</p>'+action('Confirm surrender','surrender');localize(dc);dlg.showModal();break;
 case 'gear_service_prompt':{const i=item(attrs.item),message=attrs.choice==='trade_training'?'The selected equipment will be permanently removed. You may choose one technique to upgrade without spending gold.':'This permanently removes the selected equipment from your inventory.';dc.innerHTML='<h3>'+esc(i?.name||'Equipment')+'</h3><p>'+esc(message)+'</p>'+action('Confirm','shop',attrs);localize(dc);dlg.showModal();break;}
 case 'submit_score':{const initials=$('#score-initials')?.value||'';if(!/^[A-Za-z]{3}$/.test(initials)){error('Enter exactly three letters A–Z.');return;}send('submit_score',{initials});break;}case 'scores_refresh':openScores();break;case 'score_detail':scoreSelection=attrs.item;render();break;case 'score_back':scoreSelection=null;render();break;case 'regular_journey':switchJourneySlot(false);break;case 'open_tutorial':if(inTutorialSlot&&state){view='game';render();}else switchJourneySlot(true);break;case 'new_tutorial_prompt':tutorialPrompt(true);break;case 'restart_lesson_prompt':tutorialPrompt(false);break;case 'guide_locate':locateGuidedAction();break;case 'resume_journey':if(state){view='game';render();}break;case 'new':if(!state)newGame('#seed');else newPrompt();break;case 'new_prompt':newPrompt();break;case 'new_confirm':newGame('#new-seed');break;case 'preview_reward':previewReward(attrs);break;case 'preview_curses':previewCurses(d.reference==='1');break;case 'deck_synergy_filter':{const zone=Number(d.zone);if(view!=='deck'||!state||!Number.isInteger(zone)||zone< -1||zone>8)break;const previous=selectedSynergyZone();filter.synergyZone=previous===zone?-1:zone;updateCollection(zone<0?previous:zone);break;}case 'view_pile':openPile(d.pile);break;case 'card_details':{const card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(card)cardDetailsDialog(card);break;}case 'play':{if(guideMatches('play',attrs))guideFollow=true;let card=arr(state.combat?.hand).find(c=>c.id===attrs.card);if(!card)return;actual(card).targetRule==='fixed'?send('play',attrs):targetDialog(card);break;}case 'play_target':if(guideMatches('play_target',attrs))guideFollow=true;send('play',attrs);break;case 'shop_service':serviceDialog(d.choice);break;default:send(type,attrs);}});
 function updateCollection(focusZone=null){if(busy||recovering)return;const html=activeCollection();if(!html)return;const temp=document.createElement('div');temp.innerHTML=html;localize(temp);$('#collection-items').replaceWith(temp.querySelector('#collection-items'));$('#collection-count').replaceWith(temp.querySelector('#collection-count'));if(focusZone!==null&&view==='deck'){$('#deck-synergy-filter').replaceWith(temp.querySelector('#deck-synergy-filter'));$('#deck-synergy-filter')?.querySelector?.(`[data-zone="${focusZone}"]`)?.focus?.({preventScroll:true});}}

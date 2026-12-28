@@ -82,15 +82,20 @@ const server=http.createServer(async(req,res)=>{
             const b=await modal.boundingBox(),size=page.viewportSize();
             assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=size.width+1&&b.y+b.height<=size.height+1,JSON.stringify({expected,b,size}));
             const controls=await modal.locator('button').allTextContents();
-            assert.deepEqual(controls,['OK','Skip tutorial']);
+            assert.deepEqual(controls,['OK','Skip tooltips']);
             assert.ok(await ok.isVisible()&&await skip.isVisible());
         }
         async function acknowledge(expected){await topic(expected);await ok.click();}
         async function none(){await modal.waitFor({state:'hidden'});assert.equal(await focus.count(),0);}
         const audioRequests=[];
         page.on('request',req=>{if(new URL(req.url()).pathname.startsWith('/music/'))audioRequests.push(new URL(req.url()).pathname);});
+        // Stale tab selection after cookies are cleared must not create a
+        // tutorial or show a return button when there is no tutorial save.
+        await page.addInitScript(()=>{if(!sessionStorage.getItem('wf-journey-slot'))sessionStorage.setItem('wf-journey-slot','tutorial');});
         await page.goto(url);
         await page.locator('.home-screen').waitFor();
+        assert.equal(await page.locator('[data-action="regular_journey"]').count(),0);
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('wf-journey-slot')),'regular');
         await topic('Learn the Way');
         assert.equal(await focus.getAttribute('data-action'),'open_tutorial');
         assert.match(await page.locator('#tutorial-text').textContent(),/guided tutorial journey/);
@@ -196,16 +201,19 @@ const server=http.createServer(async(req,res)=>{
         await page.locator('[data-view="deck"]').click();
         await topic('Review your deck');await skip.click();await none();
         assert.equal((await context.cookies()).find(c=>c.name==='wf_tutorial').value,'v1.skip');
-        // A saved journey must remain on Home after Home -> About -> Reset.
+        // Reset changes only tooltip preferences and stays on About.
         await page.reload();
         await page.locator('[data-action="resume_journey"]').waitFor();
         await page.locator('[data-view="about"]').click();
-        await page.locator('[data-action="reset_tutorial"]').click();
-        await page.locator('.home-screen').waitFor();await topic('Learn the Way');
+        await page.locator('[data-action="reset_tooltips"]').click();
+        await page.locator('#tooltip-reset-status').waitFor();assert.equal(await page.locator('.about').count(),1);await none();
+        await page.locator('[data-view="home"]').click();await page.locator('.home-screen').waitFor();await topic('Learn the Way');
         await skip.click();await none();assert.equal(posts.length,3);
         await page.reload();await page.locator('[data-action="resume_journey"]').click();await page.locator('.collection').waitFor();await none();
         await page.locator('[data-view="gear"]').click();await page.locator('.gear-slots').waitFor();await none();
-        await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
+        await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tooltips"]').click();
+        await page.locator('#tooltip-reset-status').waitFor();await none();
+        await page.locator('[data-view="game"]').click();
         await acknowledge('Your resources');await topic('Learn a technique');assert.equal(posts.length,3);
         // Unacknowledged hints resume after reload; once acknowledged they stay done.
         await page.reload();await acknowledge('Learn the Way');await page.locator('[data-action="resume_journey"]').click();await acknowledge('Learn a technique');await none();
@@ -218,7 +226,9 @@ const server=http.createServer(async(req,res)=>{
         if(process.env.TUTORIAL_SCREENSHOT)await page.screenshot({path:process.env.TUTORIAL_SCREENSHOT});
         await page.keyboard.press('Escape');await none();
         await page.locator('#menu-toggle').click();
-        await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tutorial"]').click();
+        await page.locator('[data-view="about"]').click();await page.locator('[data-action="reset_tooltips"]').click();
+        await page.locator('#tooltip-reset-status').waitFor();await none();
+        await page.locator('[data-view="game"]').click();
         for(const name of ['Your resources','Read your opponent','Read a technique','Zone abbreviations','Gear armor','Preview synergies','Manage energy','Draw and discard piles','Combat stances','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,3);
         // Cookie-blocked browsers can still dismiss and skip within one page.
@@ -565,7 +575,7 @@ const server=http.createServer(async(req,res)=>{
                     const focused=player.locator(selector);
                     assert.equal(await focused.count(),1);
                     assert.ok(await focused.isVisible());
-                    assert.equal(await player.locator('#tutorial-skip').textContent(),'Skip grid hints');
+                    assert.equal(await player.locator('#tutorial-skip').textContent(),'Skip lesson tooltips');
                     const bounds=await gridModal.boundingBox();
                     assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=viewport.width+1&&bounds.y+bounds.height<=viewport.height+1);
                     if(name==='Affinity')assert.equal(await player.locator('#tutorial-text b').textContent(),'next');

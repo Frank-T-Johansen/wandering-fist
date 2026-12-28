@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.72
+# The Wandering Fist — browser prototype v0.4.73
 
 A playable, single-player implementation of the martial-arts deckbuilder in `data/design.md`. It contains 167 technique designs, 122 encounters and 32 equipment designs, including eleven combat-long stances and eight reputation-triggered challenges. The UI is designed to make the nine-zone combat and ordered card synergies inspectable during playtests. Cards combine compact mechanical diagrams with monochrome ink-wash illustrations.
 
@@ -107,9 +107,9 @@ Keep numeric placeholders (such as `{0}`) intact. No new runtime dependencies
 or server-side translation service are required. Translation checks:
 `node tests/i18n-unit.js` and `python3 tests/locale-catalog.py`.
 
-## Guided tutorial
+## Tooltips
 
-First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tutorial** dismisses the entire tour. The About page has **Reset tutorial**, which restarts the hints without altering the saved journey. Progress is stored in a separate, one-year first-party cookie, not in the game save; when cookies are disabled, hints are remembered for the current page only. The shop tour points to Leave shop and introduces armor upgrades when you have equipment that can be improved at the current shop. If new gear stays unequipped because its slot is occupied or it is cursed, a one-time hint points directly to Equipment; another points to the Equip button for an unequipped piece on the equipment page. A separate hint points to the Equip button for cursed equipment, even when its slot is empty.
+First-time players receive contextual, one-at-a-time hints pointing to the relevant controls. **OK** remembers that topic and advances to the next relevant hint; **Skip tooltips** dismisses the regular hints. The About page has **Reset tooltips**, which clears both sets of tooltip acknowledgments and stays on About without altering either saved journey. The guided lesson hints have their own cookie and restart with the lesson. Progress is stored in separate, one-year first-party cookies, not in the game save; when cookies are disabled, hints are remembered for the current page only. The shop tour points to Leave shop and introduces armor upgrades when you have equipment that can be improved at the current shop. If new gear stays unequipped because its slot is occupied or it is cursed, a one-time hint points directly to Equipment; another points to the Equip button for an unequipped piece on the equipment page. A separate hint points to the Equip button for cursed equipment, even when its slot is empty.
 
 ## Architecture
 
@@ -814,3 +814,7 @@ The first combat of Learn the Way introduces the four technique grids with short
 ### v0.4.72 — guided combat feedback
 
 Learn the Way highlights the opponent’s attack and defense, the projected damage before playing, and the player's own attack and defense as techniques contribute to them. On portrait screens the enemy hints use the compact planning board, the damage hint uses the readout above Undo, and the player hints temporarily reveal Details. Reset tutorial returns to the most recent Home or Journey screen.
+
+### v0.4.73 — tooltip reset and tutorial entry
+
+Restarting a lesson resets its associated tooltips; a new guided tutorial resets all guided tooltips independently of the regular journey hints. About → Reset tooltips stays on About, resets both sets of hints, and gives local confirmation. Reloading with a stale tutorial-mode selection but no tutorial save returns to the ordinary Home screen without creating a new journey.

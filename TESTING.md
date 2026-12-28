@@ -1107,3 +1107,7 @@ The guided first-combat grid regression checks four ordered hints, actual card-g
 ## v0.4.72 — guided combat feedback and reset navigation
 
 Regression tests check opponent and damage hints before play, independent first defense and attack triggers after accepted techniques (including a hybrid), portrait targets and temporary detail expansion, no interruptions from automatic recommendation scrolling, bold localized affinity wording, and reset navigation from Home with a saved journey.
+
+## v0.4.73 — tooltip lifecycle
+
+Tests cover cookie deletion with a retained per-tab tutorial selection, fallback to an existing or absent regular journey without a POST, explicit new tutorial and accepted lesson restart resetting the appropriate guided hints, rejected restarts retaining acknowledgments, and About reset clearing both tooltip sets without navigating or mutating game state.

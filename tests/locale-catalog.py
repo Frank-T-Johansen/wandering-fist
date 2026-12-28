@@ -51,7 +51,7 @@ assert len(guided_pairs) == 9
 affinity = next(message for title,message in guided_pairs if title == "Affinity")
 assert "<b>next</b>" in affinity
 assert all(value.count("<b>") == value.count("</b>") == 1 for value in rows[affinity])
-assert "Skip grid hints" in rows
+assert all(label in rows for label in ("Skip tooltips", "Skip lesson tooltips", "Reset tooltips", "Tooltips reset."))
 pairs += guided_pairs
 assert len(grids) == 15
 for title, message in grids.values():

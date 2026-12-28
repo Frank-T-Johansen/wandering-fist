@@ -1459,6 +1459,83 @@ async function testGuidedModeAndShopUI(){
     t.set(c,regular);
     console.log('Guided journey uses its own save slot, resumes independently, and shares the detailed shop card chooser.');
 }
+async function testTooltipResetLifecycle(){
+    const regular={...s,mode:'ranked',phase:'travel',revision:4,deck:[card],inventory:[],equipped:{},roads:['shop'],log:[],messages:[]};
+    const guided={...regular,mode:'tutorial',revision:1,step:0,tutorialTotal:8,tutorialHint:{title:'The first lesson',text:'Inspect the enemy attack.',action:{type:'encounter',encounter:'shop',choice:'a'}}};
+    let ordinarySave=null,tutorialSave=null,requests=[],rejection=0;
+    const prefs=new Map(),oldCookie=Object.getOwnPropertyDescriptor(ctx.document,'cookie');
+    Object.defineProperty(ctx.document,'cookie',{configurable:true,get(){return Array.from(prefs,([k,v])=>k+'='+v).join('; ');},set(value){const [key,val]=value.split(';')[0].split('=');prefs.set(key,val);}});
+    const regularKey='wf_tutorial',guidedKey='wf_guided_grids';
+    const slot=()=>vm.runInContext('inTutorialSlot',ctx);
+    const selectSlot=v=>vm.runInContext('rememberJourneySlot('+v+');view="home";',ctx);
+    const enter=()=>vm.runInContext('switchJourneySlot(true)',ctx);
+    const steps=vm.runInContext('guidedGridSteps.map(step=>step.id).join(".")',ctx);
+    ctx.fetch=async(url,opts)=>{
+        const isGuided=opts.headers?.['X-WF-Tutorial']==='1';
+        const body=opts.body?JSON.parse(opts.body):null;
+        requests.push({url,slot:isGuided,body});
+        if(url==='/api/catalog')return {ok:true,json:async()=>c};
+        if(url==='/api/action'){
+            assert(isGuided);
+            if(rejection)return {ok:false,status:rejection,json:async()=>({error:'Rejected'})};
+            if(body.type==='new_tutorial')tutorialSave={...guided,revision:body.revision+1};
+            else if(body.type==='restart_lesson')tutorialSave={...tutorialSave,revision:body.revision+1};
+            else assert.fail('Unexpected action '+body.type);
+        }else assert.equal(url,'/api/state');
+        return {ok:true,json:async()=>isGuided?tutorialSave:ordinarySave};
+    };
+    try{
+        // Clearing cookies can still leave the selected slot in the tab.
+        t.set(c,null);selectSlot(true);await t.loadGame();
+        assert.equal(slot(),false);assert.equal(t.getState(),null);
+        assert.match(appElement.innerHTML,/Begin your journey/);
+        assert.doesNotMatch(appElement.innerHTML,/Return to regular journey/);
+        assert.deepEqual(requests.filter(r=>r.url==='/api/state').map(r=>r.slot),[true,false]);
+        assert.equal(requests.filter(r=>r.body).length,0);
+        ordinarySave=regular;requests=[];selectSlot(true);await t.loadGame();
+        assert.equal(slot(),false);assert.equal(t.getState(),regular);
+        assert.match(appElement.innerHTML,/Continue your journey/);
+        assert.equal(requests.filter(r=>r.body).length,0);
+        // Starting a genuinely new tutorial clears stale guided preferences
+        // (including a previous skip) without touching regular tooltips.
+        prefs.set(regularKey,'v1.skip');prefs.set(guidedKey,'v1.skip');
+        await enter();
+        assert.equal(slot(),true);assert.equal(t.getState().mode,'tutorial');
+        assert.equal(prefs.get(guidedKey),'v1');
+        assert.equal(prefs.get(regularKey),'v1.skip');
+        const seen='v1.'+steps;
+        prefs.set(guidedKey,seen);
+        // Loading and resuming an existing tutorial preserves seen tooltips.
+        selectSlot(true);await t.loadGame();
+        assert.equal(slot(),true);assert.match(appElement.innerHTML,/Continue lessons/);
+        assert.equal(prefs.get(guidedKey),seen);
+        selectSlot(false);t.set(c,regular);await enter();
+        assert.equal(prefs.get(guidedKey),seen);
+        // Rejected lesson actions do not modify tooltip preferences.
+        rejection=400;await t.send('restart_lesson');
+        assert.equal(prefs.get(guidedKey),seen);
+        rejection=0;await t.send('restart_lesson');
+        assert.equal(prefs.get(guidedKey),'v1');
+        prefs.set(guidedKey,'v1.skip');await t.send('restart_lesson');
+        assert.equal(prefs.get(guidedKey),'v1');
+        assert.equal(prefs.get(regularKey),'v1.skip');
+        // No lesson-one tooltips are reset when restarting lesson two.
+        prefs.set(guidedKey,seen);tutorialSave={...tutorialSave,step:1};
+        t.set(c,tutorialSave);await t.send('restart_lesson');
+        assert.equal(prefs.get(guidedKey),seen);
+        await t.send('new_tutorial');assert.equal(prefs.get(guidedKey),'v1');
+        // A stale save can also be discovered in the normal HTTP 409 recovery.
+        tutorialSave=null;rejection=409;await t.send('restart_lesson');
+        assert.equal(slot(),false);assert.equal(t.getState(),regular);
+        assert.match(appElement.innerHTML,/Continue your journey/);
+        assert.equal(prefs.get(regularKey),'v1.skip');
+    }finally{
+        if(oldCookie)Object.defineProperty(ctx.document,'cookie',oldCookie);else delete ctx.document.cookie;
+        vm.runInContext("rememberJourneySlot(false);resetTooltipProgress(false);resetTooltipProgress(true);",ctx);
+        t.set(c,regular);
+    }
+    console.log('Missing tutorial save falls back to regular Home; new tutorial, lesson restart, rejection and resume preserve the proper tooltip preferences.');
+}
 testCampaignUI();
 testFinalTimeoutUI();
 testCutpurseSurrenderUI();
@@ -1770,7 +1847,7 @@ function testGuidedCardCallout(){
     assert.equal(actual,"0,2,0,0,0,0,0,0,0");
     console.log("Cursed reward pool, signed stats, removal and vulnerability projection passed.");
 }
-testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(testReportedSoftlock).then(testGuidedCardCallout).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
+testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(testTooltipResetLifecycle).then(testReportedSoftlock).then(testGuidedCardCallout).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});
 
 // The first nonempty symbol, not merely the rendered grid, gates its tutorial.
 assert.doesNotMatch(t.grid('Immediate',{help:'immediate'}),/data-grid-active/);

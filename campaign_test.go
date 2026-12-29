@@ -462,14 +462,15 @@ func TestGlobalFlawlessVictory(t *testing.T) {
 
 func TestWealthDrivenBandits(t *testing.T) {
 	c := testCatalog(t)
-	for _, id := range []string{"bandits_county","bandits_provincial","wayside_robbers","bandits_village"} {
+	for _, id := range []string{"bandits_county","bandits_provincial","wayside_robbers","bandits_village","rain_on_the_stone_road"} {
 		for face:=0;face<=10;face++ {
-			for gold:=0;gold<=10;gold++ {
+			for gold:=0;gold<=12;gold++ {
 				s:=c.newRun(1)
 				s.Face,s.Gold=face,gold
 				s.Roads=[]string{id,"bridge_toll_bully"}
 				want:=gold>=8
 				if id=="bandits_village" { want=face>=7 }
+				if id=="rain_on_the_stone_road" { want=gold>=11 }
 				if c.hasForcedRoad(s)!=want || c.roadChoiceAllowed(s,"bridge_toll_bully","a")==want ||
 					!c.roadChoiceAllowed(s,id,"a") {
 					t.Fatalf("%s Face %d gold %d: incorrect forced gate",id,face,gold)
@@ -484,8 +485,17 @@ func TestWealthDrivenBandits(t *testing.T) {
 			}
 		}
 	}
-	// Both independent conditions may be active simultaneously.
+	// A wealthy traveler must fight Rain when offered, not on unrelated roads.
 	s:=c.newRun(1)
+	s.Face,s.Gold=10,11
+	s.Roads=[]string{"bridge_toll_bully"}
+	if c.hasForcedRoad(s) { t.Fatal("unoffered Rain encounter forced a fight") }
+	s.Roads=[]string{"rain_on_the_stone_road","bridge_toll_bully"}
+	if err:=c.act(s,Action{Type:"encounter",Encounter:"rain_on_the_stone_road",Choice:"a"});err!=nil || s.Phase!="combat" || s.Gold!=11 {
+		t.Fatal("forced Rain encounter must remain a free fight",err)
+	}
+	// Both independent conditions may be active simultaneously.
+	s=c.newRun(1)
 	s.Face,s.Gold=3,8
 	s.Roads=[]string{"patrol_village","wayside_robbers","bridge_toll_bully"}
 	if !c.roadChoiceAllowed(s,"patrol_village","b") ||

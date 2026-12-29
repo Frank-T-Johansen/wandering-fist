@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.79 — Rain robber targets wealth
+
+Rain on the Stone Road is forced when offered if the player has 11 gold or more.
+
 ## v0.4.78 — Compact language menu
 
 The selected language is shown as a flag only; open the menu to see flags and native language names.

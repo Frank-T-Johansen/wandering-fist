@@ -284,6 +284,10 @@ wealth = {r["id"] for r in encounters.values() if r["forced_min_gold"] == "8"}
 assert fame == {"bandits_village"}
 assert wealth == {"bandits_county", "bandits_provincial", "wayside_robbers"}
 assert not fame & wealth
+rain = encounters["rain_on_the_stone_road"]
+assert rain["forced_min_gold"] == "11"
+assert not rain["forced_min_face"] and not rain["forced_max_face"]
+assert rain["kind"] == "combat" and rain["option_a_cost"] == "0" and not rain["option_b_label"]
 bandits = fame | wealth
 assert (encounters["the_disputed_challenge"]["option_a_points"], encounters["the_disputed_challenge"]["option_b_points"]) == ("3", "1")
 assert (encounters["gift_jacket"]["option_b_points"], encounters["gift_jacket"]["option_b_effects"]) == ("1", "heal:1")

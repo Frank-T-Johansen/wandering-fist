@@ -1227,3 +1227,8 @@ The optional audit backfill has independent offline Python regression tests (`py
 ## v0.4.78 — compact language menu
 
 Localization and mobile regressions exercise the compact flag button, all nine flag-and-name options, current selection, local preference changes, keyboard navigation, dismissal, and responsive visibility. The native select is retained as a fallback. Browser checks cover actual image decoding, the flag-only trigger, reload persistence, and portrait viewport overflow.
+
+
+## v0.4.79 — Rain robber wealth threshold
+
+The catalogue, Go and frontend regressions check the inclusive 11-gold threshold, all Face levels, free entry, and that unrelated roads remain available when Rain is not offered.

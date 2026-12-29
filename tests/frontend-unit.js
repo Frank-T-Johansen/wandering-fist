@@ -30,6 +30,22 @@ assert.doesNotMatch(t.travel(),/skip_road/);
 s.face=5;
 assert(t.roadAvailable(c.encounters.shop,'a'));
 assert.doesNotMatch(t.travel(),/Unavailable during a forced challenge/);
+// Rain on the Stone Road is mandatory from 11 gold, independently of Face.
+{
+    const rain={...road,id:'rain_on_the_stone_road',name:'Rain on the Stone Road',forcedFace:{},forcedMinGold:11,fightType:'lethal'};
+    const rainCatalog={...c,encounters:{...c.encounters,[rain.id]:rain}};
+    const rainState={...s,roads:[rain.id,'shop']};
+    t.set(rainCatalog,rainState);
+    for(let face=0;face<=10;face++)for(const gold of [0,10,11,12,100]){
+        rainState.face=face;rainState.gold=gold;
+        assert(t.roadAvailable(rain,'a'));
+        assert.equal(t.roadAvailable(rainCatalog.encounters.shop,'a'),gold<=10);
+    }
+    assert.match(t.roadCard(rain,true),/Forced challenge at 11 gold or more/);
+    rainState.roads=['shop'];
+    assert(t.roadAvailable(rainCatalog.encounters.shop,'a'));
+}
+t.set(c,s);
 // Noncombat alternatives on combat cards: use the same inclusive boundaries
 // as the backend, and do not display win/loss effects for the alternative.
 {

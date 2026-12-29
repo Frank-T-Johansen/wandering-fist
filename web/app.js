@@ -73,7 +73,7 @@ function setupLanguage(){
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   syncLanguagePicker();
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.78','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.79','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -869,6 +869,7 @@ function rules(){return `<section class="panel rules game-rules" aria-labelledby
     <li>Each regular travel step normally presents three roads. Choose one; completed encounters do not return, while unchosen ones return when their encounter deck is recycled. Each chapter has its own increasingly difficult deck; a shared deck can supply a road on about 35% of regular draws.</li>
     <li><strong>Face</strong> represents reputation and ranges from 0 to 10. Some encounter choices and techniques require a minimum or maximum Face; the limits are inclusive. A technique you already own can always be played regardless of Face.</li>
     <li>At Face 0–3, authorities may force a fight. Roadside Bounty Hunters challenge famous fighters at Face 7–10; other reputation-triggered bandit encounters target wealth and force a fight at 8 gold or more. A forced challenge restricts the available roads to displayed forced encounter cards. If several appear, choose between them. At Face 0–3 you can bribe the authorities for 3 gold, lose 1 Face (minimum 0) and recover 1 vitality instead of fighting. At Face 0–6 with 0–2 gold, bandits may share a meal (+2 vitality) instead of fighting. Both requirements must be met, and other forced encounters still take priority. If no legal choice is available, you may continue on an uneventful road. Red Lantern Ambush instead requires at most 5 Face and 5 gold for its free meal. County Patrol (Chapter 2) and Provincial Guard (Chapter 3) are lethal.</li>
+    <li>Rain on the Stone Road forces a fight when offered if you have 11 gold or more.</li>
     <li>Vitality carries between encounters. Ordinary travel does not heal you without equipment that grants travel healing. Starting a new chapter restores up to 4 vitality, capped at your maximum vitality.</li>
   </ul>
 

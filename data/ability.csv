@@ -41,7 +41,7 @@ shin_check,Shin Check,guard,common,0,1,BL BR,TM,,000/000/000,000/000/303,fixed,,
 iron_gate,Iron Gate,guard,common,0,2,ML MR,BM,,000/000/000,101/323/101,fixed,,0,defense,MM,1,,kung fu-inspired,Close the side gates with a grounded guard.,,,,,,guard balance arm
 slip_left,Slip Left,movement,common,0,1,ML,TR MR,,000/000/000,200/310/100,fixed,,0,defense,ML,1,,footwork,Leave the line of attack and open the opposite angle.,,,,,,footwork evasion
 slip_right,Slip Right,movement,common,0,1,MR,TL ML,,000/000/000,002/013/001,fixed,,0,defense,MR,1,,footwork,Shift the torso and angle away.,,,,,,footwork evasion
-duck,Duck,movement,common,0,3,TM,BL BM BR,,000/000/000,333/000/000,fixed,,0,next,,,TL,footwork,Drop beneath high attacks and prepare the lower lines.,,,,,,evasion body
+duck,Duck,movement,common,0,3,TM,BL BM BR,,000/000/000,333/000/000,fixed,,0,cost,,-1,,footwork,Drop beneath high attacks and prepare the lower lines.,,,,,,evasion body
 retreating_step,Retreating Step,movement,common,0,2,BM,MM,,000/000/000,111/222/111,fixed,,0,defense,BM,1,,footwork,Withdraw just far enough to spoil an attack.,,,,,,footwork evasion
 advancing_step,Advancing Step,movement,common,0,1,MM,ML MR,,000/000/000,000/111/010,fixed,,0,next,,,TM,footwork,Close distance while preparing either flank.,,,,,,footwork balance
 cat_stance,Cat Form,form,common,0,1,BM,,BL BR,000/000/000,000/010/111,fixed,,0,defense,BM,1,,karate-inspired,Keep the lead leg light for low techniques.,,,,,,footwork balance

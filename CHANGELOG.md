@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.74 — Duck upgrade
+
+Duck upgrades from 3 to 2 base energy, like Jump, instead of adding an immediate synergy.
+
 ## v0.4.73 — tooltip reset and tutorial entry
 
 Restarting a lesson resets its associated tooltips; a new guided tutorial resets all guided tooltips independently of the regular journey hints. About → Reset tooltips stays on About, resets both sets of hints, and gives local confirmation. Reloading with a stale tutorial-mode selection but no tutorial save returns to the ordinary Home screen without creating a new journey.

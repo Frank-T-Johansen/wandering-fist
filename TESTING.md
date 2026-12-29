@@ -1201,3 +1201,7 @@ Regression tests check opponent and damage hints before play, independent first 
 ## v0.4.73 — tooltip lifecycle
 
 Tests cover cookie deletion with a retained per-tab tutorial selection, fallback to an existing or absent regular journey without a POST, explicit new tutorial and accepted lesson restart resetting the appropriate guided hints, rejected restarts retaining acknowledgments, and About reset clearing both tooltip sets without navigating or mutating game state.
+
+## v0.4.74 — movement upgrade
+
+The Go regression checks Jump and Duck: each costs 3 energy normally and 2 when upgraded, preserves its attack, defense and synergy grids, and still applies a matching affinity discount.

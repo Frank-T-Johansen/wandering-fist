@@ -164,6 +164,37 @@ func TestJumpCombo(t *testing.T) {
 		t.Fatalf("wrong combo: %+v", p)
 	}
 }
+func TestMovementEnergyUpgrade(t *testing.T) {
+	c := testCatalog(t)
+	for _, id := range []string{"jump", "duck"} {
+		t.Run(id, func(t *testing.T) {
+			base := c.ability(Card{Ability: id})
+			card := Card{Ability: id, Upgraded: true}
+			improved := c.ability(card)
+			if base.Cost != 3 || improved.Cost != 2 || base.UpgradeKind != "cost" || base.UpgradeAmount != -1 {
+				t.Fatalf("expected a 3 to 2 energy upgrade, got %d to %d", base.Cost, improved.Cost)
+			}
+			if improved.Attack != base.Attack || improved.Defense != base.Defense || improved.Affinity != base.Affinity || improved.Next != base.Next || improved.Persistent != base.Persistent {
+				t.Fatal("energy upgrade must not change combat grids or synergies")
+			}
+			turn := freshTurn()
+			turn.Energy = 2
+			if err := turn.play(base, Card{Ability: id}, ""); err == nil {
+				t.Fatal("unupgraded movement was affordable with 2 energy")
+			}
+			if err := turn.play(improved, card, ""); err != nil || turn.Energy != 0 || turn.Immediate != base.Next || turn.Defense != base.Defense {
+				t.Fatal("upgraded movement did not resolve at 2 energy", turn, err)
+			}
+			turn = freshTurn()
+			turn.Immediate = base.Affinity
+			turn.Energy = 1
+			if err := turn.play(improved, card, ""); err != nil || turn.Energy != 0 || turn.Played[0].Cost != 1 {
+				t.Fatal("affinity discount did not stack with upgrade", turn, err)
+			}
+		})
+	}
+}
+
 func TestPersistentAndOverlap(t *testing.T) {
 	c := testCatalog(t)
 	p := freshTurn()

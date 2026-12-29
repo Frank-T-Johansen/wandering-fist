@@ -1257,3 +1257,14 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   three approved natural wind recordings with independent slower envelopes.
   Validate decoded duration, peak and loop continuity before packaging.
 - No gameplay, high-score or saved-journey changes.
+
+
+## v0.4.83 — Merchant entrance cue
+
+- Audio tests check a single non-looping bell scheduled one second after
+  entry, independent of the track download, shared master volume, no repeats
+  on purchases or reference/Home navigation and a new cue on the next visit.
+- A disabled, hidden, departed, failed or excessively delayed cue does not
+  play or interrupt the score. Turning music off cancels an active cue.
+- The HTTP delivery test and Ansible bundle checks include the content-hashed
+  shop-bell MP3 alongside the seven unchanged themes. No game-state changes.

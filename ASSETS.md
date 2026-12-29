@@ -6,7 +6,7 @@ The original card illustrations (techniques, encounters and equipment), UI
 artwork, title landscape and social preview were created for The Wandering
 Fist with AI-assisted image generation and the project author's creative
 direction. The original instrumental soundtrack was generated with OpenAI
-Sound and prepared for the game's seven scenes; see [data/music.md](data/music.md)
+Sound and prepared for the game's seven scenes and a shop entrance sound effect; see [data/music.md](data/music.md)
 for the track credits.
 
 The red 拳 browser-tab and bookmark icons reproduce the game's typographic

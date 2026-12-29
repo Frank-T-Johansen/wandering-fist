@@ -438,7 +438,7 @@ func TestMusicDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"title", "travel", "shop", "practice", "duel", "lethal", "master"} {
+	for _, id := range []string{"title", "travel", "shop", "practice", "duel", "lethal", "master", "shop-bell"} {
 		path := "/music/" + id + ".mp3"
 		data, err := assets.ReadFile("web" + path)
 		if err != nil || len(data) < 10000 {

@@ -2,10 +2,11 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const dir=path.join(__dirname,'../web'),script=fs.readFileSync(path.join(dir,'music.js'),'utf8');
 const html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),app=fs.readFileSync(path.join(dir,'app.js'),'utf8');
-for(const name of ['title','travel','shop','practice','duel','lethal','master']){
+for(const name of ['title','travel','shop','practice','duel','lethal','master','shop-bell']){
     const bytes=fs.readFileSync(path.join(dir,'music',name+'.mp3'));
     // The title and travel have longer, independently varying ambience loops.
-    assert.ok(bytes.length>10000&&bytes.length<(['title','travel'].includes(name)?2100000:1500000),name);
+    const limit=name==='shop-bell'?100000:['title','travel'].includes(name)?2100000:1500000;
+    assert.ok(bytes.length>10000&&bytes.length<limit,name);
     assert.ok(bytes.toString('ascii',0,3)==='ID3'||bytes[0]===255&&(bytes[1]&224)===224);
     const digest=crypto.createHash('sha256').update(bytes).digest('hex');
     assert.ok(script.includes('/music/'+name+'.mp3?v='+digest),name);
@@ -17,7 +18,7 @@ assert.match(app,/id="music-volume"/);
 assert.match(app,/id="screen-lock-toggle"[^>]+aria-pressed="false"/);
 
 function harness(prefs={},opts={}){
-    const state={requests:[],contexts:[],starts:[],stops:[],gains:[],delayed:new Map(),fail:new Set(),suspends:0,resumes:0,permissions:0,detectors:[],events:new Map(),intervals:new Map(),focused:true};
+    const state={requests:[],contexts:[],starts:[],startTimes:[],sources:[],stops:[],gains:[],delayed:new Map(),fail:new Set(),suspends:0,resumes:0,permissions:0,detectors:[],events:new Map(),intervals:new Map(),focused:true};
     const doc={hidden:false,visibilityState:'visible',hasFocus:opts.noFocusAPI?undefined:()=>state.focused,addEventListener(name,fn){state.events.set(name,fn);}};
     state.focus=(focused,notify=true)=>{state.focused=focused;if(notify)state.events.get(focused?'focus':'blur')();};
     state.poll=()=>{for(const fn of state.intervals.values())fn();};
@@ -44,7 +45,8 @@ function harness(prefs={},opts={}){
         async suspend(){state.suspends++;if(opts.deferSuspend)await new Promise(resolve=>state.finishSuspend=resolve);this.state='suspended';}
         createGain(){const node={gain:new Param(),connect(){},disconnect(){}};state.gains.push(node);return node;}
         createBufferSource(){
-            return {connect(){},disconnect(){},start(){state.starts.push({name:this.buffer.name,loop:this.loop});},stop(t){state.stops.push({name:this.buffer.name,t});}};
+            const source={connect(node){this.destination=node;},disconnect(){this.disconnected=true;},start(t){state.starts.push({name:this.buffer.name,loop:this.loop});state.startTimes.push(t);},stop(t){state.stops.push({name:this.buffer.name,t});}};
+            state.sources.push(source);return source;
         }
         async decodeAudioData(data){if(opts.decodeFail)throw Error('invalid');return {name:data,duration:71.2};}
     }
@@ -95,6 +97,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     // Real four-second overlap: stay on the old scene until the new buffer
     // is ready; the gain ramps must share the same deadline.
     const cross=harness({}, {noHold:true});
+    cross.state.fail.add('shop-bell'); // The cue is independent; isolate the music fade here.
     await cross.m.setScene('game',road,{});await cross.m.toggle();
     const c=cross.state,clock=c.contexts[0],shop={phase:'shop'};
     clock.currentTime=12;c.delayed.set('shop',null);
@@ -114,7 +117,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     clock.currentTime=15;await cross.m.setScene('game',road,{});
     assert.deepEqual(shopGain.events.slice(-2),[{type:'set',v:.5,t:15},{type:'ramp',v:0,t:19}]);
     assert.deepEqual(c.gains[4].gain.events.at(-1),{type:'ramp',v:1,t:19});
-    assert.deepEqual(c.requests,['travel','shop']); // cached travel buffer
+    assert.deepEqual(c.requests,['travel','shop-bell','shop']); // cached travel buffer; bell failure is harmless
     // Disable even while multiple previous sources are still fading.
     clock.currentTime=16;await cross.m.toggle();
     const offStops=c.stops.slice(-3);
@@ -128,6 +131,66 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     assert.equal(recover.m.info().failed,true);assert.equal(recover.m.info().playing,'title');
     assert.equal(recover.state.stops.length,0);
     await recover.m.setScene('game',road,{});assert.equal(recover.m.info().playing,'travel');
+
+    // The entrance bell is a one-shot source on the same volume/mute bus.
+    // It is scheduled independently of the (potentially slow) shop download.
+    const bell=harness(),bstate=bell.state;
+    await bell.m.setScene('game',road,{});await bell.m.toggle();
+    const visit={phase:'shop',chapter:1,step:2,encounter:'merchant',revision:5};
+    const cues=()=>bstate.starts.filter(s=>s.name==='shop-bell');
+    bstate.contexts[0].currentTime=20;bstate.delayed.set('shop',null);
+    const loadingShop=bell.m.setScene('game',visit,{});await tick();
+    assert.deepEqual(cues(),[{name:'shop-bell',loop:false}]);
+    const bellNode=bstate.sources.find(s=>s.buffer?.name==='shop-bell');
+    assert.equal(bstate.startTimes[bstate.starts.findIndex(s=>s.name==='shop-bell')],21);
+    assert.equal(bellNode.destination,bstate.gains[0]); // same master volume
+    assert.equal(bell.m.info().playing,'travel'); // music still loading
+    bstate.delayed.get('shop')();bstate.delayed.delete('shop');await loadingShop;
+    assert.equal(bell.m.info().playing,'shop');
+    bellNode.onended();assert.equal(bellNode.disconnected,true);
+    bstate.contexts[0].currentTime=100; // past an entire music loop
+    await bell.m.setScene('game',{...visit,gold:2,revision:6},{});
+    await bell.m.setScene('gear',visit,{});
+    await bell.m.setScene('game',visit,{});
+    await bell.m.setScene('home',visit,{});
+    await bell.m.setScene('game',visit,{});await tick();
+    assert.equal(cues().length,1);
+    assert.equal(bstate.requests.filter(n=>n==='shop-bell').length,1);
+    await bell.m.setScene('game',road,{});
+    const nextVisit={...visit,step:4};
+    await bell.m.setScene('game',nextVisit,{});await tick();
+    assert.equal(cues().length,2);assert.equal(bstate.requests.filter(n=>n==='shop-bell').length,1);
+    await bell.m.toggle();assert.ok(bstate.stops.some(s=>s.name==='shop-bell'&&s.t===undefined));
+    await bell.m.toggle();await tick();assert.equal(cues().length,2);
+
+    // No cue when entering with music off, including enabling it mid-visit.
+    const silent=harness();await silent.m.setScene('game',visit,{});
+    assert.equal(silent.state.requests.length,0);
+    await silent.m.toggle();await tick();
+    assert.ok(!silent.state.requests.includes('shop-bell'));
+    assert.equal(silent.state.starts[0].name,'shop');
+
+    // A pending cue is cancelled on departure, backgrounding or mute,
+    // without affecting the music controller or replaying on resume.
+    for(const reason of ['leave','hide','off','late']){
+        const stale=harness(),ss=stale.state;await stale.m.toggle();
+        ss.delayed.set('shop-bell',null);
+        await stale.m.setScene('game',visit,{});await tick();
+        if(reason==='leave')await stale.m.setScene('game',road,{});
+        if(reason==='hide')await ss.hide(true);
+        if(reason==='off')await stale.m.toggle();
+        if(reason==='late')ss.contexts[0].currentTime+=4;
+        ss.delayed.get('shop-bell')();await tick();
+        if(reason==='hide'){await ss.hide(false);await tick();}
+        if(reason==='off'){await stale.m.toggle();await tick();}
+        assert.ok(!ss.starts.some(s=>s.name==='shop-bell'),reason);
+        assert.equal(stale.m.info().failed,false,reason);
+    }
+    // Failure of the cue alone must not silence or mark the score as failed.
+    const noCue=harness();await noCue.m.toggle();noCue.state.fail.add('shop-bell');
+    await noCue.m.setScene('game',visit,{});await tick();
+    assert.equal(noCue.m.info().playing,'shop');assert.equal(noCue.m.info().failed,false);
+    assert.ok(!noCue.state.starts.some(s=>s.name==='shop-bell'));
 
     // Saved On preference must still wait for a user gesture after reload.
     const reload=harness({'wandering-fist-music':'on','wandering-fist-music-volume':'42'});
@@ -277,5 +340,5 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     assert.equal(failure.state.starts[0].name,'travel');assert.equal(failure.m.info().failed,false);
     const blocked=harness({}, {blockStorage:true});await blocked.m.toggle();blocked.m.setVolume(25);assert.equal(blocked.m.info().volume,25);
     const unsupported=harness({}, {unsupported:true});assert.equal(unsupported.m.info().available,false);await unsupported.m.activate();assert.equal(unsupported.state.requests.length,0);
-    console.log('Seven soundtrack hashes, lazy opt-in, gestures, scene selection, crossfades, no round resets, preference, race and failure isolation passed.');
+    console.log('Seven soundtrack hashes and entrance cue, lazy opt-in, gestures, scene selection, crossfades, no round resets, preference, race and failure isolation passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

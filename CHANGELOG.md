@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.83 — Shop entrance bell
+
+A single natural bronze bell rings shortly after entering a shop, independently of the looping soundtrack.
+
 ## v0.4.82 — Smoother soundtrack transitions
 
 Four-second theme crossfades, more natural layered title-screen wind, and a dedicated market theme for shops.

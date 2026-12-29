@@ -410,10 +410,10 @@ func (s *Server) handler() http.Handler {
 	if data, err := assets.ReadFile("web" + socialPreview); err == nil {
 		artRoutes[socialPreview] = fmt.Sprintf("v=%x", sha256.Sum256(data))
 	}
-	// The seven music tracks are explicitly allowlisted, never an open
+	// The seven music tracks and entrance cue are explicitly allowlisted, never an open
 	// directory. Content hashes make only the expected versions immutable.
 	musicRoutes := map[string]string{}
-	for _, id := range []string{"title", "travel", "shop", "practice", "duel", "lethal", "master"} {
+	for _, id := range []string{"title", "travel", "shop", "practice", "duel", "lethal", "master", "shop-bell"} {
 		name := "/music/" + id + ".mp3"
 		if data, err := assets.ReadFile("web" + name); err == nil {
 			musicRoutes[name] = fmt.Sprintf("v=%x", sha256.Sum256(data))

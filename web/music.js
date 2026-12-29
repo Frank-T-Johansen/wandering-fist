@@ -11,6 +11,7 @@ const WF_MUSIC=(()=>{
     lethal:'/music/lethal.mp3?v=169a7a29d39593886c7e88b2ece958df5d67dcaa76f6488189aa93b272f1a401',
     master:'/music/master.mp3?v=cd9d44724bbe9acf36732e4dbac3f2dcb2ee96d173714908a2b608b00656ee5c'
   });
+  const shopBellURL='/music/shop-bell.mp3?v=fd66fb84ca65f5f3f1f20af250d63bd2d9bdacb007489ad441455f3f27b215f2';
   const key='wandering-fist-music',levelKey='wandering-fist-music-volume',lockKey='wandering-fist-screen-lock';
   const storageGet=k=>{try{return localStorage.getItem(k);}catch{return null;}};
   const storageSet=(k,v)=>{try{localStorage.setItem(k,String(v));}catch{/* Local preference remains usable. */}};
@@ -23,6 +24,8 @@ const WF_MUSIC=(()=>{
   // Track the outgoing sources as well as the current one. Turning music
   // off during a transition must silence every still-audible source.
   const voices=new Set();
+  // The short entrance cue is independent of looping music and its LRU cache.
+  let shopVisit=null,bellEpoch=0,bellSource=null,bellBuffer=null,bellLoading=null;
   // Browser visibility, focus and lifecycle signals are best effort. Explicit
   // lock detection is optional and only requests permission on its own button.
   const doc=globalThis.document,IdleDetectorClass=globalThis.IdleDetector;
@@ -65,7 +68,9 @@ const WF_MUSIC=(()=>{
     if(gate&&context)gate.gain.setValueAtTime(blocked()?0:1,context.currentTime);
   }
   function syncBackground(){
-    backgroundRevision++;muteBackground();onChange();
+    backgroundRevision++;muteBackground();
+    if(blocked())cancelBell(); // Do not replay an interrupted entrance cue on return.
+    onChange();
     if(!context||!activated)return;
     if(backgroundJob)return backgroundJob;
     // Serialize transitions: a rapid hide/show must not race suspend/resume.
@@ -146,19 +151,49 @@ const WF_MUSIC=(()=>{
     while(decoded.size>2)decoded.delete(decoded.keys().next().value);
     return buffer;
   }
+  async function fetchBuffer(url){
+    const response=await fetch(url,{credentials:'same-origin'});
+    if(!response.ok)throw new Error('Music download failed.');
+    const buffer=await context.decodeAudioData(await response.arrayBuffer());
+    if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration<=0)throw new Error('Music decode failed.');
+    return buffer;
+  }
   function bufferFor(name){
     if(decoded.has(name))return Promise.resolve(cache(name,decoded.get(name)));
     if(!loading.has(name)){
-      const job=Promise.resolve().then(async()=>{
-        const response=await fetch(tracks[name],{credentials:'same-origin'});
-        if(!response.ok)throw new Error('Music download failed.');
-        const buffer=await context.decodeAudioData(await response.arrayBuffer());
-        if(!buffer||!Number.isFinite(buffer.duration)||buffer.duration<=0)throw new Error('Music decode failed.');
-        return cache(name,buffer);
-      }).finally(()=>loading.delete(name));
+      const job=Promise.resolve().then(()=>fetchBuffer(tracks[name]))
+        .then(buffer=>cache(name,buffer)).finally(()=>loading.delete(name));
       loading.set(name,job);
     }
     return loading.get(name);
+  }
+  function bellFor(){
+    if(bellBuffer)return Promise.resolve(bellBuffer);
+    if(!bellLoading)bellLoading=fetchBuffer(shopBellURL)
+      .then(buffer=>{bellBuffer=buffer;return buffer;}).finally(()=>bellLoading=null);
+    return bellLoading;
+  }
+  function cancelBell(){
+    bellEpoch++;
+    const source=bellSource;bellSource=null;
+    if(source){try{source.stop();}catch{/* Already ended. */}}
+  }
+  async function ringBell(){
+    cancelBell();
+    if(!enabled||blocked()||context?.state!=='running')return;
+    const epoch=bellEpoch,entryTime=context.currentTime;
+    try{
+      const buffer=await bellFor();
+      if(epoch!==bellEpoch||!enabled||blocked()||desired!=='shop'||context.state!=='running')return;
+      // Play about one second after entry, or as soon as decoded if slightly
+      // late. Skip an excessively late arrival rather than ringing mid-visit.
+      const now=context.currentTime;
+      if(now>entryTime+3)return;
+      const source=context.createBufferSource();
+      source.buffer=buffer;source.loop=false;source.connect(master);
+      source.onended=()=>{if(bellSource===source)bellSource=null;source.disconnect();};
+      source.start(Math.max(entryTime+1,now));bellSource=source;
+    }catch{/* A missing cue must not interfere with music or gameplay. */}
   }
   function ramp(voice,to,seconds,t){
     // Calculate the actual instantaneous gain from our own automation.
@@ -188,7 +223,7 @@ const WF_MUSIC=(()=>{
     }catch{stopNow(voice);}
   }
   function stop(){
-    generation++;pending=null;current=null;
+    generation++;pending=null;current=null;cancelBell();
     const immediate=blocked()||context?.state!=='running';
     for(const voice of voices){
       if(immediate)stopNow(voice);
@@ -224,9 +259,21 @@ const WF_MUSIC=(()=>{
   }
   function setScene(view,state,catalog){
     const next=sceneFor(view,state,catalog);
-    if(!next||next===desired)return;
-    desired=next;generation++;pending=null;failed=null;onChange();
-    return update();
+    // A purchase updates the revision, not the encounter identity. Retain
+    // this key while browsing reference views or Home during the same visit.
+    const visit=state?.phase==='shop'?JSON.stringify([state.mode,state.chapter,state.step,state.encounter]):null;
+    if(visit===null)shopVisit=null;
+    const entering=next==='shop'&&visit!==shopVisit;
+    if(entering)shopVisit=visit;
+    if(!next)return;
+    let job;
+    if(next!==desired){
+      if(next!=='shop')cancelBell();
+      desired=next;generation++;pending=null;failed=null;onChange();
+      job=update();
+    }
+    if(entering)ringBell();
+    return job;
   }
   async function activate(){
     // Only invoked from a user gesture. Never attempt autoplay on page load.

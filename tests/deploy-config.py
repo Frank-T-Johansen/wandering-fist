@@ -116,7 +116,7 @@ bundles = [{**b, "paths": expr(b["paths"])(**defaults) if isinstance(b["paths"],
 assert [b["name"] for b in bundles] == ["source", "music", "artwork"]
 assert bundles[0]["paths"] == [p for p in defaults["wf_source_files"] if not p.startswith("web/music/")]
 assert bundles[1]["paths"] == [p for p in defaults["wf_source_files"] if p.startswith("web/music/")]
-assert set(bundles[1]["paths"]) == {f"web/music/{name}.mp3" for name in ("title", "travel", "shop", "practice", "duel", "lethal", "master")}
+assert set(bundles[1]["paths"]) == {f"web/music/{name}.mp3" for name in ("title", "travel", "shop", "practice", "duel", "lethal", "master", "shop-bell")}
 assert bundles[2]["paths"] == ["web/art"]
 pack_args = expr(pack["ansible.builtin.command"]["argv"])
 with tempfile.TemporaryDirectory() as tmp:

@@ -1214,3 +1214,11 @@ Frontend tests check all eleven Face values (0–10), distinct WebP artwork, the
 ## v0.4.76 — persistent cursed discoveries
 
 Go regressions exercise discovery, sale, save/reload, exhaustion without charging costs, the safe alternative, fresh journeys, and best-effort migration of old saves. Frontend regressions verify eligibility and preview filtering for owned and previously discovered cursed gear, with the About catalogue remaining complete.
+
+## v0.4.77 — language flags, legacy scores and final resource bonuses
+
+Tests cover matching locale flags, embedded WebP delivery, native selector accessibility, portrait Home visibility with a closed menu, language persistence, and the legacy-score explanation in every language.
+
+Go regressions check integer rounding, the final bonus for every regular outcome, no bonus during play or in the tutorial, the persisted score breakdown, and preservation of previously submitted ranked scores. Frontend checks verify the server-provided bonus on results and archived scores in all languages.
+
+The optional audit backfill has independent offline Python regression tests (`python3 tests/score-backfill.py`): exact matching, missing or conflicting evidence, old ranking rule isolation, idempotence and safe backup.

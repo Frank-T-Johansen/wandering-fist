@@ -45,7 +45,7 @@ func publicRun(run *Run, c *Catalog) interface{} {
 		"chapter": run.Chapter, "chapterLength": run.ChapterLength, "step": run.Step,
 		"gold": run.Gold, "face": run.Face, "vitality": run.Vitality,
 		"maxVitality": run.MaxVitality, "score": run.Score,
-		"scoreSubmitted": run.ScoreSubmitted,
+		"scoreSubmitted": run.ScoreSubmitted, "endBonus": endResourceBonus(run),
 		"deck": run.Deck, "inventory": run.Inventory, "equipped": run.Equipped,
 		"foundCursedItems": run.FoundCursedItems,
 		"roads": run.Roads, "encounter": run.Encounter, "reward": run.Reward,

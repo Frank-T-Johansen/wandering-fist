@@ -20,7 +20,7 @@ const turn={energy:3,attack:zero(),defense:zero(),armor:gear.armor,immediate:0,p
 const combat={...travel,phase:'combat',revision:2,encounter:'watch',roads:[],combat:{encounter:'watch',fightType:'duel',round:1,enemyVitality:14,maxEnergy:5,regenEnergy:3,handSize:6,armor:gear.armor,player:turn,enemy:{...turn,attack:strike.attack,armor:zero()},hand:deck,stances:[],drawCount:3,discardCount:1,drawContents:[{ability:'guard',upgraded:false,count:2},{ability:'punch',upgraded:true,count:1}],discardContents:[{ability:'punch',upgraded:false,count:1}]}};
 const reward={...travel,phase:'reward',encounter:'watch',roads:[],revision:3,reward:{kind:'learn',offers:['punch','stance']}};
 const root=path.join(__dirname,'../web');
-let state=null,posts=[],beforeGuard=null,softlock=null;
+let state=null,posts=[],beforeGuard=null,softlock=null,mockScores=[];
 const server=http.createServer(async(req,res)=>{
     // The same CSP as the Go server, to catch blocked styles or scripts.
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
@@ -56,7 +56,7 @@ const server=http.createServer(async(req,res)=>{
             }else if(a.type==='undo'&&beforeGuard){state={...beforeGuard,revision:state.revision+1};beforeGuard=null;}
             else {res.writeHead(400);res.end(JSON.stringify({error:'Unexpected mock POST: '+raw}));return;}
         }
-        res.end(JSON.stringify(pathname==='/api/catalog'?(softlock?.catalog||catalog):pathname==='/api/scores'?[]:state));return;
+        res.end(JSON.stringify(pathname==='/api/catalog'?(softlock?.catalog||catalog):pathname==='/api/scores'?mockScores:state));return;
     }
     const name=pathname==='/'?'index.html':pathname.slice(1), file=path.join(root,name);
     if(!file.startsWith(root+'/')||!fs.existsSync(file)){res.writeHead(404);res.end();return;}
@@ -118,12 +118,28 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(posts.length,0,'music is a local preference');
         // Locale switches are immediately visible, survive a reload and never post a game action.
         const languages=page.locator('#language-select');
+        async function verifyFlag(tab,code){
+            const filename='language-'+code.toLowerCase()+'.webp';
+            const control=tab.locator('.language-control');
+            assert(await control.isVisible());
+            const icon=await control.evaluate(async(el)=>{
+                const css=getComputedStyle(el,'::before');
+                const src=css.backgroundImage.match(/url\("(.+)"\)/)?.[1];
+                const img=new Image();img.src=src;await img.decode();
+                return {src,width:img.naturalWidth,height:img.naturalHeight,pointerEvents:css.pointerEvents};
+            });
+            assert(icon.src.endsWith('/'+filename),icon.src);
+            assert(icon.width>0&&icon.height>0&&icon.pointerEvents==='none');
+        }
+        await verifyFlag(page,'en');
         await languages.selectOption('ja');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'旅路');
         assert.equal(await page.locator('html').getAttribute('lang'),'ja');
+        await verifyFlag(page,'ja');
         await page.reload();
         await page.locator('[data-action="new"]').waitFor();
         assert.equal(await languages.inputValue(),'ja');
+        await verifyFlag(page,'ja');
         await languages.selectOption('nb');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Reise');
         await languages.selectOption('fr');
@@ -131,6 +147,14 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Voyage');
         assert.equal(await page.locator('html').getAttribute('lang'),'fr');
         await languages.selectOption('en');
+        mockScores=[{id:'old-score',ranked:false,initials:'OLD',score:42,outcome:'Defeat'}];
+        await page.locator('[data-view="scores"]').click();
+        await page.getByText('Journeys recorded under earlier scoring or security rules. These do not count toward the ranked list.',{exact:true}).waitFor();
+        await languages.selectOption('nb');
+        await page.getByText('Reiser registrert under tidligere poeng- eller sikkerhetsregler. Disse teller ikke på den rangerte topplisten.',{exact:true}).waitFor();
+        await languages.selectOption('en');
+        await page.locator('[data-view="home"]').click();
+        mockScores=[];
         assert.equal(posts.length,0);
         assert.equal((await context.cookies()).find(c=>c.name==='wf_tutorial').value,'v1.learn-the-way');
         // First hint is not repeated when the page is reloaded or a new tab opens.
@@ -252,13 +276,19 @@ const server=http.createServer(async(req,res)=>{
         const cdp=await phone.newCDPSession(mobile);
         try{await cdp.send('Emulation.setAutoDarkModeOverride',{enabled:true});}
         catch(e){console.warn('Auto-dark emulation unavailable:',e.message);}
-        await mobile.goto(url);await mobile.locator('[data-action="resume_journey"]').tap();
+        await mobile.goto(url);
+        await mobile.locator('.home-screen').waitFor();
+        assert.equal(await mobile.locator('#menu-toggle').getAttribute('aria-expanded'),'false');
+        assert.equal(await mobile.locator('#language-select').isVisible(),true);
+        await verifyFlag(mobile,'en');
+        await mobile.locator('[data-action="resume_journey"]').tap();
         await mobile.locator('.combat-screen').waitFor();
         const menu=mobile.locator('#menu-toggle'),layout=mobile.locator('#layout-select');
         const details=mobile.locator('#combat-detail-toggle'),hand=mobile.locator('.combat-screen .hand');
         assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
         assert.equal(await menu.getAttribute('aria-expanded'),'false');
         assert.equal(await layout.isVisible(),false);
+        assert.equal(await mobile.locator('#language-select').isVisible(),false);
         assert.equal(await mobile.locator('[data-view="gear"]').isVisible(),true);
         assert.equal(await mobile.locator('[data-view="deck"]').isVisible(),false);
         // Real touch: tap the card body to preview, tap again to dismiss.
@@ -348,6 +378,7 @@ const server=http.createServer(async(req,res)=>{
         if(await menu.getAttribute('aria-expanded')==='false')await menu.tap();
         for(const code of ['fr','de','zh-CN','ja','ko','es','it','nb','en']){
             await mobile.locator('#language-select').selectOption(code);
+            await verifyFlag(mobile,code);
             assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
             assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow in '+code);
         }

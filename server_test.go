@@ -307,6 +307,9 @@ func TestCompleteTechniqueAndStatusArtwork(t *testing.T) {
 	uiArtworkIDs := []string{"face", "gold", "heart", "laurel", "journey",
 		"face-0", "face-1", "face-2", "face-3", "face-4", "face-5",
 		"face-6", "face-7", "face-8", "face-9", "face-10"}
+	for _, language := range []string{"en", "zh-cn", "ja", "ko", "es", "de", "it", "nb", "fr"} {
+		uiArtworkIDs = append(uiArtworkIDs, "language-"+language)
+	}
 	for _, id := range uiArtworkIDs {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "/art/ui/"+id+".webp", nil))

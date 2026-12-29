@@ -174,3 +174,13 @@ assert.equal(m.t.touchHint({title:'This shows which chapter of the story you are
 assert.equal(m.tipContent.textContent,'This shows which chapter of the story you are in now.');
 m.tip.close();
 console.log('Equipment reward comparison and chapter/progress touch help styles passed.');
+
+// Native language picker remains accessible and its flag stays visible on
+// the collapsed Home screen, without adding a row to the combat header.
+assert.match(html,/<span class="language-control"><select id="language-select" aria-label="Language"/);
+assert.match(css,/html\[data-layout="portrait"\] \.home-view \.masthead:not\(\[data-menu-open="true"\]\) #main-nav>\.language-control\{display:block/);
+assert.match(css,/\.language-control::before,\.language-control::after\{[^}]*pointer-events:none/);
+for(const code of ['en','zh-CN','ja','ko','es','de','it','nb','fr']){
+    assert.ok(css.includes('/art/ui/language-'+code.toLowerCase()+'.webp'),code);
+}
+console.log('Flagged native language picker and collapsed Home visibility passed.');

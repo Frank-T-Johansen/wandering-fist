@@ -616,7 +616,7 @@ func TestJourneys(t *testing.T) {
 		}
 		score,_:=journeyScore(s)
 		if s.Phase != "finished" || s.Outcome=="" || len(s.Log)>49 || (s.Outcome!="Death" && len(s.Log)!=49) ||
-			(s.Outcome=="Death" && (s.Vitality!=0 || s.Stats.CauseOfDeath=="")) || len(s.EntryPoints)!=len(s.Log) || score>3*encountersPerChapter*4+finalVictoryPoints+1 {
+			(s.Outcome=="Death" && (s.Vitality!=0 || s.Stats.CauseOfDeath=="")) || len(s.EntryPoints)!=len(s.Log) || score>3*encountersPerChapter*4+finalVictoryPoints+1+s.Gold/3+s.Face/2 {
 			t.Fatalf("incomplete journey %d %s %d", seed, s.Phase, len(s.Log))
 		}
 	}

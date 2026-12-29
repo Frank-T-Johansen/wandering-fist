@@ -1,0 +1,61 @@
+---
+# Optional migration. Preview without stopping the service or changing data.
+# Apply only with -e wf_apply_score_bonus=true.
+- name: Recover historical ending-resource bonuses
+  hosts: wandering_fist
+  become: true
+  gather_facts: false
+  vars:
+    wf_test: false
+    wf_apply_score_bonus: false
+    wf_instance: "{{ 'wandering-fist-test' if wf_test | bool else 'wandering-fist' }}"
+    wf_state: "/var/lib/{{ wf_instance }}"
+  tasks:
+    - name: Preview exact matches in the retained audit journal
+      ansible.builtin.script:
+        cmd: "{{ (playbook_dir ~ '/scripts/backfill_score_bonus.py') | quote }} --unit {{ wf_instance }}.service --state-dir {{ wf_state | quote }}"
+        executable: python3
+      register: wf_bonus_preview
+      changed_when: false
+
+    - name: Report preview
+      ansible.builtin.debug:
+        var: wf_bonus_preview.stdout_lines
+
+    - name: Apply the backfill when explicitly requested
+      when: >-
+        wf_apply_score_bonus | bool and wf_bonus_preview.stdout is search('Preview: [1-9][0-9]* score')
+      block:
+        - name: Identify the current service state
+          ansible.builtin.command: "systemctl show --property=ActiveState --value {{ wf_instance }}.service"
+          register: wf_bonus_service
+          changed_when: false
+
+        - name: Confirm service is in a stable state
+          ansible.builtin.assert:
+            that: wf_bonus_service.stdout | trim in ['active', 'inactive', 'failed']
+
+        - name: Safely update scores with no concurrent game writes
+          block:
+            - name: Stop the running game briefly
+              ansible.builtin.systemd:
+                name: "{{ wf_instance }}.service"
+                state: stopped
+              when: wf_bonus_service.stdout | trim == 'active'
+
+            - name: Back up and update matched scores
+              ansible.builtin.script:
+                cmd: "{{ (playbook_dir ~ '/scripts/backfill_score_bonus.py') | quote }} --unit {{ wf_instance }}.service --state-dir {{ wf_state | quote }} --apply"
+                executable: python3
+              register: wf_bonus_apply
+              changed_when: "'Updated ' in wf_bonus_apply.stdout"
+
+            - name: Report the update
+              ansible.builtin.debug:
+                var: wf_bonus_apply.stdout_lines
+          always:
+            - name: Resume game if it was previously active
+              ansible.builtin.systemd:
+                name: "{{ wf_instance }}.service"
+                state: started
+              when: wf_bonus_service.stdout | trim == 'active'

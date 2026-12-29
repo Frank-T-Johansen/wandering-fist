@@ -332,6 +332,28 @@ settings and disk space as traffic grows. Nginx access logs remain separate
 and can be used for connection/IP investigations. Keep the journal and private
 save backups restricted to administrators.
 
+## Optional: backfill final resource bonuses
+
+Version 0.4.77 adds ending-resource victory points without resetting the ranked
+leaderboard. The score records from older releases omit ending Face, but
+accepted score submissions in the service journal record both ending resources.
+The optional playbook checks those exact, score-ID-matched audit entries:
+
+```bash
+# Preview only (the running game stays online).
+ansible-playbook ansible/backfill-score-bonus.yml
+# Apply after reviewing the preview: the game stops briefly and resumes.
+ansible-playbook ansible/backfill-score-bonus.yml -e wf_apply_score_bonus=true
+# Add -e wf_test=true to either command for the isolated test instance.
+```
+
+Only current-ranked scores with a matching accepted submission and unambiguous
+ending resources are adjusted. Missing or uncertain records and scores already
+carrying the bonus remain unchanged. The migration saves a backup of the
+original highscores.json in the instance's private state directory before
+writing the updated file. It is safe to preview or apply again without
+awarding the bonus twice. Upgrade to 0.4.77 before applying.
+
 ## 7. Security and independent public instances
 
 The application is an anonymous single-player prototype. Baseline controls

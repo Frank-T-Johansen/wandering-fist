@@ -46,6 +46,7 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 	if w:=submit("ABC");w.Code!=400 { t.Fatal("unfinished score accepted",w.Code) }
 	run.Phase="finished";run.Chapter=4;run.FinalResult="Victory";run.Outcome="Victory"
 	run.Log=[]Entry{{"First road","Draw"},{"Last duel","Victory"}}
+	run.Gold,run.Face=17,7
 	// Equip a refined chest item, leave the other chest item in inventory,
 	// and include renewing armor and additional hand size.
 	c.acquire(run,"breathing_vest")
@@ -80,7 +81,14 @@ func TestScoreSubmissionHTTP(t *testing.T) {
 	var scores []HighScore
 	if w.Code!=200 || json.Unmarshal(w.Body.Bytes(),&scores)!=nil || len(scores)!=1 { t.Fatal(w.Code,w.Body.String()) }
 	entry:=scores[0]
-	if !entry.Ranked || entry.Initials!="ABC" || entry.Score!=finalVictoryPoints+1 || len(entry.Journey)!=2 || entry.Journey[1].Points!=finalVictoryPoints || strings.Contains(w.Body.String(),id) { t.Fatal(entry) }
+	if !entry.Ranked || entry.Initials!="ABC" || entry.Score!=finalVictoryPoints+1+5+3 || len(entry.Journey)!=2 || entry.Journey[1].Points!=finalVictoryPoints || strings.Contains(w.Body.String(),id) { t.Fatal(entry) }
+	if entry.EndBonus==nil || *entry.EndBonus!=(EndResourceBonus{Gold:17,Face:7,GoldPoints:5,FacePoints:3}) {
+		t.Fatal("ending resources or point breakdown missing",entry.EndBonus)
+	}
+	loaded, err := s.read(id)
+	if err!=nil || !loaded.ScoreSubmitted || loaded.Score!=entry.Score || loaded.EndBonus==nil || *loaded.EndBonus!=*entry.EndBonus {
+		t.Fatal("submitted result changed on reload",loaded,err)
+	}
 	equipment := entry.Equipment
 	if equipment==nil || equipment.Totals!=expected || len(equipment.Items)!=5 {
 		t.Fatal("equipment snapshot missing or changed",equipment)
@@ -148,7 +156,7 @@ func TestRankedDeathScoreAfterReload(t *testing.T) {
 	w:=httptest.NewRecorder();restarted.handler().ServeHTTP(w,req)
 	if w.Code!=200 { t.Fatal(w.Code,w.Body.String()) }
 	scores,err:=restarted.readScores()
-	if err!=nil || len(scores)!=1 || !scores[0].Ranked || scores[0].Outcome!="Death" || scores[0].Score!=2 { t.Fatal("ranked death did not retain score",scores,err) }
+	if err!=nil || len(scores)!=1 || !scores[0].Ranked || scores[0].Outcome!="Death" || scores[0].Score!=2+12/3+3/2 { t.Fatal("ranked death did not retain score",scores,err) }
 	if gear:=scores[0].Equipment; gear==nil || gear.Items==nil || len(gear.Items)!=0 || gear.Totals!=c.gear(run) {
 		t.Fatal("empty final equipment should still have recorded base stats",gear)
 	}
@@ -183,5 +191,92 @@ func TestScoringRebalancePreservesVersionOneRecords(t *testing.T) {
 	entries,err := server.readScores()
 	if err != nil || len(entries)!=1 || entries[0].Ranked || entries[0].Score!=151 || entries[0].Journey[0].Points!=150 || entries[0].Equipment!=nil {
 		t.Fatal("archived score changed",entries,err)
+	}
+}
+
+func TestEndResourceBonus(t *testing.T) {
+	c := testCatalog(t)
+	for _, tc := range []struct{gold,face,goldPoints,facePoints int}{
+		{0,0,0,0}, {2,1,0,0}, {3,2,1,1}, {17,7,5,3}, {30,10,10,5},
+	} {
+		for _, outcome := range []string{"Victory","Draw","Defeat","Death"} {
+			r := c.newRun(1)
+			r.Gold,r.Face = tc.gold,tc.face
+			r.record("First road","Passed",1,"")
+			if score,_:=journeyScore(r);score!=1 || endResourceBonus(r)!=nil {
+				t.Fatal("bonus granted before end",score)
+			}
+			r.Phase,r.Outcome = "finished",outcome
+			b := endResourceBonus(r)
+			if b==nil || *b!=(EndResourceBonus{Gold:tc.gold,Face:tc.face,GoldPoints:tc.goldPoints,FacePoints:tc.facePoints}) {
+				t.Fatal("wrong end bonus",tc,b)
+			}
+			score,entries := journeyScore(r)
+			if score!=1+tc.goldPoints+tc.facePoints || len(entries)!=1 || entries[0].Points!=1 {
+				t.Fatal("incorrect total or encounter history",score,entries)
+			}
+			r.Mode=modeTutorial
+			if score,_:=journeyScore(r);score!=1 || endResourceBonus(r)!=nil {
+				t.Fatal("tutorial received end bonus",score)
+			}
+		}
+	}
+}
+
+func TestHistoricalRankedScoresRemainUnchanged(t *testing.T) {
+	c:=testCatalog(t)
+	server:=&Server{catalog:c,dir:t.TempDir()}
+	id,err:=newSessionID()
+	if err!=nil { t.Fatal(err) }
+	r:=c.newRunWithMode(modeRanked,0)
+	r.Phase,r.Outcome,r.ScoreSubmitted="finished","Death",true
+	r.Gold,r.Face=100,10
+	r.record("Old road","Passed",2,"")
+	if err=server.save(id,r);err!=nil { t.Fatal(err) }
+	if err=server.saveScores([]HighScore{{ID:"historical",Ranked:true,RulesVersion:campaignRulesVersion,Score:2,Initials:"OLD"}});err!=nil { t.Fatal(err) }
+	loaded,err:=server.read(id)
+	if err!=nil || loaded.Mode!=modeRanked || loaded.Score!=2 || loaded.EndBonus!=nil {
+		t.Fatal("historical submitted journey was changed",loaded,err)
+	}
+	entries,err:=server.readScores()
+	if err!=nil || len(entries)!=1 || !entries[0].Ranked || entries[0].Score!=2 || entries[0].EndBonus!=nil {
+		t.Fatal("historical ranked score was changed",entries,err)
+	}
+	// The current rules version, including an in-progress pre-update journey,
+	// remains ranked; only the newly completed result gains the bonus.
+	loaded.Phase,loaded.ScoreSubmitted="travel",false
+	if err=server.save(id,loaded);err!=nil { t.Fatal(err) }
+	loaded,err=server.read(id)
+	if err!=nil || loaded.Mode!=modeRanked || loaded.Score!=2 || loaded.EndBonus!=nil {
+		t.Fatal("active ranked journey was changed",loaded,err)
+	}
+	loaded.Phase="finished"
+	server.refreshDerived(loaded)
+	if loaded.Score!=2+100/3+10/2 { t.Fatal("newly finished journey lacks bonus",loaded.Score) }
+	if err=server.submitScore(id,loaded,"NEW");err!=nil { t.Fatal(err) }
+	entries,err=server.readScores()
+	if err!=nil || len(entries)!=2 || !entries[0].Ranked || !entries[1].Ranked || entries[0].Score!=40 || entries[1].Score!=2 {
+		t.Fatal("mixed ranked leaderboard invalid",entries,err)
+	}
+}
+
+
+// A historical entry updated by the opt-in journal backfill is also shown
+// correctly if the corresponding previously submitted journey still exists.
+func TestRecoveredArchivedBonusShownOnReload(t *testing.T) {
+	c:=testCatalog(t)
+	server:=&Server{catalog:c,dir:t.TempDir()}
+	id,err:=newSessionID()
+	if err!=nil { t.Fatal(err) }
+	r:=c.newRunWithMode(modeRanked,0)
+	r.Revision,r.Phase,r.Outcome,r.ScoreSubmitted=8,"finished","Victory",true
+	r.Gold,r.Face=17,7
+	r.record("Last road","Victory",3,"")
+	if err=server.save(id,r);err!=nil { t.Fatal(err) }
+	bonus:=&EndResourceBonus{Gold:17,Face:7,GoldPoints:5,FacePoints:3}
+	if err=server.saveScores([]HighScore{{ID:scoreID(id,7),Ranked:true,RulesVersion:campaignRulesVersion,Score:11,EndBonus:bonus}});err!=nil { t.Fatal(err) }
+	loaded,err:=server.read(id)
+	if err!=nil || loaded.Score!=11 || loaded.EndBonus==nil || *loaded.EndBonus!=*bonus {
+		t.Fatal("matching archived bonus missing from saved result",loaded,err)
 	}
 }

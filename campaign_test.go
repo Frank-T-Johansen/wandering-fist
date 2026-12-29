@@ -180,7 +180,9 @@ func TestCutpurseSurrenderAtRoundLimit(t *testing.T) {
 			if err := c.endRound(s); err != nil { t.Fatal(err) }
 			score,entries := journeyScore(s)
 			r := s.LastFight.Summary
-			if r.Outcome != tc.outcome || r.TimeoutRule != tc.rule || score != tc.points ||
+			expectedScore:=tc.points
+			if tc.outcome=="Death" { expectedScore += tc.gold/3 + tc.face/2 }
+			if r.Outcome != tc.outcome || r.TimeoutRule != tc.rule || score != expectedScore ||
 				s.Gold != tc.gold || s.Vitality != tc.hp || s.Face != tc.face || len(entries)!=1 || entries[0].Outcome!=tc.outcome {
 				t.Fatalf("incorrect result: score %d, summary %+v, gold %d, HP %d, Face %d",score,r,s.Gold,s.Vitality,s.Face)
 			}
@@ -287,7 +289,7 @@ func TestDeathCanSubmitRankedScore(t *testing.T) {
 	var view map[string]interface{}
 	if json.Unmarshal(w.Body.Bytes(),&view)!=nil || view["outcome"]!="Death" { t.Fatal("death response") }
 	scores,err:=server.readScores()
-	if err!=nil || len(scores)!=1 || scores[0].Outcome!="Death" || scores[0].Score!=0 || !scores[0].Ranked { t.Fatal(scores,err) }
+	if err!=nil || len(scores)!=1 || scores[0].Outcome!="Death" || scores[0].Score!=12/3+3/2 || !scores[0].Ranked { t.Fatal(scores,err) }
 }
 
 func TestReputationEncounterAlternatives(t *testing.T) {

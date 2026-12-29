@@ -92,6 +92,16 @@ func (s *Server) read(id string) (*Run, error) {
 	}
 	s.catalog.restoreEncounterMessages(&run)
 	s.catalog.restoreCursedDiscoveries(&run)
+	// Optional audit-based backfill can update a previously submitted
+	// high score. Keep its still-saved result consistent with the archive.
+	if run.Phase=="finished" && run.ScoreSubmitted && run.EndBonus==nil && run.RulesVersion==campaignRulesVersion {
+		if scores,err:=s.readScores();err==nil {
+			key:=scoreID(id,run.Revision-1)
+			for _,entry:=range scores {
+				if entry.ID==key { run.EndBonus=entry.EndBonus;break }
+			}
+		}
+	}
 	// Recompute the capacity for existing v0.3.0 combats. Preserve the
 	// unresolved round's starting energy and plays so Undo remains exact.
 	if run.Combat != nil {
@@ -384,6 +394,9 @@ func (s *Server) handler() http.Handler {
 	uiArtworkIDs := []string{"face", "gold", "heart", "laurel", "journey"}
 	for face := 0; face <= 10; face++ {
 		uiArtworkIDs = append(uiArtworkIDs, fmt.Sprintf("face-%d", face))
+	}
+	for _, language := range []string{"en", "zh-cn", "ja", "ko", "es", "de", "it", "nb", "fr"} {
+		uiArtworkIDs = append(uiArtworkIDs, "language-"+language)
 	}
 	for _, id := range uiArtworkIDs {
 		name := "art/ui/" + id + ".webp"

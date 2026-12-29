@@ -53,11 +53,33 @@ func (c *Catalog) finalEquipment(run *Run) *ScoreEquipment {
 	return snapshot
 }
 
+// Store the exact ending resources and their awarded points with new
+// results so future scoring changes need not estimate historical values.
+type EndResourceBonus struct {
+	Gold int `json:"gold"`
+	Face int `json:"face"`
+	GoldPoints int `json:"goldPoints"`
+	FacePoints int `json:"facePoints"`
+}
+
+// Do not retroactively change already submitted journeys or those from
+// superseded ranking rules. An unfinished journey never receives this bonus.
+func endResourceBonus(run *Run) *EndResourceBonus {
+	if run.Phase != "finished" || run.Mode == modeTutorial || run.RulesVersion < 2 {
+		return nil
+	}
+	if run.EndBonus != nil { return run.EndBonus }
+	if run.ScoreSubmitted { return nil }
+	gold, face := max(0, run.Gold), max(0, run.Face)
+	return &EndResourceBonus{Gold:gold, Face:face, GoldPoints:gold/3, FacePoints:face/2}
+}
+
 type HighScore struct {
 	Ranked bool `json:"ranked"`
 	RulesVersion int `json:"rulesVersion,omitempty"`
 	Stats *JourneyStats `json:"stats,omitempty"`
 	Equipment *ScoreEquipment `json:"equipment,omitempty"`
+	EndBonus *EndResourceBonus `json:"endBonus,omitempty"`
 	ID string `json:"id"`
 	Initials string `json:"initials"`
 	Score int `json:"score"`
@@ -89,12 +111,14 @@ func journeyScore(run *Run) (int, []ScoredEntry) {
 		points += p
 		entries = append(entries, ScoredEntry{Name:entry.Name,Outcome:entry.Outcome,Points:p,Note:run.EntryNotes[i]})
 	}
+	if bonus := endResourceBonus(run); bonus != nil { points += bonus.GoldPoints + bonus.FacePoints }
 	return points, entries
 }
 
 func (s *Server) refreshDerived(run *Run) {
 	run.MaxVitality = s.catalog.gear(run).MaxVitality
 	run.Vitality = min(run.MaxVitality,run.Vitality)
+	run.EndBonus = endResourceBonus(run)
 	run.Score,_ = journeyScore(run)
 }
 
@@ -141,13 +165,14 @@ func (s *Server) submitScore(id string, run *Run, initials string) error {
 	if run.Phase!="finished" || run.ScoreSubmitted { return errors.New("Only one score may be submitted per completed journey.") }
 	if !validInitials(initials) { return errors.New("Enter exactly three letters A–Z.") }
 	score,journey:=journeyScore(run)
+	bonus:=endResourceBonus(run)
 	key:=scoreID(id,run.Revision)
 	scores,e:=s.readScores()
 	if e!=nil { return e }
 	for _,entry:=range scores {
-		if entry.ID==key { run.ScoreSubmitted=true;return nil }
+		if entry.ID==key { run.EndBonus=entry.EndBonus;run.ScoreSubmitted=true;return nil }
 	}
-	scores=append(scores,HighScore{Ranked:true,RulesVersion:campaignRulesVersion,Stats:&run.Stats,Equipment:s.catalog.finalEquipment(run),ID:key,Initials:strings.ToUpper(initials),Score:score,Outcome:run.Outcome,Date:time.Now().UTC().Format(time.RFC3339),Journey:journey})
+	scores=append(scores,HighScore{Ranked:true,RulesVersion:campaignRulesVersion,Stats:&run.Stats,Equipment:s.catalog.finalEquipment(run),EndBonus:bonus,ID:key,Initials:strings.ToUpper(initials),Score:score,Outcome:run.Outcome,Date:time.Now().UTC().Format(time.RFC3339),Journey:journey})
 	sort.SliceStable(scores,func(i,j int)bool{return scores[i].Score>scores[j].Score})
 	// Keep every existing legacy entry. Old scores never
 	// displace newly ranked journeys. Old files have Ranked=false.
@@ -158,6 +183,7 @@ func (s *Server) submitScore(id string, run *Run, initials string) error {
 	}
 	scores=kept
 	if e=s.saveScores(scores);e!=nil { return e }
+	run.EndBonus=bonus
 	run.ScoreSubmitted=true
 	return nil
 }

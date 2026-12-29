@@ -441,6 +441,13 @@ for group, ids in (("abilities", abilities), ("items", items),
 print(f"Validated {len(abilities) + len(items) + len(encounters) + 5} artwork files.")
 
 
+# Locale flags are small local images; no emoji font or external service.
+flag_ids = ("en", "zh-cn", "ja", "ko", "es", "de", "it", "nb", "fr")
+flag_assets = [(art_root / "ui" / f"language-{code}.webp").read_bytes() for code in flag_ids]
+assert all(asset[:4] == b"RIFF" and asset[8:12] == b"WEBP" for asset in flag_assets)
+assert len(set(flag_assets)) == len(flag_ids)
+print("Validated nine distinct language flags.")
+
 # The social card is JPEG for compatibility with link-preview clients.
 # Its full dimensions and embedded route are also checked by TestSocialPreview.
 from html.parser import HTMLParser

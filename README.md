@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.76
+# The Wandering Fist — browser prototype v0.4.77
 
 A free, open-source, single-player martial arts roguelike deckbuilder. Travel
 through a world of rival schools, wandering masters and unexpected encounters,
@@ -32,7 +32,9 @@ it does not replace your regular journey.
   Practice is low-risk, duels can leave lasting injuries, and lethal
   encounters can end your journey. Decisions affect your rewards and score.
 - **High scores:** completed ranked journeys can be submitted to the
-  leaderboard. Custom-seed practice runs and tutorial runs are unranked.
+  leaderboard. At the end of a regular journey, each 3 remaining gold and
+  each 2 remaining Face are worth 1 additional victory point. Custom-seed
+  practice runs and tutorial runs are unranked.
 
 The in-game **Rules** page explains the mechanics in detail. **My deck** and
 **Equipment** show your current collection; **About** provides searchable

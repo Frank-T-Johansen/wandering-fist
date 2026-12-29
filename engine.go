@@ -241,6 +241,7 @@ type Run struct {
 	MaxVitality int `json:"maxVitality"`
 	Score int `json:"score"`
 	ScoreSubmitted bool `json:"scoreSubmitted,omitempty"`
+	EndBonus *EndResourceBonus `json:"endBonus,omitempty"`
 	NextID        int          `json:"nextId"`
 	Deck          []Card       `json:"deck"`
 	Inventory []string `json:"inventory"`

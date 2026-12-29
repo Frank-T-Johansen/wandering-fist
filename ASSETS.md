@@ -13,6 +13,9 @@ The red 拳 browser-tab and bookmark icons reproduce the game's typographic
 seal. The character was rendered with Noto Serif CJK; no font software is
 distributed as part of these icon images.
 
+The small language selector flag icons are project-drawn representations of
+national flags, used as visual cues rather than limits on language or region.
+
 ## Public-domain dedication
 
 For the project's original artwork and music in `web/art/` and `web/music/`,

@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.77 — Language flags and final resource bonuses
+
+The language selector displays a flag and remains visible on mobile Home. Translated the legacy scores explanation. Ending gold (1 VP per 3) and Face (1 VP per 2) grant bonus points; existing ranked scores are retained. New scores record the ending resources.
+
 ## v0.4.76 — Unique cursed discoveries
 
 Each cursed item can be found only once per journey, even after selling it. Reward previews exclude discovered items.

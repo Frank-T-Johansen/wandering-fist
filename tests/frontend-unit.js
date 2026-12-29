@@ -1158,14 +1158,19 @@ async function testScoreAndVitalityUI(){
     c.items.boots.roundHeal=1;
     assert.match(t.itemCard(c.items.boots),/\+1 healing per combat round/);
     delete c.items.boots.roundHeal;
+    final.endBonus={gold:17,face:7,goldPoints:5,facePoints:3};
+    assert.match(t.finished(),/End-of-journey bonus.*Gold bonus: \+5 VP.*Face bonus: \+3 VP/);
+    delete final.endBonus;
+    assert.doesNotMatch(t.finished(),/End-of-journey bonus/);
     const entry={id:'testid',ranked:true,initials:'ABC',score:153,outcome:'Victory',date:'2026-12-23T12:00:00Z',
+        endBonus:{gold:8,face:2,goldPoints:2,facePoints:1},
         journey:[{name:'<script>bad</script>',outcome:'Victory',points:150}],
         equipment:{items:[
             {...boots,name:'Historical Boots',armor:[0,0,0,0,0,0,0,3,0],upgraded:true,equipped:true,renewing:true},
             {...boots,id:'other_boots',name:'<script>Spare Boots</script>',maxVitality:6,equipped:false,upgraded:false}
         ],totals:{maxVitality:20,maxEnergy:5,regenEnergy:3,handSize:6,travelHeal:1,roundHeal:0,
             armor:[0,0,0,0,0,0,0,3,0],renewingArmor:128,openingSynergy:128}}};
-    ctx.fetch=async (url,opts)=>{assert.equal(url,'/api/scores');return {ok:true,json:async()=>[entry,{...entry,id:'legacyid',ranked:false,initials:'OLD',equipment:undefined},{...entry,id:'emptygear',initials:'EMP',equipment:{items:[],totals:{maxVitality:20,maxEnergy:4,regenEnergy:3,handSize:6,travelHeal:0,roundHeal:0,armor:zero(),renewingArmor:0,openingSynergy:0}}}]};};
+    ctx.fetch=async (url,opts)=>{assert.equal(url,'/api/scores');return {ok:true,json:async()=>[entry,{...entry,id:'legacyid',ranked:false,initials:'OLD',equipment:undefined,endBonus:undefined},{...entry,id:'emptygear',initials:'EMP',equipment:{items:[],totals:{maxVitality:20,maxEnergy:4,regenEnergy:3,handSize:6,travelHeal:0,roundHeal:0,armor:zero(),renewingArmor:0,openingSynergy:0}}}]};};
     await t.openScores();
     assert.match(appElement.innerHTML,/ABC/);
     assert.match(appElement.innerHTML,/153/);
@@ -1175,6 +1180,7 @@ async function testScoreAndVitalityUI(){
     final.inventory=['boots'];final.refinedItems=['boots'];
     vm.runInContext("scoreSelection='testid';render();",ctx);
     const archived=appElement.innerHTML;
+    assert.match(archived,/End-of-journey bonus.*Gold bonus: \+2 VP.*Face bonus: \+1 VP/);
     assert.match(archived,/Final equipment/);
     assert.match(archived,/1\/5 slots equipped/);
     assert.match(archived,/Maximum vitality<\/small><strong>20/);

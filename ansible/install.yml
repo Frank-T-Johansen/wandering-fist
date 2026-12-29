@@ -165,6 +165,7 @@
         that:
           - wf_local_art.matched >= 335
           - wf_local_art.files | selectattr('path', 'search', '/ui/face-([0-9]|10)[.]webp$') | list | length == 11
+          - wf_local_art.files | selectattr('path', 'search', '/ui/language-(en|zh-cn|ja|ko|es|de|it|nb|fr)[.]webp$') | list | length == 9
         fail_msg: "The web/art directory is incomplete. Apply the artwork patch using git apply."
       run_once: true
 

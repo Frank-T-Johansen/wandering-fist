@@ -313,3 +313,14 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized stance-only encounters and exact two-choice reward descriptions passed.');
+
+for(const code of codes.slice(1)){
+    i18n.set(code);
+    for(const label of ['Journeys recorded under earlier scoring or security rules. These do not count toward the ranked list.','End-of-journey bonus','Gold bonus: +5 VP','Face bonus: +3 VP']){
+        assert.notEqual(t(label),label,code+' '+label);
+    }
+    assert.match(t('Gold bonus: +5 VP'),/5/,code);
+    assert.match(t('Face bonus: +3 VP'),/3/,code);
+}
+i18n.set('en');
+console.log('Localized legacy scores and final resource bonuses passed.');

@@ -1210,3 +1210,7 @@ The Go regression checks Jump and Duck: each costs 3 energy normally and 2 when 
 ## v0.4.75 — reputation portraits
 
 Frontend tests check all eleven Face values (0–10), distinct WebP artwork, the numeric score and accessible reputation label, mobile tap help and localized tutorial wording. The Go HTTP regression verifies that all eleven portraits are embedded and served as WebP from the artwork allowlist. No game rules or scoring change.
+
+## v0.4.76 — persistent cursed discoveries
+
+Go regressions exercise discovery, sale, save/reload, exhaustion without charging costs, the safe alternative, fresh journeys, and best-effort migration of old saves. Frontend regressions verify eligibility and preview filtering for owned and previously discovered cursed gear, with the About catalogue remaining complete.

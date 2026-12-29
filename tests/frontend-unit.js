@@ -1852,12 +1852,29 @@ function testGuidedCardCallout(){
     run.inventory=["curse"];
     assert(!t.roadAvailable(haunted,"a"));
     assert(t.roadAvailable(haunted,"b"));
-    assert.match(t.roadCard(haunted),/You already own every cursed item/);
+    assert.match(t.roadCard(haunted),/You have already found every cursed item/);
     run.equipped={boots:"curse"};
     assert.match(t.equipment(),/data-action="unequip"/);
     assert.match(t.equipment(),/Maximum vitality<\/small><strong>17<\/strong>/);
     const actual=vm.runInContext("damage([0,2,0,0,3,0,0,0,0],[0,1,0,0,3,0,0,0,0],[2,1,0,0,2,0,0,0,0]).join(',')",ctx);
     assert.equal(actual,"0,2,0,0,0,0,0,0,0");
+    // A sold curse is still discovered, including after a public-state reload.
+    run.inventory=[];run.equipped={};run.foundCursedItems=["curse"];
+    assert(!t.roadAvailable(haunted,"a"));
+    assert(t.roadAvailable(haunted,"b"));
+    assert.match(t.roadCard(haunted),/You have already found every cursed item/);
+    assert.equal(vm.runInContext("cursedCandidates().length",ctx),0);
+    const curse2={...curse,id:"curse2",name:"Ashen Gauntlets",slot:"gloves"};
+    t.set({...c,items:{curse,curse2},encounters:{haunted}},run);
+    assert(t.roadAvailable(haunted,"a"));
+    assert.equal(vm.runInContext("cursedCandidates().map(i=>i.id).join(',')",ctx),"curse2");
+    assert.equal(vm.runInContext("cursedCandidates(true).map(i=>i.id).sort().join(',')",ctx),"curse,curse2");
+    vm.runInContext("previewCurses()",ctx);
+    assert.match(dialogContent.innerHTML,/Ashen Gauntlets/);
+    assert.doesNotMatch(dialogContent.innerHTML,/Gravewind Boots/);
+    vm.runInContext("previewCurses(true)",ctx);
+    assert.match(dialogContent.innerHTML,/Ashen Gauntlets/);
+    assert.match(dialogContent.innerHTML,/Gravewind Boots/);
     console.log("Cursed reward pool, signed stats, removal and vulnerability projection passed.");
 }
 testScoreAndVitalityUI().then(testEncounterCompletion).then(testCatalogueRefresh).then(testTitleStartUI).then(testGuidedModeAndShopUI).then(testTooltipResetLifecycle).then(testReportedSoftlock).then(testGuidedCardCallout).then(()=>console.log('Offline frontend stance, gear, forced-road, pile, compact combat, encounter-completion and About/rules navigation checks passed.')).catch(e=>{console.error(e);process.exitCode=1;});

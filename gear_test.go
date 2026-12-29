@@ -335,7 +335,7 @@ func TestRoundHealingAndCombatAccounting(t *testing.T) {
 	if err:=c.mercy(s,"spare");err!=nil || s.Vitality!=11 { t.Fatal("mercy gave extra healing",err) }
 }
 
-// Cursed items are acquired only via the deterministic unowned event pool.
+// Cursed items are acquired only via the deterministic undiscovered event pool.
 // They are deliberately never auto-equipped, even into an empty slot.
 func TestCursedLootAndShopExclusion(t *testing.T) {
 	c := testCatalog(t)
@@ -370,6 +370,115 @@ func TestCursedLootAndShopExclusion(t *testing.T) {
 	s.Phase,s.Roads,s.Face="travel",[]string{roads[0]},10
 	if c.roadChoiceAllowed(s,roads[0],"a") || c.encounter(s,roads[0],"a")==nil || s.Face!=10 || s.Vitality!=20 { t.Fatal("exhausted curse pool should lock looting without costs") }
 	if err:=c.encounter(s,roads[0],"b"); err!=nil { t.Fatal("safe option unavailable",err) }
+}
+
+func TestCursedDiscoveryPersistsAfterSale(t *testing.T) {
+	c := testCatalog(t)
+	server := &Server{catalog: c, dir: t.TempDir()}
+	session, err := newSessionID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := c.newRun(42)
+	roads := []string{"plundered_grave", "forsaken_shrine", "forgotten_battlefield"}
+	all := c.cursedCandidates(s)
+	seen := map[string]bool{}
+	// Revisit synthetic encounter fixtures to exercise the entire pool.
+	for n := range all {
+		road := roads[n%len(roads)]
+		s.Phase, s.Roads, s.Face = "travel", []string{road}, 10
+		if !c.roadChoiceAllowed(s, road, "a") {
+			t.Fatal("undiscovered item should remain available", n)
+		}
+		if err := c.encounter(s, road, "a"); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.Inventory) != 1 {
+			t.Fatal("expected one new cursed item", s.Inventory)
+		}
+		id := s.Inventory[0]
+		if !c.Items[id].Cursed || seen[id] || !contains(s.FoundCursedItems, id) {
+			t.Fatal("duplicate or unrecorded discovery", id, s.FoundCursedItems)
+		}
+		seen[id] = true
+		s.Phase, s.Shop = "shop", &Shop{Profile: "town"}
+		if err := c.shop(s, Action{Choice: "sell", Item: id}); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.Inventory) != 0 || !contains(s.FoundCursedItems, id) || contains(c.cursedCandidates(s), id) {
+			t.Fatal("selling erased a discovery", id)
+		}
+		if err := c.shop(s, Action{Choice: "leave"}); err != nil {
+			t.Fatal(err)
+		}
+		// No rolling messages remain: the dedicated history must suffice.
+		s.Messages, s.EncounterMessages = nil, nil
+		if err := server.save(session, s); err != nil {
+			t.Fatal(err)
+		}
+		s, err = server.read(session)
+		if err != nil || s == nil {
+			t.Fatal("cannot reload save", err)
+		}
+		if len(s.FoundCursedItems) != n+1 || len(c.cursedCandidates(s)) != len(all)-n-1 {
+			t.Fatal("discovery pool changed after reload", s.FoundCursedItems)
+		}
+		view := publicRun(s, c).(map[string]interface{})
+		if !reflect.DeepEqual(view["foundCursedItems"], s.FoundCursedItems) {
+			t.Fatal("browser cannot see discovery history", view["foundCursedItems"])
+		}
+	}
+	for _, road := range roads {
+		s.Phase, s.Roads, s.Face = "travel", []string{road}, 10
+		vitality, gold, random := s.Vitality, s.Gold, s.RandomCounter
+		if c.roadChoiceAllowed(s, road, "a") || c.encounter(s, road, "a") == nil ||
+			s.Face != 10 || s.Vitality != vitality || s.Gold != gold || s.RandomCounter != random {
+			t.Fatal("exhausted pool must reject looting without costs", road)
+		}
+		if !c.roadChoiceAllowed(s, road, "b") {
+			t.Fatal("respectful option must remain available", road)
+		}
+	}
+	fresh := c.newRun(42)
+	if len(fresh.FoundCursedItems) != 0 || !reflect.DeepEqual(c.cursedCandidates(fresh), all) {
+		t.Fatal("new journey should reset discoveries")
+	}
+}
+
+func TestLegacyCursedDiscoveryRecovery(t *testing.T) {
+	c := testCatalog(t)
+	server := &Server{catalog: c, dir: t.TempDir()}
+	session, err := newSessionID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := c.newRun(42)
+	all := c.cursedCandidates(s)
+	s.Inventory = []string{all[0], "focus_wraps"}
+	s.Messages = []string{"Received " + c.Items[all[1]].Name + ".", "Sold " + c.Items[all[2]].Name + " for 10 gold.", "Received Focus Wraps."}
+	s.EncounterMessages = []string{"Equipped " + c.Items[all[3]].Name + "."}
+	if err := server.save(session, s); err != nil {
+		t.Fatal(err)
+	}
+	s, err = server.read(session)
+	if err != nil || s == nil {
+		t.Fatal("cannot reload legacy save", err)
+	}
+	if !reflect.DeepEqual(s.FoundCursedItems, all[:4]) || !reflect.DeepEqual(c.cursedCandidates(s), all[4:]) {
+		t.Fatal("legacy discoveries not recovered", s.FoundCursedItems)
+	}
+	c.restoreCursedDiscoveries(s)
+	if !reflect.DeepEqual(s.FoundCursedItems, all[:4]) {
+		t.Fatal("restoration duplicated discoveries", s.FoundCursedItems)
+	}
+	s.Messages, s.EncounterMessages = nil, nil
+	if err := server.save(session, s); err != nil {
+		t.Fatal(err)
+	}
+	s, err = server.read(session)
+	if err != nil || s == nil || !reflect.DeepEqual(s.FoundCursedItems, all[:4]) {
+		t.Fatal("recovered discovery history did not persist", err)
+	}
 }
 
 func TestCursedGearTradeoffsAndDamage(t *testing.T) {

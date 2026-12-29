@@ -285,7 +285,7 @@ console.log('Localized roadside equipment heading passed.');
 
 for(const code of codes.slice(1)){
     i18n.set(code);
-    for(const label of ['Equip cursed equipment','Cursed items are never equipped automatically, even if the slot is empty. Review their bonuses and penalties, then press Equip if you want to wear the item.','Select one owned item per slot. New non-cursed items fill empty slots automatically.']){
+    for(const label of ['Equip cursed equipment','Cursed items are never equipped automatically, even if the slot is empty. Review their bonuses and penalties, then press Equip if you want to wear the item.','Select one owned item per slot. New non-cursed items fill empty slots automatically.','You have already found every cursed item.','One previously undiscovered cursed item is awarded at random. Cursed gear must be equipped manually.','Each cursed item can be found only once per journey, even if you sell it.']){
         assert.notEqual(t(label),label,code+' '+label);
     }
 }

@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.76 — Unique cursed discoveries
+
+Each cursed item can be found only once per journey, even after selling it. Reward previews exclude discovered items.
+
 ## v0.4.75 — Reputation portraits
 
 Face now has a distinct ink-wash portrait for each value from 0 to 10, and the resource tooltip and tutorial clarify that Face measures honor and reputation.

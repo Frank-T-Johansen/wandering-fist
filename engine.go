@@ -244,6 +244,7 @@ type Run struct {
 	NextID        int          `json:"nextId"`
 	Deck          []Card       `json:"deck"`
 	Inventory []string `json:"inventory"`
+	FoundCursedItems []string `json:"foundCursedItems,omitempty"` // Per-journey history, independent of ownership.
 	Equipped map[string]string `json:"equipped"`
 	Roads         []string     `json:"roads"`
 	TravelPile    []string     `json:"travelPile"`
@@ -486,7 +487,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 		return fmt.Errorf("This option requires %d gold or less.", *e.BMaxGold)
 	}
 	if contains(splitEffects(fx),"cursed_item:1") && len(c.cursedCandidates(s)) == 0 {
-		return errors.New("You already own every cursed item.")
+		return errors.New("You have already found every cursed item.")
 	}
 	s.EncounterMessages = nil
 	s.adjustGold(-cost)

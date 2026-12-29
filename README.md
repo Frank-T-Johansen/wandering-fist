@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.75
+# The Wandering Fist — browser prototype v0.4.76
 
 A free, open-source, single-player martial arts roguelike deckbuilder. Travel
 through a world of rival schools, wandering masters and unexpected encounters,
@@ -26,7 +26,8 @@ it does not replace your regular journey.
   benefits.
 - **Build your deck:** learn, upgrade or forget techniques, and collect
   equipment that changes your armor, energy, vitality and other stats.
-  Cursed equipment offers powerful benefits with drawbacks.
+  Cursed equipment offers powerful benefits with drawbacks, and each piece
+  can be found only once per journey.
 - **Choices and consequences:** balance vitality, gold and Face (reputation).
   Practice is low-risk, duels can leave lasting injuries, and lethal
   encounters can end your journey. Decisions affect your rewards and score.

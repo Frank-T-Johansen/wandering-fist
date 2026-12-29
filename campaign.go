@@ -251,6 +251,8 @@ func removeString(xs []string,x string) []string {
 	return xs
 }
 func (c *Catalog) removeItem(s *Run,i Item) {
+	// Preserve discoveries even when an old save's gear is sold or exchanged.
+	if i.Cursed { s.rememberCursedItem(i.ID) }
 	s.Inventory=removeString(s.Inventory,i.ID)
 	s.RefinedItems=removeString(s.RefinedItems,i.ID)
 	if s.Equipped[i.Slot]==i.ID { delete(s.Equipped,i.Slot) }

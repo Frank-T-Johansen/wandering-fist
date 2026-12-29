@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 const baseMaxEnergy = 4
@@ -147,7 +148,10 @@ func (c *Catalog) acquire(s *Run, id string) {
 		s.Equipped[i.Slot] = id
 		s.msg("Equipped " + i.Name + ".")
 	}
-	if i.Cursed { s.msg("Cursed equipment must be equipped manually.") }
+	if i.Cursed {
+		s.rememberCursedItem(id)
+		s.msg("Cursed equipment must be equipped manually.")
+	}
 }
 
 func (c *Catalog) equip(s *Run, id string) error {
@@ -177,10 +181,47 @@ func (c *Catalog) unequip(s *Run, id string) error {
 	return nil
 }
 
+// Once discovered, a cursed item is unique for the entire journey, even
+// after it leaves the inventory. Keep an ordered, deduplicated save field.
+func (s *Run) rememberCursedItem(id string) {
+	if !contains(s.FoundCursedItems, id) {
+		s.FoundCursedItems = append(s.FoundCursedItems, id)
+	}
+}
+
+// Recover old saves from evidence still available in the save. Rolling
+// messages are bounded, so a long-ago sale may no longer be recoverable.
+func (c *Catalog) restoreCursedDiscoveries(s *Run) {
+	for _, id := range c.ItemOrder {
+		i := c.Items[id]
+		if !i.Cursed || contains(s.FoundCursedItems, id) {
+			continue
+		}
+		if contains(s.Inventory, id) {
+			s.rememberCursedItem(id)
+			continue
+		}
+		for _, history := range [][]string{s.Messages, s.EncounterMessages} {
+			for _, message := range history {
+				if message == "Received "+i.Name+"." ||
+					message == "Equipped "+i.Name+"." ||
+					message == "Unequipped "+i.Name+"." ||
+					message == "Exchanged "+i.Name+" for a technique upgrade." ||
+					(strings.HasPrefix(message, "Sold "+i.Name+" for ") && strings.HasSuffix(message, " gold.")) {
+					s.rememberCursedItem(id)
+					break
+				}
+			}
+		}
+	}
+}
+
 func (c *Catalog) cursedCandidates(s *Run) []string {
 	ids := []string{}
 	for _, id := range c.ItemOrder {
-		if c.Items[id].Cursed && !contains(s.Inventory,id) { ids = append(ids,id) }
+		if c.Items[id].Cursed && !contains(s.Inventory,id) && !contains(s.FoundCursedItems,id) {
+			ids = append(ids,id)
+		}
 	}
 	return ids
 }

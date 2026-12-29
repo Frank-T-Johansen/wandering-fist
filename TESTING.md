@@ -1242,3 +1242,18 @@ The music regression checks the new travel MP3 content hash with the existing fi
 ## v0.4.81 — Ansible fact compatibility
 
 Offline deployment tests verify namespaced facts without top-level injection, package-manager selection, systemd validation, optional IPv6 and SELinux facts, and production/test isolation.
+
+
+## v0.4.82 — Soundtrack transitions and shop theme
+
+- Music controller regression tests cover all seven content hashes and scene
+  choices, four-second overlapping ramps after download, early exit from a
+  shop during a fade (including the fallback without cancelAndHoldAtTime),
+  manual-off silencing every outgoing source, and retaining the prior theme
+  on a failed download. Purchases and reference views do not restart music.
+- Go HTTP tests cover the seventh allowlisted MP3; deployment checks require
+  all seven files in the separate content-addressed music bundle.
+- The new title and market loops use original music; title wind reuses the
+  three approved natural wind recordings with independent slower envelopes.
+  Validate decoded duration, peak and loop continuity before packaging.
+- No gameplay, high-score or saved-journey changes.

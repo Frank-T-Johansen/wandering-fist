@@ -9,17 +9,17 @@ continuation files.
 
 | File in `web/music/` | Scene | Prepared loop |
 | --- | --- | ---: |
-| `title.mp3` | The distant monastery — quiet title screen | 59.2 s |
+| `title.mp3` | The distant monastery — quiet title screen with independently swelling natural wind | 118.4 s |
 | `travel.mp3` | Misty Road — original melody with three independently varying wind textures | 142.4 s |
+| `shop.mp3` | Market Day — warm, lightly rhythmic acoustic market theme | 70.8 s |
 | `practice.mp3` | Friendly training — measured, light and playful | 71.2 s |
 | `duel.mp3` | A serious contest — controlled rhythmic tension | 71.2 s |
 | `lethal.mp3` | Lethal Duel — the approved second version, sudden breaks and forceful drums | 71.2 s |
 | `master.mp3` | Final challenge — solemn and commanding | 71.2 s |
 
 Audio preparation: preserve the source performances, remove the extended
-near-silent title tail while retaining its natural decay, reuse the gentler
-approved wind atmosphere in the title, and overlap 0.8 seconds of existing
-tail/head audio to smooth the loop seam. Encode stereo 48 kHz MP3 at 112 kb/s.
+near-silent title tail while retaining its natural decay, overlap 0.8 seconds of existing tail/head audio for the original performances
+and 1.2 seconds for the new shop theme to smooth loop seams. Encode stereo 48 kHz MP3 at 112 kb/s.
 The travel remix replaces its previous added wind with three independently
 generated 50-second Sound ambience recordings: grass, leaves, and treetops.
 Each texture is gently levelled, extended with four-second overlapping
@@ -30,8 +30,16 @@ performance, forming a 142.4-second circular mix without clipping. Both the
 source recordings and the intermediate layers remain outside the deployed
 game; the browser still loads only a single travel MP3.
 
-The web player provides a separate short crossfade between themes and a local
-volume control. The other five themes and gameplay rules are unchanged.
+The title remix reuses those three wind recordings with new independent,
+slower swell envelopes (7–15, 9–19 and 12–24 seconds) and gentler levels,
+mixed beneath two repeats of the clean original title performance. The old
+added title wind is removed, not layered under the new material. Market Day
+is a new original Sound-generated instrumental, level-matched to the travel
+music. Shops have their own theme; entering or leaving a shop switches scene.
+
+The web player overlaps outgoing and incoming themes for four seconds after
+the next theme is decoded, with a local volume control. The original travel,
+practice, duel, lethal and master MP3s and gameplay rules are unchanged.
 
 The code's GPL-3.0 license remains unchanged. The original soundtrack assets
 are included in the CC0 1.0 dedication to the extent of rights held by the

@@ -2,11 +2,10 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const dir=path.join(__dirname,'../web'),script=fs.readFileSync(path.join(dir,'music.js'),'utf8');
 const html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),app=fs.readFileSync(path.join(dir,'app.js'),'utf8');
-for(const name of ['title','travel','practice','duel','lethal','master']){
+for(const name of ['title','travel','shop','practice','duel','lethal','master']){
     const bytes=fs.readFileSync(path.join(dir,'music',name+'.mp3'));
-    // Travel has a longer ambience cycle; retain the original size budget
-    // for all other tracks and a separate 2.1 MB cap for the new travel mix.
-    assert.ok(bytes.length>10000&&bytes.length<(name==='travel'?2100000:1500000),name);
+    // The title and travel have longer, independently varying ambience loops.
+    assert.ok(bytes.length>10000&&bytes.length<(['title','travel'].includes(name)?2100000:1500000),name);
     assert.ok(bytes.toString('ascii',0,3)==='ID3'||bytes[0]===255&&(bytes[1]&224)===224);
     const digest=crypto.createHash('sha256').update(bytes).digest('hex');
     assert.ok(script.includes('/music/'+name+'.mp3?v='+digest),name);
@@ -31,9 +30,10 @@ function harness(prefs={},opts={}){
         report(screen,user='active'){this.screenState=screen;this.userState=user;this.change();}
     }
     class Param{
-        value=1;
-        setValueAtTime(v){this.value=v;}
-        linearRampToValueAtTime(v){this.target=v;}
+        value=1; events=[];
+        constructor(){if(opts.noHold)this.cancelAndHoldAtTime=undefined;}
+        setValueAtTime(v,t){this.value=v;this.events.push({type:'set',v,t});}
+        linearRampToValueAtTime(v,t){this.target=v;this.events.push({type:'ramp',v,t});}
         cancelAndHoldAtTime(){}
         cancelScheduledValues(){}
         setTargetAtTime(v){this.value=v;}
@@ -62,7 +62,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     const {m,state,prefs}=harness();
     assert.equal(m.info().enabled,false);assert.equal(m.info().volume,35);
     assert.equal(m.sceneFor('home',fight('lethal'),{}),'title');
-    for(const phase of ['travel','reward','shop','mercy','aftermath','finished'])assert.equal(m.sceneFor('game',{phase},{}),'travel');
+    for(const phase of ['travel','reward','mercy','aftermath','finished'])assert.equal(m.sceneFor('game',{phase},{}),'travel');
+    assert.equal(m.sceneFor('game',{phase:'shop'},{}),'shop');
     assert.equal(m.sceneFor('game',fight('practice'),{}),'practice');
     assert.equal(m.sceneFor('game',fight('duel'),{}),'duel');
     assert.equal(m.sceneFor('game',fight('lethal'),{}),'lethal');
@@ -90,6 +91,43 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     await m.setScene('game',road,{});assert.equal(state.requests.length,6);
     await m.toggle();assert.equal(state.starts.at(-1).name,'travel');assert.equal(state.requests.length,7); // older entries were evicted
     assert.equal(m.info().enabled,true);
+
+    // Real four-second overlap: stay on the old scene until the new buffer
+    // is ready; the gain ramps must share the same deadline.
+    const cross=harness({}, {noHold:true});
+    await cross.m.setScene('game',road,{});await cross.m.toggle();
+    const c=cross.state,clock=c.contexts[0],shop={phase:'shop'};
+    clock.currentTime=12;c.delayed.set('shop',null);
+    const shopping=cross.m.setScene('game',shop,{});await tick();
+    assert.equal(cross.m.info().playing,'travel');assert.equal(c.stops.length,0);
+    clock.currentTime=13;c.delayed.get('shop')();await shopping;
+    const roadGain=c.gains[2].gain,shopGain=c.gains[3].gain;
+    assert.equal(cross.m.info().playing,'shop');
+    assert.deepEqual(roadGain.events.slice(-2),[{type:'set',v:1,t:13},{type:'ramp',v:0,t:17}]);
+    assert.deepEqual(shopGain.events.at(-1),{type:'ramp',v:1,t:17});
+    assert.equal(c.stops[0].t,17.02);
+    await cross.m.setScene('game',{...shop,gold:12},{});
+    await cross.m.setScene('gear',shop,{});
+    await cross.m.setScene('game',shop,{});
+    assert.equal(c.starts.length,2); // purchases and reference views do not restart it
+    // Leaving early must hold the interrupted fade at its true current level.
+    clock.currentTime=15;await cross.m.setScene('game',road,{});
+    assert.deepEqual(shopGain.events.slice(-2),[{type:'set',v:.5,t:15},{type:'ramp',v:0,t:19}]);
+    assert.deepEqual(c.gains[4].gain.events.at(-1),{type:'ramp',v:1,t:19});
+    assert.deepEqual(c.requests,['travel','shop']); // cached travel buffer
+    // Disable even while multiple previous sources are still fading.
+    clock.currentTime=16;await cross.m.toggle();
+    const offStops=c.stops.slice(-3);
+    assert.deepEqual(offStops.map(s=>s.name),['travel','shop','travel']);
+    assert.ok(offStops.every(s=>Math.abs(s.t-16.2)<1e-9));
+    assert.ok(c.gains.slice(2).every(g=>g.gain.events.at(-1).v===0));
+
+    // A failed incoming theme must leave existing music intact.
+    const recover=harness();await recover.m.toggle();
+    recover.state.fail.add('shop');await recover.m.setScene('game',shop,{});
+    assert.equal(recover.m.info().failed,true);assert.equal(recover.m.info().playing,'title');
+    assert.equal(recover.state.stops.length,0);
+    await recover.m.setScene('game',road,{});assert.equal(recover.m.info().playing,'travel');
 
     // Saved On preference must still wait for a user gesture after reload.
     const reload=harness({'wandering-fist-music':'on','wandering-fist-music-volume':'42'});
@@ -239,5 +277,5 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
     assert.equal(failure.state.starts[0].name,'travel');assert.equal(failure.m.info().failed,false);
     const blocked=harness({}, {blockStorage:true});await blocked.m.toggle();blocked.m.setVolume(25);assert.equal(blocked.m.info().volume,25);
     const unsupported=harness({}, {unsupported:true});assert.equal(unsupported.m.info().available,false);await unsupported.m.activate();assert.equal(unsupported.state.requests.length,0);
-    console.log('Six soundtrack hashes, lazy opt-in, gestures, scene selection, crossfades, no round resets, preference, race and failure isolation passed.');
+    console.log('Seven soundtrack hashes, lazy opt-in, gestures, scene selection, crossfades, no round resets, preference, race and failure isolation passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

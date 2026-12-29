@@ -3,8 +3,9 @@
 // controller is intentionally isolated from gameplay and score submission.
 const WF_MUSIC=(()=>{
   const tracks=Object.freeze({
-    title:'/music/title.mp3?v=6e033c2ce8a7cb05bfafd8e40bb782bc049a905192a485c388ebc5c091a68dea',
+    title:'/music/title.mp3?v=ec3752e8daf22dcce6abe912ef2eafaef86cd85c5851b715f1549ce4d1868290',
     travel:'/music/travel.mp3?v=62e1e49f93e5cdb15243a45d22468ca7b7e1c704212b3008a42311b681a14104',
+    shop:'/music/shop.mp3?v=6d97998d1c8974db1ab322a408d97d3159ad8671fb7e651319fafcab0fab71ab',
     practice:'/music/practice.mp3?v=31dc94d3deaaf2dbf7074d970a63f3d5605994e2b599172bb6d4f2078ba219f1',
     duel:'/music/duel.mp3?v=4ffef6a2d352e3037d835d5b226677109d43d13a827c6ea9ed29220cafa64ade',
     lethal:'/music/lethal.mp3?v=169a7a29d39593886c7e88b2ece958df5d67dcaa76f6488189aa93b272f1a401',
@@ -18,6 +19,10 @@ const WF_MUSIC=(()=>{
   const savedVolume=storageGet(levelKey);
   let volume=savedVolume===null||!Number.isFinite(Number(savedVolume))?35:Math.max(0,Math.min(100,Number(savedVolume)));
   let context=null,master=null,gate=null,desired='title',current=null,generation=0,pending=null,failed=null;
+  const crossfadeSeconds=4,startFadeSeconds=.8,offFadeSeconds=.18;
+  // Track the outgoing sources as well as the current one. Turning music
+  // off during a transition must silence every still-audible source.
+  const voices=new Set();
   // Browser visibility, focus and lifecycle signals are best effort. Explicit
   // lock detection is optional and only requests permission on its own button.
   const doc=globalThis.document,IdleDetectorClass=globalThis.IdleDetector;
@@ -128,6 +133,7 @@ const WF_MUSIC=(()=>{
     if(view==='home')return 'title';
     // Reference views retain the last primary scene, including during a fight.
     if(view!=='game')return null;
+    if(state?.phase==='shop')return 'shop';
     if(state?.phase!=='combat'||!state.combat)return 'travel';
     const encounter=catalog?.encounters?.[state.combat.encounter||state.encounter];
     if(state.chapter===4||encounter?.chapter==='final')return 'master';
@@ -154,22 +160,40 @@ const WF_MUSIC=(()=>{
     }
     return loading.get(name);
   }
-  function fadeOut(old,seconds=.8){
-    if(!old||!context)return;
-    const t=context.currentTime,p=old.gain.gain;
+  function ramp(voice,to,seconds,t){
+    // Calculate the actual instantaneous gain from our own automation.
+    // AudioParam.value is not consistently the current ramp value on browsers
+    // without cancelAndHoldAtTime (notably older mobile browsers).
+    const r=voice.ramp;
+    const from=r.end<=t?r.to:r.start>=t?r.from:
+      r.from+(r.to-r.from)*(t-r.start)/(r.end-r.start);
+    const p=voice.gain.gain;
+    if(typeof p.cancelAndHoldAtTime==='function')p.cancelAndHoldAtTime(t);
+    else p.cancelScheduledValues(t);
+    p.setValueAtTime(from,t);p.linearRampToValueAtTime(to,t+seconds);
+    voice.ramp={from,to,start:t,end:t+seconds};
+  }
+  function stopNow(voice){
+    voices.delete(voice);
+    try{voice.source.stop();}catch{/* Already stopped. */}
+  }
+  function fadeOut(voice,seconds,t){
+    if(!voice)return;
+    const stopAt=t+seconds+.02;
+    // Never extend an older fade after another rapid scene change.
+    if(voice.stopAt!==null&&voice.stopAt<=stopAt)return;
     try{
-      if(typeof p.cancelAndHoldAtTime==='function')p.cancelAndHoldAtTime(t);
-      else{const value=p.value;p.cancelScheduledValues(t);p.setValueAtTime(value,t);}
-      p.linearRampToValueAtTime(0,t+seconds);
-      old.source.stop(t+seconds+.02);
-    }catch{try{old.source.stop();}catch{/* Already stopped. */}}
+      ramp(voice,0,seconds,t);
+      voice.source.stop(stopAt);voice.stopAt=stopAt;
+    }catch{stopNow(voice);}
   }
   function stop(){
-    generation++;pending=null;
-    const old=current;current=null;
-    if(old&&(blocked()||context?.state!=='running')){
-      try{old.source.stop();}catch{/* Already stopped. */}
-    }else fadeOut(old,.18);
+    generation++;pending=null;current=null;
+    const immediate=blocked()||context?.state!=='running';
+    for(const voice of voices){
+      if(immediate)stopNow(voice);
+      else fadeOut(voice,offFadeSeconds,context.currentTime);
+    }
   }
   async function update(){
     if(!enabled||blocked()||!context||context.state!=='running'||current?.name===desired||pending?.name===desired||failed===desired)return;
@@ -181,13 +205,20 @@ const WF_MUSIC=(()=>{
       const source=context.createBufferSource(),gain=context.createGain();
       source.buffer=buffer;source.loop=true;source.connect(gain);gain.connect(master);
       const t=context.currentTime;
-      gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(1,t+.8);
-      source.onended=()=>{source.disconnect();gain.disconnect();};
-      source.start(t);
-      const old=current;current={name,source,gain};fadeOut(old);
+      const old=current;
+      const voice={name,source,gain,ramp:{from:0,to:0,start:t,end:t},stopAt:null};
+      gain.gain.setValueAtTime(0,t);
+      ramp(voice,1,old?crossfadeSeconds:startFadeSeconds,t);
+      source.onended=()=>{voices.delete(voice);source.disconnect();gain.disconnect();};
+      source.start(t);voices.add(voice);current=voice;
+      // Wait until the new track is decoded and started before fading the old.
+      // Both ramps overlap for four seconds. Older outgoing voices keep their
+      // existing (earlier) deadlines if the scene changes again.
+      fadeOut(old,crossfadeSeconds,t);
     }catch{
       if(generation===token){
-        failed=name;const old=current;current=null;fadeOut(old,.2);onChange();
+        // Keep the previous scene audible if the new download fails.
+        failed=name;onChange();
       }
     }finally{if(pending?.token===token)pending=null;}
   }

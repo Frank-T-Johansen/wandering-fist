@@ -1076,7 +1076,20 @@ async function testScoreAndVitalityUI(){
     t.stats();
     assert.match(statsElement.innerHTML,/title="Vitality\/Health"/);
     assert.match(statsElement.innerHTML,/24\/26/);
-    assert.match(statsElement.innerHTML,/title="Face \(honor\)"/);
+    assert.match(statsElement.innerHTML,/title="Face \/ Honor \/ Reputation"/);
+    const portraits=new Set();
+    for(let face=0;face<=10;face++){
+        t.set(c,{...final,face});
+        t.stats();
+        assert.ok(statsElement.innerHTML.includes('aria-label="Face / Honor / Reputation: '+face+'/10"'));
+        assert.ok(statsElement.innerHTML.includes('src="/art/ui/face-'+face+'.webp" alt=""><strong>'+face+'/10</strong>'));
+        const image=fs.readFileSync(path.join(__dirname,'../web/art/ui/face-'+face+'.webp'));
+        assert.equal(image.toString('ascii',8,12),'WEBP');
+        portraits.add(require('node:crypto').createHash('sha256').update(image).digest('hex'));
+    }
+    assert.equal(portraits.size,11,'each Face value has distinct artwork');
+    t.set(c,final);
+    t.stats();
     assert.match(statsElement.innerHTML,/title="Gold"/);
     assert.match(statsElement.innerHTML,/<button[^>]*class="stat stat-nav" data-view="deck"[^>]*title="Open my deck"/);
     assert.match(statsElement.innerHTML,/title="Victory points"/);

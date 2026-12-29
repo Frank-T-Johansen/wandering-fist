@@ -74,11 +74,16 @@ const regressions=[
   'Choose your road, build your repertoire and defeat the final master.',
   'Select initials to read the full journey.',
   'Roadside shop',
-  'The Wandering Fist'
+  'The Wandering Fist',
+  'Face / Honor / Reputation',
+  'The heart is vitality, the coin is gold and the portrait shows your reputation (Face or honor). Gold buys lessons and equipment; reputation unlocks choices and can attract challenges. The laurels show victory points. Chapter and progress show how far you have travelled.',
+  'Your reputation (Face) or wealth can force a challenge. Only marked encounters are available; some offer a noncombat way out if you meet the requirements.',
+  'Return the purse to gain Face (honor and reputation) instead of gold. Face can unlock choices or attract challenges.'
 ];
 for(const code of codes.slice(1)){
     i18n.set(code);
     for(const phrase of regressions)assert.notEqual(t(phrase),phrase,code+': '+phrase);
+    assert.ok(t('Face / Honor / Reputation: 3/10').includes(t('Face / Honor / Reputation')),code+' reputation aria-label');
     assert.doesNotMatch(t(regressions[0]),/Breathing Vest|energy regeneration|wear-out| armor/);
     assert.doesNotMatch(t(regressions[1]),/boatman's step/);
     assert.doesNotMatch(t(regressions[3]),/Footwork|Kicks & knees|Sweeps/);

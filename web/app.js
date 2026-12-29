@@ -16,7 +16,7 @@ function setupLanguage(){
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.74','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.75','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -395,6 +395,10 @@ function heading(kicker,title,sub=''){return `<div class="heading"><div><div cla
 function timeline(){let n=journeyProgress(),total=journeyTotal();return `<div class="timeline" aria-label="Journey progress ${n} of ${total}">${Array.from({length:total},(_,i)=>`<span class="${i<n?'done':i===n?'current':''}" title="Encounter ${i+1}"></span>`).join('')}</div>`;}
 function maxHP(){return state?.maxVitality||20;}
 function statIcon(id,label,value,cls=''){return `<div class="stat illustrated-stat ${cls}" role="img" title="${esc(label)}" aria-label="${esc(label)}: ${esc(value)}"><img class="stat-icon" src="/art/ui/${id}.webp" alt=""><strong>${esc(value)}</strong></div>`;}
+function faceIcon(face){
+  const level=Math.max(0,Math.min(10,Math.trunc(Number(face)||0)));
+  return statIcon('face-'+level,'Face / Honor / Reputation',`${level}/10`);
+}
 function pointMark(value,label='Victory points'){return `<span class="point-mark" role="img" title="${esc(label)}: ${esc(value)}" aria-label="${esc(value)} victory points"><img src="/art/ui/laurel.webp" alt=""><strong>${esc(value)}</strong></span>`;}
 const fightTypes={practice:['🤝','Practice','Practice: recover at least your starting vitality after the bout. Knockout is not fatal.'],duel:['⚔︎','Duel','Duel: injuries carry forward, but knockout is survivable. At the round limit, the greater proportion of damage wins.'],lethal:['☠︎','Lethal','Lethal: zero vitality ends your journey. Usually you must knock out your opponent to win; some opponents surrender if you lead at the round limit.']};
 function fightBadge(kind,e=null){const t=fightTypes[kind]||fightTypes.duel;
@@ -408,7 +412,7 @@ function objectiveText(e,reference=false){
   return name?name+' · '+(e.aPoints<3?'+1 victory point':'+1 Face'):'';
 }
 function scoreIcon(value){return `<div class="stat score-stat" role="img" title="Victory points" aria-label="${esc(value)} victory points"><span class="laurel-score"><img src="/art/ui/laurel.webp" alt=""><strong>${esc(value)}</strong></span></div>`;}
-function stats(){if(view==='home'||!state){$('#stats').innerHTML='';return;}const chap=['','Wanderer','Disciple','Adept','Final challenge'][state.chapter];$('#stats').innerHTML=statIcon('heart','Vitality/Health',`${state.vitality}/${maxHP()}`,'hp')+statIcon('gold','Gold',state.gold,'gold')+statIcon('face','Face (honor)',`${state.face}/10`)+scoreIcon(state.score||0)+`<button type="button" class="stat stat-nav" data-view="deck" title="Open my deck" aria-label="Open my deck"><small>Deck</small><strong>${state.deck.length}</strong></button>`+[[state.mode==='tutorial'?'Lesson':'Chapter',state.mode==='tutorial'?`${Math.min(state.step+1,journeyTotal())}/${journeyTotal()}`:`${state.chapter===4?'Final':state.chapter+' · '+chap}`,state.mode==='tutorial'?'This shows your current tutorial lesson.':'This shows which chapter of the story you are in now.','chapter-stat'],['Progress',`${state.mode==='tutorial'?journeyProgress():currentEncounter()}/${journeyTotal()}`,state.mode==='tutorial'?'Completed lessons; advances when you continue.':'Current encounter out of the total; advances when you continue.','progress-stat']].map(([l,v,tip,cls])=>`<div class="stat ${cls}" title="${esc(tip)}"><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`).join('');}
+function stats(){if(view==='home'||!state){$('#stats').innerHTML='';return;}const chap=['','Wanderer','Disciple','Adept','Final challenge'][state.chapter];$('#stats').innerHTML=statIcon('heart','Vitality/Health',`${state.vitality}/${maxHP()}`,'hp')+statIcon('gold','Gold',state.gold,'gold')+faceIcon(state.face)+scoreIcon(state.score||0)+`<button type="button" class="stat stat-nav" data-view="deck" title="Open my deck" aria-label="Open my deck"><small>Deck</small><strong>${state.deck.length}</strong></button>`+[[state.mode==='tutorial'?'Lesson':'Chapter',state.mode==='tutorial'?`${Math.min(state.step+1,journeyTotal())}/${journeyTotal()}`:`${state.chapter===4?'Final':state.chapter+' · '+chap}`,state.mode==='tutorial'?'This shows your current tutorial lesson.':'This shows which chapter of the story you are in now.','chapter-stat'],['Progress',`${state.mode==='tutorial'?journeyProgress():currentEncounter()}/${journeyTotal()}`,state.mode==='tutorial'?'Completed lessons; advances when you continue.':'Current encounter out of the total; advances when you continue.','progress-stat']].map(([l,v,tip,cls])=>`<div class="stat ${cls}" title="${esc(tip)}"><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`).join('');}
 
 function learnSummary(rarity,n,stances=false){
   const noun=stances?'stances':'techniques';
@@ -942,7 +946,7 @@ const tutorialSteps=[
   {id:'welcome',when:()=>tutorialGame('travel'),target:'#app .heading',
     title:'Begin your journey',text:'Your journey has begun. Start with a basic deck and build your martial arts repertoire by travelling. Your progress is saved automatically in this browser.'},
   {id:'resources',when:()=>view==='game'&&!!state&&state.phase!=='finished',target:'#stats',
-    title:'Your resources',text:'The heart is vitality, the coin is gold and the face is honor. Gold buys lessons and equipment; honor unlocks choices and can attract challenges. The laurels show victory points. Chapter and progress show how far you have travelled.'},
+    title:'Your resources',text:'The heart is vitality, the coin is gold and the portrait shows your reputation (Face or honor). Gold buys lessons and equipment; reputation unlocks choices and can attract challenges. The laurels show victory points. Chapter and progress show how far you have travelled.'},
   {id:'roads',when:()=>tutorialGame('travel'),target:'#app .roads .road h3',
     title:'Choose your road',text:'Usually three encounters are offered. Read the options, their costs, rewards, consequences of a loss or draw and victory points before choosing. Unchosen encounters may return later.'},
   {id:'fight-practice',when:()=>tutorialGame('travel')||tutorialGame('combat'),target:'#app [data-fight-kind="practice"]',
@@ -952,7 +956,7 @@ const tutorialSteps=[
   {id:'fight-lethal',when:()=>tutorialGame('travel')||tutorialGame('combat'),target:'#app [data-fight-kind="lethal"]',
     title:'Lethal fights',text:'Lethal: zero vitality ends your journey. Usually you must knock out your opponent to win; some opponents surrender if you lead at the round limit.'},
   {id:'forced',when:()=>tutorialGame('travel'),target:'#app .roads .forced-mark',
-    title:'Forced challenge',text:'Your honor or wealth can force a challenge. Only marked encounters are available; some offer a noncombat way out if you meet the requirements.'},
+    title:'Forced challenge',text:'Your reputation (Face) or wealth can force a challenge. Only marked encounters are available; some offer a noncombat way out if you meet the requirements.'},
   {id:'enemy',when:()=>tutorialGame('combat'),target:'#app .combat-layout .fighter:nth-child(2)',
     title:'Read your opponent',text:'The opponent has already planned this round. Red attack numbers threaten the corresponding squares on your own grid. Blue defense protects only its own square. Damage is resolved simultaneously when you end the round.'},
   {id:'card',when:()=>tutorialGame('combat'),target:'#app .hand .combat-card',

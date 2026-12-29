@@ -380,7 +380,11 @@ func (s *Server) handler() http.Handler {
 			artRoutes[path] = query
 		}
 	}
-	for _, id := range []string{"face", "gold", "heart", "laurel", "journey"} {
+	uiArtworkIDs := []string{"face", "gold", "heart", "laurel", "journey"}
+	for face := 0; face <= 10; face++ {
+		uiArtworkIDs = append(uiArtworkIDs, fmt.Sprintf("face-%d", face))
+	}
+	for _, id := range uiArtworkIDs {
 		name := "art/ui/" + id + ".webp"
 		if data, err := assets.ReadFile("web/" + name); err == nil {
 			artRoutes["/"+name] = fmt.Sprintf("v=%x", sha256.Sum256(data))

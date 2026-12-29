@@ -1205,3 +1205,8 @@ Tests cover cookie deletion with a retained per-tab tutorial selection, fallback
 ## v0.4.74 — movement upgrade
 
 The Go regression checks Jump and Duck: each costs 3 energy normally and 2 when upgraded, preserves its attack, defense and synergy grids, and still applies a matching affinity discount.
+
+
+## v0.4.75 — reputation portraits
+
+Frontend tests check all eleven Face values (0–10), distinct WebP artwork, the numeric score and accessible reputation label, mobile tap help and localized tutorial wording. The Go HTTP regression verifies that all eleven portraits are embedded and served as WebP from the artwork allowlist. No game rules or scoring change.

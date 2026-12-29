@@ -80,7 +80,7 @@ var tutorialLessons = []tutorialLesson{
 	},
 	{
 		Encounter: "the_unclaimed_purse", Title: "A question of reputation",
-		Introduce: "Return the purse for honor instead of gold. Face can unlock choices or attract challenges.",
+		Introduce: "Return the purse to gain Face (honor and reputation) instead of gold. Face can unlock choices or attract challenges.",
 	},
 	{
 		Encounter: "a_quiet_dojo", Title: "Improving a technique",

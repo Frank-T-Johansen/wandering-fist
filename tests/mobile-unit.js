@@ -68,7 +68,8 @@ m.t.setCombatDetails(false);assert.equal(m.detail.attrs['aria-expanded'],'false'
 assert.equal(m.t.touchHint({title:'Top right',closest(){return null;}}),true);
 assert.equal(m.tipContent.textContent,'Top right');assert.equal(m.tip.open,true);
 m.tip.close();m.dialog.open=true;
-assert.equal(m.t.touchHint({title:'Face (honor)',closest(){return null;}}),true,'hint works inside card information');
+assert.equal(m.t.touchHint({title:'Face / Honor / Reputation',closest(){return null;}}),true,'hint works inside card information');
+assert.equal(m.tipContent.textContent,'Face / Honor / Reputation');
 m.tip.close();assert.equal(m.t.touchHint({title:'Top right',closest(){return {};}}),false,'never supersede an actual game button');
 assert.equal(m.tip.open,false);assert.deepEqual(m.requests,[]);
 assert.match(html,/id="menu-toggle" aria-controls="main-nav" aria-expanded="false"/);

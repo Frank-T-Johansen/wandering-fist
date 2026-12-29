@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.75 — Reputation portraits
+
+Face now has a distinct ink-wash portrait for each value from 0 to 10, and the resource tooltip and tutorial clarify that Face measures honor and reputation.
+
 ## v0.4.74 — Duck upgrade
 
 Duck upgrades from 3 to 2 base energy, like Jump, instead of adding an immediate synergy.

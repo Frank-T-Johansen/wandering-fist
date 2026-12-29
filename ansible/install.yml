@@ -163,7 +163,8 @@
       ansible.builtin.assert:
         quiet: true
         that:
-          - wf_local_art.matched >= 324
+          - wf_local_art.matched >= 335
+          - wf_local_art.files | selectattr('path', 'search', '/ui/face-([0-9]|10)[.]webp$') | list | length == 11
         fail_msg: "The web/art directory is incomplete. Apply the artwork patch using git apply."
       run_once: true
 

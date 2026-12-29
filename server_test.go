@@ -304,7 +304,10 @@ func TestCompleteTechniqueAndStatusArtwork(t *testing.T) {
 		}
 	}
 	h := (&Server{catalog: c, dir: t.TempDir()}).handler()
-	for _, id := range []string{"face", "gold", "heart", "laurel", "journey"} {
+	uiArtworkIDs := []string{"face", "gold", "heart", "laurel", "journey",
+		"face-0", "face-1", "face-2", "face-3", "face-4", "face-5",
+		"face-6", "face-7", "face-8", "face-9", "face-10"}
+	for _, id := range uiArtworkIDs {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "/art/ui/"+id+".webp", nil))
 		if w.Code != 200 || w.Header().Get("Content-Type") != "image/webp" ||

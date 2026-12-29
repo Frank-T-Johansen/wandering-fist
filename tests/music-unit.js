@@ -4,7 +4,9 @@ const dir=path.join(__dirname,'../web'),script=fs.readFileSync(path.join(dir,'mu
 const html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),app=fs.readFileSync(path.join(dir,'app.js'),'utf8');
 for(const name of ['title','travel','practice','duel','lethal','master']){
     const bytes=fs.readFileSync(path.join(dir,'music',name+'.mp3'));
-    assert.ok(bytes.length>10000&&bytes.length<1500000);
+    // Travel has a longer ambience cycle; retain the original size budget
+    // for all other tracks and a separate 2.1 MB cap for the new travel mix.
+    assert.ok(bytes.length>10000&&bytes.length<(name==='travel'?2100000:1500000),name);
     assert.ok(bytes.toString('ascii',0,3)==='ID3'||bytes[0]===255&&(bytes[1]&224)===224);
     const digest=crypto.createHash('sha256').update(bytes).digest('hex');
     assert.ok(script.includes('/music/'+name+'.mp3?v='+digest),name);

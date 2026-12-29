@@ -1232,3 +1232,8 @@ Localization and mobile regressions exercise the compact flag button, all nine f
 ## v0.4.79 — Rain robber wealth threshold
 
 The catalogue, Go and frontend regressions check the inclusive 11-gold threshold, all Face levels, free entry, and that unrelated roads remain available when Rain is not offered.
+
+
+## v0.4.80 — natural travel ambience
+
+The music regression checks the new travel MP3 content hash with the existing five other tracks, scene routing and audio lifecycle. The 142.4-second mix was decoded and checked for headroom and smooth loop boundaries; all three ambience layers use independent gradual envelopes.

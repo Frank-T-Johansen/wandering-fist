@@ -10,7 +10,7 @@ continuation files.
 | File in `web/music/` | Scene | Prepared loop |
 | --- | --- | ---: |
 | `title.mp3` | The distant monastery — quiet title screen | 59.2 s |
-| `travel.mp3` | Misty Road — the approved third mix, with wind swells | 71.2 s |
+| `travel.mp3` | Misty Road — original melody with three independently varying wind textures | 142.4 s |
 | `practice.mp3` | Friendly training — measured, light and playful | 71.2 s |
 | `duel.mp3` | A serious contest — controlled rhythmic tension | 71.2 s |
 | `lethal.mp3` | Lethal Duel — the approved second version, sudden breaks and forceful drums | 71.2 s |
@@ -20,8 +20,18 @@ Audio preparation: preserve the source performances, remove the extended
 near-silent title tail while retaining its natural decay, reuse the gentler
 approved wind atmosphere in the title, and overlap 0.8 seconds of existing
 tail/head audio to smooth the loop seam. Encode stereo 48 kHz MP3 at 112 kb/s.
+The travel remix replaces its previous added wind with three independently
+generated 50-second Sound ambience recordings: grass, leaves, and treetops.
+Each texture is gently levelled, extended with four-second overlapping
+crossfades and shaped with independent, irregular smooth volume envelopes
+(grass 5–13 seconds, leaves 7–17 seconds, trees 10–23 seconds between targets).
+The three wind layers are mixed under two repeats of the original Misty Road
+performance, forming a 142.4-second circular mix without clipping. Both the
+source recordings and the intermediate layers remain outside the deployed
+game; the browser still loads only a single travel MP3.
+
 The web player provides a separate short crossfade between themes and a local
-volume control. Existing art and gameplay rules are unchanged.
+volume control. The other five themes and gameplay rules are unchanged.
 
 The code's GPL-3.0 license remains unchanged. The original soundtrack assets
 are included in the CC0 1.0 dedication to the extent of rights held by the

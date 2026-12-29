@@ -4,7 +4,7 @@
 const WF_MUSIC=(()=>{
   const tracks=Object.freeze({
     title:'/music/title.mp3?v=6e033c2ce8a7cb05bfafd8e40bb782bc049a905192a485c388ebc5c091a68dea',
-    travel:'/music/travel.mp3?v=e983b769a5984c9b5df92f7066b950334098d836dcfc4bf9fa355103c150c009',
+    travel:'/music/travel.mp3?v=62e1e49f93e5cdb15243a45d22468ca7b7e1c704212b3008a42311b681a14104',
     practice:'/music/practice.mp3?v=31dc94d3deaaf2dbf7074d970a63f3d5605994e2b599172bb6d4f2078ba219f1',
     duel:'/music/duel.mp3?v=4ffef6a2d352e3037d835d5b226677109d43d13a827c6ea9ed29220cafa64ade',
     lethal:'/music/lethal.mp3?v=169a7a29d39593886c7e88b2ece958df5d67dcaa76f6488189aa93b272f1a401',

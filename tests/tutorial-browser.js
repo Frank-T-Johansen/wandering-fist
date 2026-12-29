@@ -119,20 +119,51 @@ const server=http.createServer(async(req,res)=>{
         // Locale switches are immediately visible, survive a reload and never post a game action.
         const languages=page.locator('#language-select');
         async function verifyFlag(tab,code){
-            const filename='language-'+code.toLowerCase()+'.webp';
-            const control=tab.locator('.language-control');
-            assert(await control.isVisible());
-            const icon=await control.evaluate(async(el)=>{
-                const css=getComputedStyle(el,'::before');
-                const src=css.backgroundImage.match(/url\("(.+)"\)/)?.[1];
-                const img=new Image();img.src=src;await img.decode();
-                return {src,width:img.naturalWidth,height:img.naturalHeight,pointerEvents:css.pointerEvents};
+            const trigger=tab.locator('#language-toggle');
+            assert(await trigger.isVisible());
+            assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+            assert.equal(await trigger.textContent(),'','closed button has no language-name text');
+            assert.equal(await tab.locator('#language-select').inputValue(),code);
+            assert.equal(await tab.locator('#language-select').isVisible(),false);
+            const icon=await trigger.locator('img').evaluate(async img=>{
+                await img.decode();return {src:img.src,width:img.naturalWidth,height:img.naturalHeight};
             });
-            assert(icon.src.endsWith('/'+filename),icon.src);
-            assert(icon.width>0&&icon.height>0&&icon.pointerEvents==='none');
+            assert(icon.src.endsWith('/language-'+code.toLowerCase()+'.webp'),icon.src);
+            assert(icon.width>0&&icon.height>0);
+        }
+        async function chooseLanguage(tab,code){
+            await tab.locator('#language-toggle').click();
+            const menu=tab.locator('#language-menu');
+            assert(await menu.isVisible());
+            await menu.locator('[data-language="'+code+'"]').click();
+            await verifyFlag(tab,code);
         }
         await verifyFlag(page,'en');
-        await languages.selectOption('ja');
+        const languageToggle=page.locator('#language-toggle'),languageMenu=page.locator('#language-menu');
+        await languageToggle.focus();await languageToggle.press('ArrowDown');
+        assert.equal(await languageToggle.getAttribute('aria-expanded'),'true');
+        assert.equal(await page.locator(':focus').getAttribute('data-language'),'en');
+        const options=await languageMenu.locator('[role="option"]').evaluateAll(async items=>Promise.all(items.map(async b=>{
+            const img=b.querySelector('img');await img.decode();
+            return [b.dataset.language,b.textContent,img.src.split('/').pop(),b.getAttribute('aria-selected')];
+        })));
+        assert.deepEqual(options,[
+            ['en','English'],['zh-CN','简体中文'],['ja','日本語'],['ko','한국어'],['es','Español'],
+            ['de','Deutsch'],['it','Italiano'],['nb','Norsk (bokmål)'],['fr','Français']
+        ].map(([code,name])=>[code,name,'language-'+code.toLowerCase()+'.webp',String(code==='en')]));
+        await page.keyboard.press('End');
+        assert.equal(await page.locator(':focus').getAttribute('data-language'),'fr');
+        await page.keyboard.press('Escape');
+        assert.equal(await languageToggle.getAttribute('aria-expanded'),'false');
+        assert.equal(await page.locator(':focus').getAttribute('id'),'language-toggle');
+        await languageToggle.click();
+        await page.locator('#game-title').click();
+        assert.equal(await languageToggle.getAttribute('aria-expanded'),'false');
+        await languageToggle.press('ArrowDown');
+        await page.keyboard.press('Home');
+        await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await verifyFlag(page,'ja');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'旅路');
         assert.equal(await page.locator('html').getAttribute('lang'),'ja');
         await verifyFlag(page,'ja');
@@ -140,19 +171,19 @@ const server=http.createServer(async(req,res)=>{
         await page.locator('[data-action="new"]').waitFor();
         assert.equal(await languages.inputValue(),'ja');
         await verifyFlag(page,'ja');
-        await languages.selectOption('nb');
+        await chooseLanguage(page,'nb');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Reise');
-        await languages.selectOption('fr');
+        await chooseLanguage(page,'fr');
         assert.equal(await page.locator('#game-title').textContent(),'Le Poing errant');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Voyage');
         assert.equal(await page.locator('html').getAttribute('lang'),'fr');
-        await languages.selectOption('en');
+        await chooseLanguage(page,'en');
         mockScores=[{id:'old-score',ranked:false,initials:'OLD',score:42,outcome:'Defeat'}];
         await page.locator('[data-view="scores"]').click();
         await page.getByText('Journeys recorded under earlier scoring or security rules. These do not count toward the ranked list.',{exact:true}).waitFor();
-        await languages.selectOption('nb');
+        await chooseLanguage(page,'nb');
         await page.getByText('Reiser registrert under tidligere poeng- eller sikkerhetsregler. Disse teller ikke på den rangerte topplisten.',{exact:true}).waitFor();
-        await languages.selectOption('en');
+        await chooseLanguage(page,'en');
         await page.locator('[data-view="home"]').click();
         mockScores=[];
         assert.equal(posts.length,0);
@@ -167,11 +198,11 @@ const server=http.createServer(async(req,res)=>{
         await page.locator('[data-action="encounter"][data-encounter="watch"]').click();
         for(const name of ['Read your opponent','Read a technique','Zone abbreviations','Gear armor','Preview synergies','Manage energy','Draw and discard piles','Combat stances','Plan, undo, then resolve'])await acknowledge(name);
         await none();assert.equal(posts.length,2);
-        await languages.selectOption('es');
+        await chooseLanguage(page,'es');
         assert.equal(await page.locator('[data-view="game"]').textContent(),'Viaje');
         assert.match(await page.locator('.hand').textContent(),/Puñetazo directo/);
         assert.equal(posts.length,2);
-        await languages.selectOption('en');
+        await chooseLanguage(page,'en');
         assert.match(await page.locator('.hand').textContent(),/Straight Punch/);
         // Desktop hover (and keyboard focus) preview the next cost without posting or playing.
         const sourceCard=page.locator('[data-hand-card="1"]'),targetCard=page.locator('[data-hand-card="2"]');
@@ -279,7 +310,7 @@ const server=http.createServer(async(req,res)=>{
         await mobile.goto(url);
         await mobile.locator('.home-screen').waitFor();
         assert.equal(await mobile.locator('#menu-toggle').getAttribute('aria-expanded'),'false');
-        assert.equal(await mobile.locator('#language-select').isVisible(),true);
+        assert.equal(await mobile.locator('#language-toggle').isVisible(),true);
         await verifyFlag(mobile,'en');
         await mobile.locator('[data-action="resume_journey"]').tap();
         await mobile.locator('.combat-screen').waitFor();
@@ -288,7 +319,7 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
         assert.equal(await menu.getAttribute('aria-expanded'),'false');
         assert.equal(await layout.isVisible(),false);
-        assert.equal(await mobile.locator('#language-select').isVisible(),false);
+        assert.equal(await mobile.locator('#language-toggle').isVisible(),false);
         assert.equal(await mobile.locator('[data-view="gear"]').isVisible(),true);
         assert.equal(await mobile.locator('[data-view="deck"]').isVisible(),false);
         // Real touch: tap the card body to preview, tap again to dismiss.
@@ -377,7 +408,7 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
         if(await menu.getAttribute('aria-expanded')==='false')await menu.tap();
         for(const code of ['fr','de','zh-CN','ja','ko','es','it','nb','en']){
-            await mobile.locator('#language-select').selectOption(code);
+            await chooseLanguage(mobile,code);
             await verifyFlag(mobile,code);
             assert.equal(await mobile.locator('html').getAttribute('data-layout'),'portrait');
             assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow in '+code);

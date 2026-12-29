@@ -324,3 +324,70 @@ for(const code of codes.slice(1)){
 }
 i18n.set('en');
 console.log('Localized legacy scores and final resource bonuses passed.');
+
+// Exercise the actual picker handlers without browser or DOM dependencies.
+// The optional browser regression additionally checks layout and real focus.
+{
+    const pickerSource=read('app.js');
+    const pickerCode=pickerSource.slice(pickerSource.indexOf('let languagePicker=null;'),pickerSource.indexOf('function setupLanguage(){'));
+    let focused,options=[],changes=0;
+    const node=()=>({dataset:{},attrs:{},events:{},style:{},
+        setAttribute(k,v){this.attrs[k]=v;},
+        addEventListener(k,fn){this.events[k]=fn;},
+        focus(){focused=this;}
+    });
+    const control=node(),toggle=node(),menu=node(),select=node(),flag=node(),outside=node(),doc=node();
+    const elements={'.language-control':control,'#language-toggle':toggle,'#language-menu':menu,'#language-select':select,'#language-current-flag':flag};
+    menu.hidden=toggle.hidden=true;
+    menu.offsetWidth=192;toggle.getBoundingClientRect=()=>({top:100,bottom:144,right:360});
+    doc.defaultView={innerHeight:844};
+    control.contains=n=>[control,toggle,menu,select,flag,...options].includes(n);
+    Object.defineProperty(menu,'innerHTML',{set(markup){
+        options=Array.from(markup.matchAll(/data-language="([^"]+)" lang="[^"]+" aria-selected="false" tabindex="-1"><img src="([^"]+)" alt="" aria-hidden="true"><span>([^<]+)<\/span>/g),([_,code,src,name])=>{
+            const o=node();o.dataset.language=code;o.src=src;o.name=name;o.closest=()=>o;return o;
+        });
+    }});
+    menu.querySelectorAll=()=>options;
+    const locale=load();
+    const sandbox=vm.createContext({i18n:locale,document:doc,$:s=>elements[s],esc:s=>s,tr:s=>locale.t(s),
+        fetch(){assert.fail('language picker must not use the game API');},
+        changeLanguage(code){changes++;locale.set(code);select.value=locale.get();sandbox.syncLanguagePicker();}
+    });
+    vm.runInContext(pickerCode,sandbox);
+    sandbox.syncLanguagePicker();
+    assert.equal(control.dataset.enhanced,'true');
+    assert.equal(select.hidden,true);
+    assert.equal(toggle.hidden,false);
+    assert.equal(menu.hidden,true);
+    assert.deepEqual(options.map(o=>o.dataset.language),codes);
+    for(const o of options){
+        assert.equal(o.src,'/art/ui/language-'+o.dataset.language.toLowerCase()+'.webp');
+        assert.equal(o.name,locale.languages[o.dataset.language]);
+        assert.equal(o.attrs['aria-selected'],String(o.dataset.language==='en'));
+    }
+    assert.equal(flag.src,'/art/ui/language-en.webp');
+    assert.equal(toggle.attrs['aria-label'],'Language: English');
+    const event=(target,key)=>({target,key,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;}});
+    const click=()=>toggle.events.click(event(toggle));
+    const key=k=>{const e=event(focused,k);control.events.keydown(e);assert(e.prevented&&e.stopped);};
+    click();assert.equal(menu.hidden,false);assert.equal(toggle.attrs['aria-expanded'],'true');assert.equal(focused,options[0]);
+    key('End');assert.equal(focused,options.at(-1));key('Home');assert.equal(focused,options[0]);key('ArrowDown');assert.equal(focused,options[1]);
+    key('Escape');assert.equal(menu.hidden,true);assert.equal(focused,toggle);assert.equal(changes,0);
+    key('ArrowDown');assert.equal(menu.hidden,false);
+    menu.events.click(event(options[1]));
+    assert.equal(menu.hidden,true);assert.equal(focused,toggle);assert.equal(locale.get(),'zh-CN');assert.equal(select.value,'zh-CN');
+    assert.equal(flag.src,'/art/ui/language-zh-cn.webp');
+    assert.equal(options[1].attrs['aria-selected'],'true');assert.equal(options[0].attrs['aria-selected'],'false');
+    assert(toggle.attrs['aria-label'].endsWith('简体中文'));assert.equal(changes,1);
+    click();assert.equal(focused,options[1]);doc.events.pointerdown(event(outside));assert.equal(menu.hidden,true);
+    click();control.events.focusout({relatedTarget:options[0]});assert.equal(menu.hidden,false);
+    control.events.focusout({relatedTarget:outside});assert.equal(menu.hidden,true);
+    click();click();assert.equal(menu.hidden,true);
+    // Opening near the bottom of a smaller viewport flips the list above.
+    toggle.getBoundingClientRect=()=>({top:370,bottom:414,right:120});
+    doc.defaultView.innerHeight=500;click();
+    assert.equal(menu.dataset.side,'top');assert.equal(menu.dataset.align,'start');
+    assert.equal(menu.style.maxHeight,'358px');sandbox.closeLanguagePicker();
+    assert.equal(changes,1);
+}
+console.log('Compact language menu flags, endonyms, local selection, keyboard and dismissal passed.');

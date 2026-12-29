@@ -175,12 +175,17 @@ assert.equal(m.tipContent.textContent,'This shows which chapter of the story you
 m.tip.close();
 console.log('Equipment reward comparison and chapter/progress touch help styles passed.');
 
-// Native language picker remains accessible and its flag stays visible on
+// Enhanced language picker retains a native fallback and stays visible on
 // the collapsed Home screen, without adding a row to the combat header.
-assert.match(html,/<span class="language-control"><select id="language-select" aria-label="Language"/);
+assert.match(html,/<div class="language-control" data-no-translate><select id="language-select" aria-label="Language"/);
+assert.match(html,/<button type="button" id="language-toggle"[^>]*aria-haspopup="listbox"[^>]*hidden><img id="language-current-flag"[^>]*><span class="language-chevron"[^>]*><\/span><\/button>/);
+assert.match(html,/<div id="language-menu" role="listbox"[^>]*hidden>/);
+assert.match(css,/\.language-control\[data-enhanced="true"\]\{width:3\.65rem\}/);
+assert.match(css,/#language-select\[hidden\],#language-toggle\[hidden\],#language-menu\[hidden\]\{display:none\}/);
+assert.match(css,/#language-toggle,html\[data-layout="portrait"\] #language-menu button\{min-height:44px\}/);
 assert.match(css,/html\[data-layout="portrait"\] \.home-view \.masthead:not\(\[data-menu-open="true"\]\) #main-nav>\.language-control\{display:block/);
 assert.match(css,/\.language-control::before,\.language-control::after\{[^}]*pointer-events:none/);
 for(const code of ['en','zh-CN','ja','ko','es','de','it','nb','fr']){
     assert.ok(css.includes('/art/ui/language-'+code.toLowerCase()+'.webp'),code);
 }
-console.log('Flagged native language picker and collapsed Home visibility passed.');
+console.log('Compact flagged language picker and collapsed Home visibility passed.');

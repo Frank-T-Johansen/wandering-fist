@@ -1222,3 +1222,8 @@ Tests cover matching locale flags, embedded WebP delivery, native selector acces
 Go regressions check integer rounding, the final bonus for every regular outcome, no bonus during play or in the tutorial, the persisted score breakdown, and preservation of previously submitted ranked scores. Frontend checks verify the server-provided bonus on results and archived scores in all languages.
 
 The optional audit backfill has independent offline Python regression tests (`python3 tests/score-backfill.py`): exact matching, missing or conflicting evidence, old ranking rule isolation, idempotence and safe backup.
+
+
+## v0.4.78 — compact language menu
+
+Localization and mobile regressions exercise the compact flag button, all nine flag-and-name options, current selection, local preference changes, keyboard navigation, dismissal, and responsive visibility. The native select is retained as a fallback. Browser checks cover actual image decoding, the flag-only trigger, reload persistence, and portrait viewport overflow.

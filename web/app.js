@@ -8,6 +8,62 @@ const tr=s=>i18n?i18n.t(s):s;
 const testInstance=document.documentElement?.dataset?.instance==='test';
 const localize=root=>i18n?.tree(root);
 const languageNav={home:'Home',game:'Journey',deck:'My deck',gear:'Equipment',help:'Rules',scores:'High scores',about:'About'};
+// Progressively enhance the native language selector: real flag images in
+// the menu, native language names, and a compact flag-only trigger.
+let languagePicker=null;
+const languageFlag=code=>'/art/ui/language-'+code.toLowerCase()+'.webp';
+function closeLanguagePicker(restoreFocus=false){
+  if(!languagePicker||languagePicker.menu.hidden)return;
+  const {menu,toggle}=languagePicker;
+  menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+  if(restoreFocus)toggle.focus({preventScroll:true});
+}
+function openLanguagePicker(){
+  const {menu,toggle,options}=languagePicker;
+  const rect=toggle.getBoundingClientRect(),w=document.defaultView;
+  const above=rect.top,below=w.innerHeight-rect.bottom;
+  menu.dataset.side=below<Math.min(above,options.length*44+16)?'top':'bottom';
+  menu.style.maxHeight=Math.max(44,(menu.dataset.side==='top'?above:below)-12)+'px';
+  menu.hidden=false;toggle.setAttribute('aria-expanded','true');
+  menu.dataset.align=rect.right<menu.offsetWidth+8?'start':'end';
+  (options.find(o=>o.dataset.language===i18n.get())||options[0]).focus();
+}
+function syncLanguagePicker(){
+  const control=$('.language-control'),toggle=$('#language-toggle'),menu=$('#language-menu'),select=$('#language-select'),flag=$('#language-current-flag');
+  if(!control||!toggle||!menu||!select||!flag)return;
+  if(!languagePicker){
+    menu.innerHTML=Object.entries(i18n.languages).map(([code,name])=>`<button type="button" role="option" data-language="${esc(code)}" lang="${esc(code)}" aria-selected="false" tabindex="-1"><img src="${languageFlag(code)}" alt="" aria-hidden="true"><span>${esc(name)}</span></button>`).join('');
+    const options=Array.from(menu.querySelectorAll('[data-language]'));
+    languagePicker={control,toggle,menu,options};
+    toggle.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(menu.hidden)openLanguagePicker();else closeLanguagePicker(true);
+    });
+    menu.addEventListener('click',e=>{
+      const option=e.target.closest('[data-language]');if(!option)return;
+      e.stopPropagation();closeLanguagePicker(true);changeLanguage(option.dataset.language);
+    });
+    control.addEventListener('keydown',e=>{
+      if(e.target===toggle&&menu.hidden&&['ArrowUp','ArrowDown'].includes(e.key)){
+        e.preventDefault();e.stopPropagation();openLanguagePicker();return;
+      }
+      if(menu.hidden)return;
+      if(e.key==='Escape'||(e.key==='Tab'&&e.shiftKey)){
+        e.preventDefault();e.stopPropagation();closeLanguagePicker(true);return;
+      }
+      const index=options.indexOf(e.target),last=options.length-1;
+      const next=({ArrowDown:Math.min(last,index+1),ArrowUp:Math.max(0,index-1),Home:0,End:last})[e.key];
+      if(index>=0&&Number.isInteger(next)){e.preventDefault();e.stopPropagation();options[next].focus();}
+    });
+    control.addEventListener('focusout',e=>{if(!control.contains(e.relatedTarget))closeLanguagePicker();});
+    document.addEventListener('pointerdown',e=>{if(!control.contains(e.target))closeLanguagePicker();});
+    control.dataset.enhanced='true';select.hidden=true;toggle.hidden=false;
+  }
+  const code=i18n.get(),label=tr('Language')+': '+i18n.languages[code];
+  flag.src=languageFlag(code);toggle.title=label;toggle.setAttribute('aria-label',label);
+  menu.setAttribute('aria-label',tr('Language'));
+  for(const option of languagePicker.options)option.setAttribute('aria-selected',String(option.dataset.language===code));
+}
 function setupLanguage(){
   if(!i18n){if(testInstance){document.title='The Wandering Fist · Test instance';const title=$('#game-title');if(title)title.textContent=document.title;}return;}
   document.documentElement.lang=i18n.get();
@@ -15,8 +71,9 @@ function setupLanguage(){
   const title=$('#game-title');if(title)title.textContent=document.title;
   const selector=$('#language-select');
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
+  syncLanguagePicker();
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.77','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.78','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -85,6 +142,7 @@ function syncLayoutControls(){
   syncCombatDetails();
 }
 function setMenu(open){
+  if(!open)closeLanguagePicker();
   menuOpen=!!open;const header=$('.masthead');if(header?.dataset)header.dataset.menuOpen=String(menuOpen);
   syncLayoutControls();
 }

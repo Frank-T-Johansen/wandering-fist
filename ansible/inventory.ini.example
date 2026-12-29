@@ -7,6 +7,8 @@ wf_https_domain=game.example.org
 
 # Set ansible_port or ansible_ssh_private_key_file only if needed.
 # Normal SSH configuration, keys and ssh-agent are used by default.
+# Optional: set ansible_python_interpreter=/usr/bin/python3 on a host
+# with that system Python path to avoid interpreter-discovery warnings.
 
 # Optional same-host test instance (does not change the default production deploy):
 # ansible-playbook ansible/install.yml -e wf_test=true

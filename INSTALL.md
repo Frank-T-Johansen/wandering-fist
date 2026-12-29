@@ -74,6 +74,15 @@ same line** as that host. A standalone variable assignment must be under
 `[wandering_fist:vars]` (as above). Otherwise Ansible treats the assignment
 as another host, not a variable.
 
+Ansible normally discovers the managed host's Python interpreter. To avoid
+its interpreter-discovery warning, optionally add
+`ansible_python_interpreter=/usr/bin/python3` to the host line if that
+system Python path exists and is supported on the managed host (for example,
+on Debian or Ubuntu). On other distributions, use the appropriate supported
+interpreter path or leave automatic discovery enabled. The playbooks use
+namespaced `ansible_facts` and do not depend on deprecated top-level fact
+injection.
+
 If upgrading from a release that used a committed `ansible/inventory.remote.ini`,
 copy its host and user to the new ignored inventory **before applying the update**,
 and add the `[wandering_fist:vars]` section shown above (with your own public hostname). This keeps your original

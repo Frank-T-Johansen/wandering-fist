@@ -20,7 +20,7 @@
     # wf_https_domain must be supplied in the private inventory or via -e.
     wf_acme_email: ''
     wf_acme_webroot: /var/www/html/wandering-fist-acme
-    wf_nginx_ipv6: "{{ (ansible_all_ipv6_addresses | default([]) | length) > 0 }}"
+    wf_nginx_ipv6: "{{ (ansible_facts.get('all_ipv6_addresses', []) | length) > 0 }}"
     wf_secure_cookie: "{{ wf_https | bool }}"
     # Explicitly opt in to binding cleartext HTTP outside loopback.
     wf_allow_remote_http: false
@@ -121,8 +121,8 @@
       ansible.builtin.assert:
         quiet: true
         that:
-          - ansible_distribution in ['Debian', 'Ubuntu', 'Fedora', 'RedHat', 'Rocky', 'AlmaLinux', 'CentOS']
-          - ansible_service_mgr == 'systemd'
+          - ansible_facts['distribution'] in ['Debian', 'Ubuntu', 'Fedora', 'RedHat', 'Rocky', 'AlmaLinux', 'CentOS']
+          - ansible_facts['service_mgr'] == 'systemd'
           - (wf_port | string) is match('^[0-9]+$')
           - wf_port | int >= 1024
           - wf_port | int <= 65535
@@ -200,13 +200,13 @@
         state: present
         update_cache: true
         cache_valid_time: 3600
-      when: ansible_os_family == 'Debian'
+      when: ansible_facts['os_family'] == 'Debian'
 
     - name: Install compiler (Fedora or RHEL-compatible)
       ansible.builtin.dnf:
         name: golang
         state: present
-      when: ansible_os_family == 'RedHat'
+      when: ansible_facts['os_family'] == 'RedHat'
 
     - name: Check Go version
       ansible.builtin.command: go version

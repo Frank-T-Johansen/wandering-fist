@@ -25,6 +25,11 @@ cfg = configparser.ConfigParser()
 cfg.read(root / "ansible.cfg")
 assert cfg["defaults"]["inventory"] == "ansible/inventory.ini"
 assert cfg["defaults"].getboolean("host_key_checking")
+assert not cfg["defaults"].getboolean("inject_facts_as_vars")
+# No project playbook, role, or template may depend on injected facts.
+for file in ansible.rglob("*"):
+    if file.suffix in (".yml", ".j2"):
+        assert not re.search(r"\bansible_(distribution|os_family|service_mgr|all_ipv6_addresses|selinux|python)\b", file.read_text()), file
 assert cfg["ssh_connection"].getboolean("pipelining")
 assert {"ControlMaster=auto", "ControlPersist=300s"} <= set(cfg["ssh_connection"]["ssh_args"].split())
 example = (ansible / "inventory.ini.example").read_text()
@@ -36,11 +41,11 @@ assert "/ansible/inventory.remote.ini" in (root / ".gitignore").read_text()
 assert "wf_https_domain" not in defaults, "The operator must supply a hostname"
 assert "wf_https_domain | default('')" in (ansible / "install.yml").read_text()
 assert "['Debian', 'Ubuntu', 'Fedora', 'RedHat', 'Rocky', 'AlmaLinux', 'CentOS']" in (ansible / "install.yml").read_text()
-assert "ansible_os_family == 'Debian'" in (ansible / "install.yml").read_text()
-assert "ansible_os_family == 'RedHat'" in (ansible / "install.yml").read_text()
+assert "ansible_facts['os_family'] == 'Debian'" in (ansible / "install.yml").read_text()
+assert "ansible_facts['os_family'] == 'RedHat'" in (ansible / "install.yml").read_text()
 https_tasks = (ansible / "tasks/https.yml").read_text()
-assert "ansible_os_family == 'RedHat'" in https_tasks and "ansible_os_family == 'Debian'" in https_tasks
-assert "ansible_distribution == 'Fedora'" not in https_tasks
+assert "ansible_facts['os_family'] == 'RedHat'" in https_tasks and "ansible_facts['os_family'] == 'Debian'" in https_tasks
+assert "ansible_facts['distribution'] == 'Fedora'" not in https_tasks
 # Use a reserved example domain when rendering templates, not a real host.
 defaults = {**defaults, "wf_https_domain": "game.example.org"}
 assert {"web/favicon.ico", "web/apple-touch-icon.png", "web/changelog.js"}.issubset(defaults["wf_source_files"])
@@ -246,21 +251,40 @@ assert domain_check(wf_https=False)
 assert not domain_check(wf_https=True)
 assert not domain_check(wf_https=True, wf_https_domain="not a hostname")
 assert domain_check(wf_https=True, wf_https_domain="game.example.org")
-distribution_check = env.compile_expression(next(p for p in params if "ansible_distribution" in p))
+distribution_check = env.compile_expression(next(p for p in params if "ansible_facts['distribution']" in p))
 compiler_tasks = [t for t in play["tasks"] if t["name"].startswith("Install compiler")]
 proxy_tasks = [t for t in yaml.safe_load(https_tasks) if t["name"].startswith("Install Nginx and Certbot")]
 for distribution, family in (("Debian", "Debian"), ("Ubuntu", "Debian"),
                              ("Fedora", "RedHat"), ("RedHat", "RedHat"),
                              ("Rocky", "RedHat"), ("AlmaLinux", "RedHat"),
                              ("CentOS", "RedHat")):
-    facts = {"ansible_distribution": distribution, "ansible_os_family": family}
+    facts = {"ansible_facts": {"distribution": distribution, "os_family": family}}
     assert distribution_check(**facts)
     for tasks in (compiler_tasks, proxy_tasks):
         selected = [t for t in tasks if env.compile_expression(t["when"])(**facts)]
         assert len(selected) == 1, (distribution, selected)
         module = "ansible.builtin.apt" if family == "Debian" else "ansible.builtin.dnf"
         assert module in selected[0], (distribution, selected)
-assert not distribution_check(ansible_distribution="Unknown")
+assert not distribution_check(ansible_facts={"distribution": "Unknown"})
+service_check = env.compile_expression(next(p for p in params if "ansible_facts['service_mgr']" in p))
+assert service_check(ansible_facts={"service_mgr": "systemd"})
+assert not service_check(ansible_facts={"service_mgr": "sysvinit"})
+# Test IPv6 and SELinux against a minimal namespaced fact dictionary, including
+# when the optional facts are unavailable.
+ipv6_check = expr(raw_defaults["wf_nginx_ipv6"])
+assert not ipv6_check(ansible_facts={})
+assert not ipv6_check(ansible_facts={"all_ipv6_addresses": []})
+assert ipv6_check(ansible_facts={"all_ipv6_addresses": ["2001:db8::1"]})
+https_yaml = yaml.safe_load(https_tasks)
+for task in https_yaml:
+    if task["name"] in ["Allow SELinux web-server policy to connect to the upstream", "Restore default SELinux web-content labels"]:
+        condition = env.compile_expression(task["when"])
+        for family in ["Debian", "RedHat"]:
+            for status in [None, "disabled", "enabled"]:
+                facts = {"os_family": family}
+                if status is not None:
+                    facts["selinux"] = {"status": status}
+                assert condition(ansible_facts=facts) == (family == "RedHat" and status == "enabled")
 # Successful stat results are not replayed in assertion output; missing
 # files and directories still fail with a concise list of filenames.
 source_stat = next(t for t in rest if t["name"] == "Verify source files exist on the Ansible controller")
@@ -304,7 +328,7 @@ assert all(t["ansible.builtin.assert"]["quiet"] for t in play["pre_tasks"] if "a
 
 assert env.from_string(defaults["wf_secure_cookie"]).render(wf_https=True) == "True"
 def valid(ctx):
-    args = {**ctx,"ansible_distribution":"Debian","ansible_service_mgr":"systemd","wf_secure_cookie":ctx["wf_https"]}
+    args = {**ctx,"ansible_facts":{"distribution":"Debian","service_mgr":"systemd"},"wf_secure_cookie":ctx["wf_https"]}
     return all(env.compile_expression(rule)(**args) for rule in params)
 assert valid(defaults)
 assert valid(test_defaults)

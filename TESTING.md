@@ -1237,3 +1237,8 @@ The catalogue, Go and frontend regressions check the inclusive 11-gold threshold
 ## v0.4.80 — natural travel ambience
 
 The music regression checks the new travel MP3 content hash with the existing five other tracks, scene routing and audio lifecycle. The 142.4-second mix was decoded and checked for headroom and smooth loop boundaries; all three ambience layers use independent gradual envelopes.
+
+
+## v0.4.81 — Ansible fact compatibility
+
+Offline deployment tests verify namespaced facts without top-level injection, package-manager selection, systemd validation, optional IPv6 and SELinux facts, and production/test isolation.

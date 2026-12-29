@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.81 — Ansible compatibility
+
+Deployment uses namespaced Ansible facts instead of deprecated top-level fact injection; documented optional Python interpreter pinning.
+
 ## v0.4.80 — More natural travel ambience
 
 Replaced the added travel wind with independently swelling grass, leaves and tree-canopy sounds mixed beneath the original melody. A longer seamless loop reduces repetition.

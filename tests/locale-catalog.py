@@ -61,11 +61,11 @@ for title, message in pairs:
 print(f"{len(rows)} translation keys with eight translations and all {len(pairs)} tutorial topics covered")
 gear_help = app.split("const gearHelp={", 1)[1].split("};", 1)[0]
 gear_messages = re.findall(r"  [a-z]+:'([^']+)'", gear_help)
-assert len(gear_messages) == 14
+assert len(gear_messages) == 17
 for message in gear_messages:
     assert message in rows and all(t != message for t in rows[message]), message
 print("All equipment mechanic explanations covered in nine languages.")
-assert all(all(t != label for t in rows[label]) for label in ("Combined starting armor", "Combined opening synergy"))
+assert all(label in rows for label in ("Armor", "Synergies", "Vulnerability", "Armor grid", "Synergies grid", "Vulnerability grid"))
 
 
 # Every static text node in the full Rules and About reference must have a

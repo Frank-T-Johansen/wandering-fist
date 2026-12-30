@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.90 — Compact equipment overview headings
+
+The equipped-gear summary grids are titled Armor, Synergies and Vulnerability, with concise localized hover and tap descriptions identifying the combined equipment totals.
+
 ## v0.4.89 — Uncommon stance balance
 
 Willow Root gains BM defense (four defensive bonus zones), and Bow and Arrow gains MR attack (three offensive bonus zones). Their costs, synergies and existing TM upgrades remain unchanged. Uncommon hybrid stances retain four combined bonus zones; common and rare stances are unchanged.

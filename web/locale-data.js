@@ -1785,7 +1785,13 @@ Hover or tap to highlight the upgrade.|悬停或轻触可突出显示升级内�
 Final equipment|最终装备|最終装備|최종 장비|Equipo final|Abschließende Ausrüstung|Equipaggiamento finale|Endelig utstyr|Équipement final
 Final equipment was not recorded for this journey.|这段旅程未记录最终装备。|この旅の最終装備は記録されていません。|이 여정의 최종 장비는 기록되지 않았습니다.|No se registró el equipo final de este viaje.|Für diese Reise wurde keine abschließende Ausrüstung aufgezeichnet.|L’equipaggiamento finale di questo viaggio non è stato registrato.|Utstyret ved reisens slutt ble ikke registrert.|L’équipement final de ce voyage n’a pas été enregistré.
 Combined starting armor|初始护甲总值|初期防具の合計|시작 방어구 합계|Armadura inicial total|Gesamte Rüstung zu Kampfbeginn|Armatura iniziale totale|Samlet rustning ved kampstart|Armure initiale totale
-Combined opening synergy|合计开局连携|初手連携の合計|시작 연계 합계|Sinergia inicial combinada|Gesamte Startsynergie|Sinergia iniziale combinata|Samlet åpningssynergi|Synergie initiale combinée
+Synergies|连携|連携|연계|Sinergias|Synergien|Sinergie|Synergier|Synergies
+Combined starting armor from equipment|装备提供的初始护甲总值|装備による初期防具値の合計|장비의 시작 방어구 합계|Armadura inicial total del equipo|Gesamte Anfangsrüstung durch Ausrüstung|Armatura iniziale totale dell’equipaggiamento|Samlet rustning ved kampstart fra utstyr|Armure initiale totale de l’équipement
+Combined vulnerabilities from equipment|装备造成的易伤总值|装備による脆弱性の合計|장비의 취약점 합계|Vulnerabilidades totales del equipo|Gesamte Verwundbarkeit durch Ausrüstung|Vulnerabilità totali dell’equipaggiamento|Samlede sårbarheter fra utstyr|Vulnérabilités cumulées de l’équipement
+Combined first-round synergies from equipment|装备提供的首轮连携总和|装備による初手連携の合計|장비의 첫 라운드 연계 합계|Sinergias combinadas del equipo en la primera ronda|Kombinierte Synergien der ersten Runde durch Ausrüstung|Sinergie combinate del primo round dall’equipaggiamento|Samlede synergier i første runde fra utstyr|Synergies combinées du premier round provenant de l’équipement
+Armor grid|护甲网格|防具値グリッド|방어구 격자|Cuadrícula de armadura|Rüstungsraster|Griglia dell’armatura|Rustningsrutenett|Grille d’armure
+Synergies grid|连携网格|連携グリッド|연계 격자|Cuadrícula de sinergias|Synergieraster|Griglia delle sinergie|Synergirutenett|Grille de synergies
+Vulnerability grid|易伤网格|脆弱性グリッド|취약점 격자|Cuadrícula de vulnerabilidad|Verwundbarkeitsraster|Griglia di vulnerabilità|Sårbarhetsrutenett|Grille de vulnérabilité
 
 # v0.4.44 corner stances
 Swallow Wing Stance|燕翼式|燕の翼の構え|제비 날개 자세|Postura del ala de golondrina|Schwalbenflügelhaltung|Posizione dell'ala di rondine|Svalevingen|Posture de l'aile d'hirondelle

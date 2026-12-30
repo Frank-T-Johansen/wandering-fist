@@ -73,7 +73,7 @@ function setupLanguage(){
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   syncLanguagePicker();
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.89','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.90','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -684,6 +684,9 @@ function finished(){if(state.mode==='tutorial')return tutorialFinished();let win
 // makes these labels accessible by tap, Enter or Space.
 const gearHelp={
   armor:'Armor automatically blocks attack in the same square, without spending energy.',
+  totalarmor:'Combined starting armor from equipment',
+  totalvulnerability:'Combined vulnerabilities from equipment',
+  totalopening:'Combined first-round synergies from equipment',
   renewing:'This armor works every round. It never wears out, even if you take damage.',
   wear:'If you take damage in a square after all defense and armor, that square loses its armor for the rest of the fight. It returns in the next fight. Other equipment bonuses still work.',
   opening:'In the first round only, each technique with a hollow circle in this square of its Affinity grid costs 1 less energy (minimum 0), even the first technique you play.',
@@ -739,8 +742,8 @@ function itemBonusIcons(i){
   return `<div class="gear-bonuses" role="group" aria-label="Equipment bonuses">${gearBonusIcon(mode,i.renewing?'Renewing armor':'Wear-out armor')}${bonuses.map(([key,label,value])=>gearBonusIcon(key,label,value)).join('')}</div>`;
 }
 function itemBonuses(i){return itemBonusEntries(i).map(([,label])=>label);}
-function vulnerabilityGrid(values,extra=false){
-  return arr(values).some(Boolean)?`<div class="curse-vulnerability">${grid('Vulnerability',{values,type:'hit',extra,help:extra?'vulnerability':'',gearHint:extra?'':'vulnerability'})}</div>`:'';
+function vulnerabilityGrid(values,extra=false,gearHint='vulnerability'){
+  return arr(values).some(Boolean)?`<div class="curse-vulnerability">${grid('Vulnerability',{values,type:'hit',extra,help:extra?'vulnerability':'',gearHint:extra?'':gearHint})}</div>`:'';
 }
 function itemSummary(i){return [i.cursed?'Cursed':'',`${sum(i.armor)} armor`,i.renewing?'renewing':'wear-out',...itemBonuses(i),arr(i.vulnerability).some(Boolean)?'Vulnerability':''].filter(Boolean).join(' · ');}
 // Match the server's refinedArmor: +1 in the first occupied zone
@@ -798,9 +801,9 @@ function equippedGearGrids(active,refinedItems){
     }
     opening|=i.openingSynergy||0;
   }
-  const grids=(armor.some(Boolean)?grid('Combined starting armor',{values:armor,type:'def',gearHint:'armor'}):'')+
-    (opening?grid('Combined opening synergy',{persistent:opening,gearHint:'opening'}):'')+
-    vulnerabilityGrid(vulnerability);
+  const grids=(armor.some(Boolean)?grid('Armor',{values:armor,type:'def',gearHint:'totalarmor'}):'')+
+    (opening?grid('Synergies',{persistent:opening,gearHint:'totalopening'}):'')+
+    vulnerabilityGrid(vulnerability,false,'totalvulnerability');
   return grids?`<div class="grid-group equipment-summary-grids">${grids}</div>`:'';
 }
 function equipment(){

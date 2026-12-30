@@ -216,6 +216,8 @@ for(const code of codes.slice(1)){
     for(const row of gridRows){
         const [key]=row.split('|');
         const display=key.replace('{0}','7');
+        // French naturally uses the same plural spelling as English.
+        if(code==='fr'&&display==='Synergies') { assert.equal(t(display),display); continue; }
         assert.notEqual(t(display),display,code+': '+display);
     }
 }
@@ -413,3 +415,27 @@ console.log('Compact language menu flags, endonyms, local selection, keyboard an
     }
 }
 console.log('Gear icon tooltips preserve the translated signed labels and explanations in all nine languages.');
+
+
+// Summary headings and their native hover titles are localized by the same
+// DOM pass as ordinary equipment terms; French shares the English "Synergies".
+{
+    const locale=load();
+    for(const lang of codes){
+        locale.set(lang);
+        for(const [label,help] of [['Armor','Combined starting armor from equipment'],['Synergies','Combined first-round synergies from equipment'],['Vulnerability','Combined vulnerabilities from equipment']]){
+            const name={nodeType:3,nodeValue:label};
+            const heading=element('SPAN',{class:'gear-term',title:help,tabindex:'0'},[name]);
+            const matrix=element('DIV',{'aria-label':label+' grid'});
+            locale.tree(element('DIV',{},[heading,matrix]));
+            assert.equal(heading.attrs.title,locale.t(help));
+            assert.equal(name.nodeValue,locale.t(label));
+            assert.equal(matrix.attrs['aria-label'],locale.t(label+' grid'));
+            if(lang!=='en'){
+                assert.notEqual(heading.attrs.title,help,lang);
+                assert.notEqual(matrix.attrs['aria-label'],label+' grid',lang);
+            }
+        }
+    }
+}
+console.log('Compact equipment overview headings, accessibility labels and hover titles localized.');

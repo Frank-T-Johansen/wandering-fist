@@ -1323,3 +1323,11 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   coverage, the new Willow Root and Bow and Arrow zones, unchanged energy
   costs and synergy zones, and the existing TM upgrades. No scoring or
   ranked-rules-version change.
+
+
+## v0.4.90 — Compact equipment overview headings
+
+- Equipment summary regression checks the three short headings and exact
+  contextual hover/tap titles, with individual equipment card help unchanged.
+- Localization checks cover the headings, accessible grid labels and tooltips
+  in all nine languages. No changes to totals, rules, saves or scoring.

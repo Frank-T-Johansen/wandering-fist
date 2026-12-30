@@ -73,7 +73,7 @@ function setupLanguage(){
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   syncLanguagePicker();
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.84','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.85','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -389,7 +389,7 @@ function gridCellText({values=null,mask=0,persistent=0,affinity=false,showZero=f
 function upgradeValue(current,improved,changed){
   return changed?`<span class="upgrade-before">${current}</span><span class="upgrade-after">${improved}</span>`:current;
 }
-function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false,extra=false,help='',preview=null,techniqueGrid=''}={}){
+function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affinity=false,showZero=false,extra=false,help='',preview=null,techniqueGrid='',gearHint=''}={}){
   let cells=zones.map((z,i)=>{
     const v=values?values[i]:0,on=values?v>0:has(mask|persistent,i),p=has(persistent,i);
     const text=gridCellText({values,mask,persistent,affinity,showZero},i);
@@ -400,7 +400,7 @@ function grid(label,{values=null,mask=0,persistent=0,matched=0,type='syn',affini
     return `<span class="${classes}" title="${zoneNames[i]}: ${valueLabel}${changed&&values&&preview.values[i]!==v?' → '+preview.values[i]:''}"${changed?'':' aria-label="'+zoneNames[i]+' '+(values?v:on?'marked':'empty')+'"'}>${upgradeValue(text,improved,changed)}</span>`;
   }).join('');
   const info=help&&combatGridHelp[help]? ` data-grid-help="${esc(help)}"${(values?values.some(v=>v>0):mask|persistent)?' data-grid-active':''} tabindex="0" role="button" aria-haspopup="dialog" aria-label="${esc(label)}"`:'';
-  return `<div class="grid-unit${extra?' combat-extra':''}"${info}${techniqueGrid?' data-technique-grid="'+esc(techniqueGrid)+'"':''}><div class="grid-label">${esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''}${affinity?' data-affinity-grid':''} aria-label="${esc(label)} grid">${cells}</div></div>`;
+  return `<div class="grid-unit${extra?' combat-extra':''}"${info}${techniqueGrid?' data-technique-grid="'+esc(techniqueGrid)+'"':''}><div class="grid-label">${gearHint?gearTerm(label,gearHint):esc(label)}</div><div class="matrix"${label==='Gear armor'?' data-tutorial-armor':''}${affinity?' data-affinity-grid':''} aria-label="${esc(label)} grid">${cells}</div></div>`;
 }
 // Artwork is optional; only same-origin, versioned card assets are accepted.
 function artwork(group,id,cls){const url=catalog?.artwork?.[group]?.[id];if(typeof url!=='string'||!/^\/art\/(abilities|items|encounters)\/[a-z0-9_-]+\.webp\?v=[a-f0-9]{64}$/.test(url))return '';return `<img class="${cls}" src="${esc(url)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;}
@@ -679,10 +679,40 @@ function tutorialFinished(){
 }
 function finished(){if(state.mode==='tutorial')return tutorialFinished();let win=state.outcome==='Victory';return `<section class="panel result">${heading('Journey complete',win?'A wandering master':state.outcome==='Death'?'Your journey has ended':'The road continues',win?'You prevailed in the final challenge.':state.outcome==='Death'?'You fell in a lethal encounter.':'You completed the journey, but did not win the final contest.')}${timeline()}<p>Final result: <strong>${esc(state.outcome)}</strong> · ${state.score||0} victory points · ${state.gold} gold · Face ${state.face}/10 · ${state.deck.length} techniques</p>${endBonusSummary(state.endBonus)}${scoreSubmission()}${fightSummary(state.lastFight,state.vitality)}${journeyStatistics(state.stats)}${scoreTable(journeyEntries(),true)}<div class="row combat-toolbar"><button data-view="deck" class="secondary">Inspect final deck</button><button data-view="scores" class="secondary">High scores</button>${action('Start another journey','new_prompt')}</div></section>`;}
 
+// Shared, read-only help on equipment cards and their stat summary. Native
+// titles work even inside reward dialogs; the existing touch hint dialog also
+// makes these labels accessible by tap, Enter or Space.
+const gearHelp={
+  armor:'Armor automatically blocks attack in the same square, without spending energy.',
+  renewing:'This armor works every round. It never wears out, even if you take damage.',
+  wear:'If you take damage in a square after all defense and armor, that square loses its armor for the rest of the fight. It returns in the next fight. Other equipment bonuses still work.',
+  opening:'In the first round only, each technique with a hollow circle in this square of its Affinity grid costs 1 less energy (minimum 0), even the first technique you play.',
+  vitality:'Changes how much health you can have at most. Increasing this limit does not heal you.',
+  energy:'Changes how much energy you can store. Unspent energy carries into the next round, up to this limit.',
+  regeneration:'Changes how much energy you gain at the start of each combat round, including the first. You cannot exceed your maximum energy.',
+  hand:'Changes how many technique cards you draw at the start of each round, including the first.',
+  travel:'Restores the listed vitality when continuing to the next encounter.',
+  round:'Restores health at the start of every combat round, including the first, up to your maximum vitality.',
+  vulnerability:'Extra damage in these zones only if damage gets through armor and defense.',
+  cursed:'Powerful equipment with drawbacks. It is never equipped automatically; you can equip or remove it between fights.',
+  encounter:'This equipment can be found in encounters but is not sold in shops.',
+  equipped:'You are wearing this item and its bonuses apply.',
+};
+function gearHelpAttrs(key){return `class="gear-term" title="${esc(gearHelp[key])}" tabindex="0" role="button" aria-haspopup="dialog"`;}
+function gearTerm(label,key){return `<span ${gearHelpAttrs(key)}>${esc(label)}</span>`;}
 function signed(v){return (v>0?"+":"")+v;}
-function itemBonuses(i){return [i.maxVitality?`${signed(i.maxVitality)} maximum vitality`:'',i.maxEnergy?`${signed(i.maxEnergy)} max energy`:'',i.regenEnergy?`${signed(i.regenEnergy)} energy regeneration`:'',i.handSize?`${signed(i.handSize)} card per round`:'',i.travelHeal?`${signed(i.travelHeal)} travel healing`:'',i.roundHeal?`${signed(i.roundHeal)} healing per combat round`:'',i.openingSynergy?`Opening synergy: ${maskText(i.openingSynergy)}`:''].filter(Boolean);}
+function itemBonusEntries(i){return [
+  ['vitality',i.maxVitality?`${signed(i.maxVitality)} maximum vitality`:''],
+  ['energy',i.maxEnergy?`${signed(i.maxEnergy)} max energy`:''],
+  ['regeneration',i.regenEnergy?`${signed(i.regenEnergy)} energy regeneration`:''],
+  ['hand',i.handSize?`${signed(i.handSize)} card per round`:''],
+  ['travel',i.travelHeal?`${signed(i.travelHeal)} travel healing`:''],
+  ['round',i.roundHeal?`${signed(i.roundHeal)} healing per combat round`:''],
+  ['opening',i.openingSynergy?`Opening synergy: ${maskText(i.openingSynergy)}`:''],
+].filter(([,label])=>label);}
+function itemBonuses(i){return itemBonusEntries(i).map(([,label])=>label);}
 function vulnerabilityGrid(values,extra=false){
-  return arr(values).some(Boolean)?`<div class="curse-vulnerability" title="Extra damage in these zones only if damage gets through armor and defense.">${grid('Vulnerability',{values,type:'hit',extra,help:extra?'vulnerability':''})}</div>`:'';
+  return arr(values).some(Boolean)?`<div class="curse-vulnerability">${grid('Vulnerability',{values,type:'hit',extra,help:extra?'vulnerability':'',gearHint:extra?'':'vulnerability'})}</div>`:'';
 }
 function itemSummary(i){return [i.cursed?'Cursed':'',`${sum(i.armor)} armor`,i.renewing?'renewing':'wear-out',...itemBonuses(i),arr(i.vulnerability).some(Boolean)?'Vulnerability':''].filter(Boolean).join(' · ');}
 // Match the server's refinedArmor: +1 in the first occupied zone
@@ -703,8 +733,8 @@ function itemCard(i,button='',equipped=false,reference=false,showUpgrade=false){
   return renderItemCard(i,button,equipped,reference,preview);
 }
 function renderItemCard(i,button='',equipped=false,reference=false,preview=null){
-  const bonuses=itemBonuses(i);
-  return `<article class="ability gear-card ${esc(i.rarity)}${i.cursed?' cursed-gear':''}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}${i.cursed?' · Cursed':''}</div></div>${equipped?'<span class="equipped-mark">Equipped</span>':reference?`<span class="reference-price">${i.cursed?'Encounter only':esc(i.price)+' gold'}</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def',preview})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy}):''}${vulnerabilityGrid(i.vulnerability)}</div><p class="mechanic">${i.renewing?'Renewing armor':'Wear-out armor'}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(b=>`<li${b.startsWith('-')?' class="curse-penalty"':''}>${esc(b)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${arr(i.vulnerability).some(Boolean)?'<p class="curse-penalty">Extra damage only on unblocked hits.</p>':''}${button}</article>`;
+  const bonuses=itemBonusEntries(i);
+  return `<article class="ability gear-card ${esc(i.rarity)}${i.cursed?' cursed-gear':''}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}${i.cursed?' · '+gearTerm('Cursed','cursed'):''}</div></div>${equipped?`<span class="equipped-mark">${gearTerm('Equipped','equipped')}</span>`:reference?`<span class="reference-price">${i.cursed?gearTerm('Encounter only','encounter'):esc(i.price)+' gold'}</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def',preview,gearHint:'armor'})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy,gearHint:'opening'}):''}${vulnerabilityGrid(i.vulnerability)}</div><p class="mechanic">${i.renewing?gearTerm('Renewing armor','renewing'):gearTerm('Wear-out armor','wear')}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(([key,label])=>`<li${label.startsWith('-')?' class="curse-penalty"':''}>${key==='opening'?gearTerm('Opening synergy',key)+': '+esc(maskText(i.openingSynergy)):gearTerm(label,key)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${arr(i.vulnerability).some(Boolean)?`<p class="curse-penalty">${gearTerm('Extra damage only on unblocked hits.','vulnerability')}</p>`:''}${button}</article>`;
 }
 function shopGear(sh){const i=item(sh.item);if(!i||i.cursed)return '<p class="muted">No new equipment in stock.</p>';const sold=arr(sh.used).includes('item:'+i.id)||arr(state.inventory).includes(i.id),p=price(i.price);return itemCard(i,action(sold?'Owned':`Buy · ${p} gold`,'shop',{choice:'item',item:i.id},sold||p>state.gold));}
 function equipmentChangeAllowed(){return !!state&&['travel','shop','reward','aftermath'].includes(state.phase)&&!state.combat;}
@@ -719,14 +749,14 @@ function tutorialUnequippedCursedItem(){
   return arr(state?.inventory).map(item).reverse().find(i=>i?.cursed&&worn[i.slot]!==i.id);
 }
 function gearStatSummary(g){
-  const values=[['Maximum vitality',g.maxVitality],['Maximum energy',g.maxEnergy],['Energy regenerated',g.regenEnergy],['Cards per round',g.handSize],['Travel healing','+'+g.travelHeal],['Combat round healing','+'+g.roundHeal]];
-  return `<div class="stats">${values.map(([label,v])=>`<div class="stat"><small>${esc(label)}</small><strong>${esc(v)}</strong></div>`).join('')}</div>`;
+  const values=[['Maximum vitality',g.maxVitality,'vitality'],['Maximum energy',g.maxEnergy,'energy'],['Energy regenerated',g.regenEnergy,'regeneration'],['Cards per round',g.handSize,'hand'],['Travel healing','+'+g.travelHeal,'travel'],['Combat round healing','+'+g.roundHeal,'round']];
+  return `<div class="stats">${values.map(([label,v,key])=>`<div class="stat"><small ${gearHelpAttrs(key)}>${esc(label)}</small><strong>${esc(v)}</strong></div>`).join('')}</div>`;
 }
 function scoreEquipment(snapshot){
   if(!snapshot?.totals)return '<section class="score-equipment"><h3>Final equipment</h3><p class="muted">Final equipment was not recorded for this journey.</p></section>';
   const g=snapshot.totals,items=arr(snapshot.items),worn=new Map(items.filter(i=>i.equipped).map(i=>[i.slot,i])),other=items.filter(i=>!i.equipped);
   const recordedCard=i=>renderItemCard({...i,name:i.name+(i.upgraded?' +':'')},'',i.equipped);
-  return `<section class="score-equipment"><h3>Final equipment</h3><p class="muted">${worn.size}/5 slots equipped</p>${gearStatSummary(g)}<div class="grid-group score-gear-grids">${grid('Combined starting armor',{values:g.armor,type:'def'})}${g.renewingArmor?grid('Renewing armor',{values:g.armor.map((v,z)=>has(g.renewingArmor,z)?v:0),type:'def'}):''}${g.openingSynergy?grid('Opening synergy',{persistent:g.openingSynergy}):''}${vulnerabilityGrid(g.vulnerability)}</div><div class="gear-slots">${gearSlots.map(slot=>{const i=worn.get(slot);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?recordedCard(i):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div>${other.length?`<h4>Other equipment</h4><div class="collection">${other.map(recordedCard).join('')}</div>`:''}</section>`;
+  return `<section class="score-equipment"><h3>Final equipment</h3><p class="muted">${worn.size}/5 slots equipped</p>${gearStatSummary(g)}<div class="grid-group score-gear-grids">${grid('Combined starting armor',{values:g.armor,type:'def',gearHint:'armor'})}${g.renewingArmor?grid('Renewing armor',{values:g.armor.map((v,z)=>has(g.renewingArmor,z)?v:0),type:'def',gearHint:'renewing'}):''}${g.openingSynergy?grid('Opening synergy',{persistent:g.openingSynergy,gearHint:'opening'}):''}${vulnerabilityGrid(g.vulnerability)}</div><div class="gear-slots">${gearSlots.map(slot=>{const i=worn.get(slot);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?recordedCard(i):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div>${other.length?`<h4>Other equipment</h4><div class="collection">${other.map(recordedCard).join('')}</div>`:''}</section>`;
 }
 function equipment(){
   if(!state)return heading('Equipment','Start a journey to collect equipment.');
@@ -1497,7 +1527,7 @@ function touchHint(element){
   if(!title||!hint||!content||hint.open||tutorialActive)return false;
   content.textContent=title;hint.showModal();return true;
 }
-const touchHintSelector='.zone-abbr, .illustrated-stat[title], .score-stat[title], .chapter-stat[title], .progress-stat[title], .fight-kind[title]';
+const touchHintSelector='.zone-abbr, .illustrated-stat[title], .score-stat[title], .chapter-stat[title], .progress-stat[title], .fight-kind[title], .gear-term[title]';
 function prepareTouchHints(){
   if(!document.querySelectorAll)return;
   for(const el of document.querySelectorAll(touchHintSelector)){

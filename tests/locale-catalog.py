@@ -59,6 +59,13 @@ for title, message in grids.values():
 for title, message in pairs:
     assert title in rows and message in rows, title
 print(f"{len(rows)} translation keys with eight translations and all {len(pairs)} tutorial topics covered")
+gear_help = app.split("const gearHelp={", 1)[1].split("};", 1)[0]
+gear_messages = re.findall(r"  [a-z]+:'([^']+)'", gear_help)
+assert len(gear_messages) == 14
+for message in gear_messages:
+    assert message in rows and all(t != message for t in rows[message]), message
+print("All equipment mechanic explanations covered in nine languages.")
+
 
 # Every static text node in the full Rules and About reference must have a
 # dictionary row, even if split around links, emphasis or other markup.

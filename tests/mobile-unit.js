@@ -174,6 +174,26 @@ assert.equal(m.t.touchHint({title:'This shows which chapter of the story you are
 assert.equal(m.tipContent.textContent,'This shows which chapter of the story you are in now.');
 m.tip.close();
 console.log('Equipment reward comparison and chapter/progress touch help styles passed.');
+// The actual delegated hover-label activation works on a touch device,
+// including when a reward preview dialog is already open.
+m=load(390,844);
+m.dialog.open=true;
+const gearTerm={title:'This armor works every round. It never wears out, even if you take damage.',
+    closest(selector){return selector.includes('.gear-term[title]')?this:null;}};
+m.events.click({target:gearTerm,pointerType:'touch'});
+assert.equal(m.tip.open,true);
+assert.equal(m.tipContent.textContent,gearTerm.title);
+assert.equal(m.dialog.open,true,'help must not close the reward preview');
+m.tip.close();
+for(const key of ['Enter',' ']){
+    let prevented=false;
+    m.events.keydown({target:gearTerm,key,preventDefault(){prevented=true;}});
+    assert.equal(m.tip.open,true);assert.equal(prevented,true);m.tip.close();
+}
+assert.deepEqual(m.requests,[]);
+assert.match(css,/\.gear-term\[title\]\{[^}]*cursor:help;[^}]*text-decoration:underline dotted/);
+console.log('Equipment help opens by tap and keyboard, including inside a reward dialog, without an API action.');
+
 
 // Enhanced language picker retains a native fallback and stays visible on
 // the collapsed Home screen, without adding a row to the combat header.

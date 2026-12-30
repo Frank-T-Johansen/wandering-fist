@@ -307,6 +307,37 @@ assert.match(otherEquipment(t.equipment()),/No items yet/);
 s.inventory=['boots'];s.equipped={boots:'boots'};
 delete c.items.spare_boots;
 
+// Equipment terminology is explained wherever the shared card is rendered.
+{
+    const allBonuses={...boots,cursed:true,renewing:true,maxVitality:-3,maxEnergy:1,regenEnergy:1,handSize:-1,travelHeal:1,roundHeal:1,openingSynergy:1,vulnerability:[1,0,0,0,0,0,0,0,0]};
+    for(const html of [t.itemCard(allBonuses),t.itemCard(allBonuses,'',false,true)]){
+        for(const [label,message] of [
+            ['Armor','without spending energy'],
+            ['Renewing armor','never wears out'],
+            ['Opening synergy','first round only'],
+            ['-3 maximum vitality','does not heal you'],
+            ['+1 max energy','Unspent energy carries'],
+            ['+1 energy regeneration','including the first'],
+            ['-1 card per round','technique cards you draw'],
+            ['+1 travel healing','next encounter'],
+            ['+1 healing per combat round','start of every combat round'],
+            ['Cursed','never equipped automatically'],
+            ['Vulnerability','only if damage gets through'],
+        ]){
+            const tag=[...html.matchAll(/<span class="gear-term" title="([^"]+)" tabindex="0" role="button" aria-haspopup="dialog">([^<]+)<\/span>/g)].find(m=>m[2]===label);
+            assert.ok(tag,label+' needs accessible hover/tap help');
+            assert.ok(tag[1].includes(message),label+' needs a clear explanation');
+        }
+        assert.match(html,/class="curse-penalty"><span class="gear-term"[^>]*>-3 maximum vitality/);
+        assert.match(html,/class="curse-penalty"><span class="gear-term"[^>]*>-1 card per round/);
+    }
+    assert.match(t.itemCard(boots),/title="If you take damage in a square[^"]+Other equipment bonuses still work\."[^>]*>Wear-out armor/);
+    assert.match(t.itemCard(allBonuses,'',true),/title="You are wearing this item and its bonuses apply\."[^>]*>Equipped/);
+    for(const label of ['Maximum vitality','Maximum energy','Energy regenerated','Cards per round','Travel healing','Combat round healing']){
+        assert.ok(t.equipment().includes('>'+label+'</small>'),label);
+    }
+}
+
 // The cursed tutorial is independent of the ordinary occupied-slot hint.
 // Even an empty slot can have a cursed item waiting in Other equipment.
 {
@@ -318,7 +349,7 @@ delete c.items.spare_boots;
     assert.match(html,/data-action="equip" data-item="curse_boots" data-tutorial-equip-cursed="true"[^>]*>Equip/);
     assert.doesNotMatch(html,/data-tutorial-equip="true"|Equip manually|Encounter only ·/);
     assert.match(html,/Extra damage only on unblocked hits/);
-    assert.match(t.itemCard(curse,'',false,true),/reference-price">Encounter only/);
+    assert.match(t.itemCard(curse,'',false,true),/reference-price"><span class="gear-term"[^>]*>Encounter only<\/span>/);
     s.inventory=['boots','curse_boots'];s.equipped={boots:'boots'};
     html=t.equipment();
     assert.match(html,/data-item="curse_boots" data-tutorial-equip-cursed="true"/);
@@ -1868,7 +1899,7 @@ function testGuidedCardCallout(){
             assert(t.roadAvailable(haunted,"b"));
         }
     }
-    assert.match(t.itemCard(curse),/curse-penalty">-3 maximum vitality/);
+    assert.match(t.itemCard(curse),/curse-penalty"><span class="gear-term"[^>]*>-3 maximum vitality/);
     assert.match(t.itemCard(curse),/\+2 max energy/);
     assert.match(t.itemCard(curse),/Vulnerability/);
     run.inventory=["curse"];

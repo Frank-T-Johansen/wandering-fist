@@ -806,3 +806,7 @@ html[data-layout="portrait"] .reward-previews button.reward-preview{min-height:4
 .cursed-gear .card-type,.curse-penalty{color:var(--danger-text);font-weight:600}
 .curse-vulnerability{color:var(--danger-text)}
 .curse-vulnerability .cell.hit{font-weight:700}
+
+/* Optional equipment explanations use the same understated link treatment as zone hints. */
+.gear-term[title]{cursor:help;text-decoration:underline dotted;text-underline-offset:.18em}
+.gear-term:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}

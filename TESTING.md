@@ -1278,3 +1278,12 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   combined equipment totals, first-round-only synergy, hand size and round
   healing. Ansible continues to run these tests before deployment.
 - Existing items, curses and scoring rules are unchanged.
+
+## v0.4.85 — Equipment terminology help
+
+- Shared equipment cards and totals expose beginner-friendly native hover
+  titles, including in shop, reward preview, catalogue and score views.
+- Frontend regressions verify each term, signed curse penalties and both
+  armor modes. Touch and keyboard activation reuse the read-only hint dialog,
+  including when another dialog is open. No gameplay API is called.
+- Catalogue translation checks cover every explanation in all nine languages.

@@ -748,6 +748,10 @@ html[data-layout="portrait"] .guide-card-note{font-size:.77rem;padding:.4rem}
 .score-equipment .stats{margin-bottom:.65rem}
 .score-equipment .score-gear-grids{margin-bottom:1rem}
 .score-gear-grids .grid-label{white-space:normal;overflow-wrap:anywhere}
+.equipment-summary-grids{margin-bottom:1rem;gap:.75rem;align-items:flex-end}
+.equipment-summary-grids>.grid-unit,.equipment-summary-grids>.curse-vulnerability{flex:0 1 116px;min-width:0;max-width:116px}
+.equipment-summary-grids .grid-label{white-space:normal;overflow-wrap:anywhere}
+
 .score-equipment h4{margin:1rem 0 .5rem}
 
 /* Deck shortcut, zone filter and read-only reward previews. */

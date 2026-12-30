@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.87 — Equipped armor and synergy overview
+
+The Equipment page shows combined starting armor and opening synergy as separate 3×3 grids, accounting for armor refinements and equipped gear only. Empty grids are omitted; any curse vulnerability remains visible separately.
+
 ## v0.4.86 — Compact equipment bonus icons
 
 Equipment cards show signed bonuses and armor durability as compact symbols, with full localized hover and tap explanations. The opening-synergy grid replaces the redundant bonus line.

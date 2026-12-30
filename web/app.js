@@ -73,7 +73,7 @@ function setupLanguage(){
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   syncLanguagePicker();
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.86','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.87','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -784,10 +784,28 @@ function scoreEquipment(snapshot){
   const recordedCard=i=>renderItemCard({...i,name:i.name+(i.upgraded?' +':'')},'',i.equipped);
   return `<section class="score-equipment"><h3>Final equipment</h3><p class="muted">${worn.size}/5 slots equipped</p>${gearStatSummary(g)}<div class="grid-group score-gear-grids">${grid('Combined starting armor',{values:g.armor,type:'def',gearHint:'armor'})}${g.renewingArmor?grid('Renewing armor',{values:g.armor.map((v,z)=>has(g.renewingArmor,z)?v:0),type:'def',gearHint:'renewing'}):''}${g.openingSynergy?grid('Opening synergy',{persistent:g.openingSynergy,gearHint:'opening'}):''}${vulnerabilityGrid(g.vulnerability)}</div><div class="gear-slots">${gearSlots.map(slot=>{const i=worn.get(slot);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?recordedCard(i):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div>${other.length?`<h4>Other equipment</h4><div class="collection">${other.map(recordedCard).join('')}</div>`:''}</section>`;
 }
+// Starting armor and first-round synergy are derived from worn gear, not
+// the combat's remaining armor or the inventory's unequipped items.
+function equippedGearGrids(active,refinedItems){
+  const armor=Array(9).fill(0),vulnerability=Array(9).fill(0);
+  let opening=0;
+  for(const i of active){
+    const upgrade=arr(refinedItems).includes(i.id)?armorRefinement(i):null;
+    for(let z=0;z<9;z++){
+      armor[z]+=(i.armor[z]||0)+(upgrade?.zone===z?1:0);
+      vulnerability[z]+=i.vulnerability?.[z]||0;
+    }
+    opening|=i.openingSynergy||0;
+  }
+  const grids=(armor.some(Boolean)?grid('Combined starting armor',{values:armor,type:'def',gearHint:'armor'}):'')+
+    (opening?grid('Combined opening synergy',{persistent:opening,gearHint:'opening'}):'')+
+    vulnerabilityGrid(vulnerability);
+  return grids?`<div class="grid-group equipment-summary-grids">${grids}</div>`:'';
+}
 function equipment(){
   if(!state)return heading('Equipment','Start a journey to collect equipment.');
-  const worn=state.equipped||{}, owned=arr(state.inventory).map(item).filter(Boolean), other=owned.filter(i=>worn[i.slot]!==i.id), active=gearSlots.map(slot=>item(worn[slot])).filter(Boolean), total=k=>active.reduce((n,i)=>n+(i[k]||0),0), locked=!equipmentChangeAllowed(), tutorialItem=locked?null:tutorialUnequippedItem(), cursedTutorialItem=locked?null:tutorialUnequippedCursedItem();
-  return heading('Equipment',`${active.length}/5 slots equipped`,locked?'Equipment is locked until combat ends.':'Select one owned item per slot. New non-cursed items fill empty slots automatically.')+`${gearStatSummary({maxVitality:Math.max(1,20+total('maxVitality')),maxEnergy:Math.max(1,4+total('maxEnergy')),regenEnergy:Math.max(1,3+total('regenEnergy')),handSize:Math.max(1,6+total('handSize')),travelHeal:total('travelHeal'),roundHeal:total('roundHeal')})}${vulnerabilityGrid(Array.from({length:9},(_,z)=>active.reduce((n,i)=>n+(i.vulnerability?.[z]||0),0)))}<div class="gear-slots">${gearSlots.map(slot=>{const i=item(worn[slot]);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?itemCard(i,i.cursed?action('Unequip','unequip',{item:i.id},locked,'secondary'):'',true):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div><h2 class="combat-toolbar">Other equipment</h2><div class="collection">${other.map(i=>itemCard(i,action('Equip','equip',{item:i.id,...(i.id===tutorialItem?.id?{'tutorial-equip':'true'}:{}),...(i.id===cursedTutorialItem?.id?{'tutorial-equip-cursed':'true'}:{})},locked))).join('')||(owned.length?'<p class="empty">No unequipped equipment.</p>':'<p class="empty">No items yet. Visit shops or seek item rewards on the road.</p>')}</div>`;
+  const worn=state.equipped||{}, owned=arr(state.inventory).map(item).filter(Boolean), other=owned.filter(i=>worn[i.slot]!==i.id), active=gearSlots.map(slot=>owned.find(i=>i.id===worn[slot]&&i.slot===slot)).filter(Boolean), total=k=>active.reduce((n,i)=>n+(i[k]||0),0), locked=!equipmentChangeAllowed(), tutorialItem=locked?null:tutorialUnequippedItem(), cursedTutorialItem=locked?null:tutorialUnequippedCursedItem();
+  return heading('Equipment',`${active.length}/5 slots equipped`,locked?'Equipment is locked until combat ends.':'Select one owned item per slot. New non-cursed items fill empty slots automatically.')+`${gearStatSummary({maxVitality:Math.max(1,20+total('maxVitality')),maxEnergy:Math.max(1,4+total('maxEnergy')),regenEnergy:Math.max(1,3+total('regenEnergy')),handSize:Math.max(1,6+total('handSize')),travelHeal:total('travelHeal'),roundHeal:total('roundHeal')})}${equippedGearGrids(active,state.refinedItems)}<div class="gear-slots">${gearSlots.map(slot=>{const i=item(worn[slot]);return `<section class="panel gear-slot"><h3>${esc(cap(slot))}</h3>${i?itemCard(i,i.cursed?action('Unequip','unequip',{item:i.id},locked,'secondary'):'',true):'<p class="muted">Empty slot</p>'}</section>`;}).join('')}</div><h2 class="combat-toolbar">Other equipment</h2><div class="collection">${other.map(i=>itemCard(i,action('Equip','equip',{item:i.id,...(i.id===tutorialItem?.id?{'tutorial-equip':'true'}:{}),...(i.id===cursedTutorialItem?.id?{'tutorial-equip-cursed':'true'}:{})},locked))).join('')||(owned.length?'<p class="empty">No unequipped equipment.</p>':'<p class="empty">No items yet. Visit shops or seek item rewards on the road.</p>')}</div>`;
 }
 // Seeded play is optional and never the default CTA. Never replace a saved
 // journey without the separate confirmation dialog.

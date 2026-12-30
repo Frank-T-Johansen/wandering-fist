@@ -1299,3 +1299,12 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   existing tap/keyboard help behavior without gameplay API calls. The optional
   browser regression checks tap help and actual grouping at a 320px viewport.
 - No changes to item data, rules, saves or scoring.
+
+
+## v0.4.87 — Equipped armor and synergy overview
+
+- Frontend tests check that each summary grid is omitted when empty, armor
+  is summed per zone including refinements, shared opening synergy zones
+  are marked only once, spare equipment is excluded, and vulnerability
+  is shown separately. The summary remains starting armor during combat.
+- No game rules, saves, item data or scoring changes.

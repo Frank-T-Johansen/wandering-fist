@@ -1785,6 +1785,7 @@ Hover or tap to highlight the upgrade.|悬停或轻触可突出显示升级内�
 Final equipment|最终装备|最終装備|최종 장비|Equipo final|Abschließende Ausrüstung|Equipaggiamento finale|Endelig utstyr|Équipement final
 Final equipment was not recorded for this journey.|这段旅程未记录最终装备。|この旅の最終装備は記録されていません。|이 여정의 최종 장비는 기록되지 않았습니다.|No se registró el equipo final de este viaje.|Für diese Reise wurde keine abschließende Ausrüstung aufgezeichnet.|L’equipaggiamento finale di questo viaggio non è stato registrato.|Utstyret ved reisens slutt ble ikke registrert.|L’équipement final de ce voyage n’a pas été enregistré.
 Combined starting armor|初始护甲总值|初期防具の合計|시작 방어구 합계|Armadura inicial total|Gesamte Rüstung zu Kampfbeginn|Armatura iniziale totale|Samlet rustning ved kampstart|Armure initiale totale
+Combined opening synergy|合计开局连携|初手連携の合計|시작 연계 합계|Sinergia inicial combinada|Gesamte Startsynergie|Sinergia iniziale combinata|Samlet åpningssynergi|Synergie initiale combinée
 
 # v0.4.44 corner stances
 Swallow Wing Stance|燕翼式|燕の翼の構え|제비 날개 자세|Postura del ala de golondrina|Schwalbenflügelhaltung|Posizione dell'ala di rondine|Svalevingen|Posture de l'aile d'hirondelle

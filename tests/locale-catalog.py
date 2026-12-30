@@ -65,6 +65,7 @@ assert len(gear_messages) == 14
 for message in gear_messages:
     assert message in rows and all(t != message for t in rows[message]), message
 print("All equipment mechanic explanations covered in nine languages.")
+assert all(all(t != label for t in rows[label]) for label in ("Combined starting armor", "Combined opening synergy"))
 
 
 # Every static text node in the full Rules and About reference must have a

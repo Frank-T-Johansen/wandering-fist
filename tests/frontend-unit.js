@@ -307,6 +307,48 @@ assert.match(otherEquipment(t.equipment()),/No items yet/);
 s.inventory=['boots'];s.equipped={boots:'boots'};
 delete c.items.spare_boots;
 
+// Equipped gear summaries use starting totals, not carried spares or
+// depleted combat armor. Each grid is included independently.
+{
+    const chest={...boots,id:'summary_chest',name:'Summary Chest',slot:'chest',armor:[1,0,0,0,0,0,0,2,0],openingSynergy:128,renewing:true,cursed:true,vulnerability:[0,0,0,0,0,2,0,0,0]};
+    const helmet={...boots,id:'summary_helmet',name:'Summary Helmet',slot:'helmet',armor:zero(),openingSynergy:1};
+    const gloves={...boots,id:'summary_gloves',name:'Summary Gloves',slot:'gloves',armor:[0,0,0,2,0,0,0,0,0],openingSynergy:0};
+    const spare={...boots,id:'summary_spare',name:'Summary Spare',armor:Array(9).fill(9),openingSynergy:511};
+    const fixture={...c,items:{boots,[chest.id]:chest,[helmet.id]:helmet,[gloves.id]:gloves,[spare.id]:spare}};
+    const run={...s,inventory:Object.keys(fixture.items),equipped:{},refinedItems:['boots',chest.id,spare.id]};
+    t.set(fixture,run);
+    const overview=()=>t.equipment().split('<div class="gear-slots">')[0];
+    const matrix=(label)=>overview().split('aria-label="'+label+' grid">')[1]?.split('</div>')[0];
+    assert.doesNotMatch(overview(),/equipment-summary-grids|Combined starting armor grid|Combined opening synergy grid|Vulnerability grid/);
+    run.equipped={gloves:gloves.id};
+    assert.match(matrix('Combined starting armor'),/title="Middle left: 2"/);
+    assert.equal(matrix('Combined opening synergy'),undefined);
+    run.equipped={helmet:helmet.id};
+    assert.equal(matrix('Combined starting armor'),undefined);
+    assert.match(matrix('Combined opening synergy'),/title="High left: persistent"/);
+    run.equipped={boots:'boots',chest:chest.id,helmet:helmet.id};
+    const armor=matrix('Combined starting armor'),synergy=matrix('Combined opening synergy');
+    assert.equal((armor.match(/class="cell/g)||[]).length,9);
+    assert.equal((armor.match(/class="cell def"/g)||[]).length,2);
+    assert.match(armor,/title="High left: 2"/);
+    assert.match(armor,/title="Low center: 4"/);
+    assert.equal((synergy.match(/class="cell/g)||[]).length,9);
+    assert.equal((synergy.match(/class="cell syn"/g)||[]).length,2);
+    assert.match(synergy,/title="High left: persistent"/);
+    assert.match(synergy,/title="Low center: persistent"/);
+    assert.match(matrix('Vulnerability'),/title="Middle right: 2"/);
+    assert.match(overview(),/title="[^"]*first round only[^"]*"[^>]*>Combined opening synergy<\/span>/);
+    run.phase='combat';run.combat={player:{armor:zero()}};
+    assert.equal(matrix('Combined starting armor'),armor);
+    assert.equal(matrix('Combined opening synergy'),synergy);
+    run.phase='travel';run.combat=null;run.equipped={boots:spare.id};
+    assert.match(matrix('Combined starting armor'),/title="High left: 10"/);
+    assert.equal((matrix('Combined opening synergy').match(/class="cell syn"/g)||[]).length,9);
+    run.inventory=run.inventory.filter(id=>id!==spare.id);
+    assert.doesNotMatch(overview(),/equipment-summary-grids/,'non-owned items cannot contribute');
+    t.set(c,s);
+}
+
 // Equipment bonus icons retain both the old label and its explanation.
 {
     const allBonuses={...boots,cursed:true,renewing:true,maxVitality:-3,maxEnergy:1,regenEnergy:1,handSize:-1,travelHeal:1,roundHeal:1,openingSynergy:1,vulnerability:[1,0,0,0,0,0,0,0,0]};

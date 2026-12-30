@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.88 — Dantian equipment symbol
+
+The maximum-energy bonus uses a monochrome dantian circle with a central dot instead of a battery. The signed value, localized help and energy regeneration icon are unchanged.
+
 ## v0.4.87 — Equipped armor and synergy overview
 
 The Equipment page shows combined starting armor and opening synergy as separate 3×3 grids, accounting for armor refinements and equipped gear only. Empty grids are omitted; any curse vulnerability remains visible separately.

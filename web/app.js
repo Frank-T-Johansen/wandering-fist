@@ -73,7 +73,7 @@ function setupLanguage(){
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   syncLanguagePicker();
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.87','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.88','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -703,7 +703,8 @@ function gearTerm(label,key){return `<span ${gearHelpAttrs(key)}>${esc(label)}</
 // Monochrome glyphs match the ink-style interface and remain legible at
 // small sizes in either theme. The existing HUD heart is used for vitality.
 const gearGlyphs={
-  energy:'<rect x="2" y="6" width="18" height="12" rx="2"/><path d="M22 10v4"/><rect x="5" y="9" width="11" height="6" rx=".5" fill="currentColor" stroke="none"/>',
+  // Dantian: a simple ring and filled center represents the Qi reservoir.
+  energy:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.8" fill="currentColor" stroke="none"/>',
   regeneration:'<path d="M13.5 1.5 3.7 13h6.5l-1.7 9.5L20.3 10h-7l.2-8.5Z" fill="currentColor" stroke="none"/>',
   hand:'<rect x="6.5" y="2.5" width="13.5" height="19" rx="2"/><path d="M3.5 6.5v13a2 2 0 0 0 2 2M13.25 7.5l3.25 4.5-3.25 4.5L10 12z" fill="none"/>',
   travel:'<path d="M12 14.5C9.8 12.7 3.5 8.4 3.5 5.6 3.5 1 9.2.1 12 4.2 14.8.1 20.5 1 20.5 5.6c0 2.8-6.3 7.1-8.5 8.9Z" fill="currentColor" stroke="none"/><path d="M3.5 19.5h16.5m-4-3.5 4 3.5-4 3.5"/>',

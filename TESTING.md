@@ -1308,3 +1308,10 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   are marked only once, spare equipment is excluded, and vulnerability
   is shown separately. The summary remains starting armor during combat.
 - No game rules, saves, item data or scoring changes.
+
+
+## v0.4.88 — Dantian equipment symbol
+
+- Equipment-card regression checks the circle-and-dot glyph for maximum
+  energy, the unchanged regeneration lightning bolt, and the signed
+  value and localized help for both. No game-rule changes.

@@ -374,6 +374,8 @@ delete c.items.spare_boots;
             if(value!==null)assert.ok(contents.startsWith('<span class="gear-value">'+value+'</span>'),key);
             const glyph=value===null?contents:contents.slice(contents.indexOf('</span>')+7);
             assert.ok(glyph.startsWith(key==='vitality'?'<img class="gear-glyph gear-heart" src="/art/ui/heart.webp"':'<svg class="gear-glyph"'),key);
+            if(key==='energy')assert.match(glyph,/\bviewBox="0 0 24 24"[^>]*><circle cx="12" cy="12" r="9"\/><circle cx="12" cy="12" r="2.8" fill="currentColor" stroke="none"\/><\/svg>/);
+            if(key==='regeneration')assert.match(glyph,/<path d="M13.5 1.5 3.7 13h6.5/);
         }
         assert.equal(row.replace(/<[^>]+>/g,''),'-3+1+1-1+1+1','visible amounts only, not old bonus text');
         assert.doesNotMatch(row,/data-gear-icon="opening"/);

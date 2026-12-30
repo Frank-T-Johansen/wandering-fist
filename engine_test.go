@@ -20,7 +20,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 167 || len(c.Encounters) != 122 || len(c.Items) != 32 {
+	if len(c.Abilities) != 167 || len(c.Encounters) != 122 || len(c.Items) != 37 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)

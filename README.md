@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.83
+# The Wandering Fist — browser prototype v0.4.84
 
 A free, open-source, single-player martial arts roguelike deckbuilder. Travel
 through a world of rival schools, wandering masters and unexpected encounters,
@@ -41,7 +41,7 @@ The in-game **Rules** page explains the mechanics in detail. **My deck** and
 catalogues of all techniques, encounters and equipment. Contextual tooltips
 can be reset under About without changing your saved journeys.
 
-The game supports desktop and mobile layouts, light and dark themes, six
+The game supports desktop and mobile layouts, light and dark themes, seven
 optional original music themes, and nine languages: English, German, French,
 Spanish, Italian, Norwegian Bokmål, Simplified Chinese, Japanese and Korean.
 Translations are AI-assisted; corrections from native speakers are welcome.

@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.84 — Uncommon equipment expansion
+
+Five uncommon items fill armor, healing, hand-size and opening synergy gaps. Each of the nine zones now has ordinary equipment granting opening synergy and equipment providing 2 base armor.
+
 ## v0.4.83 — Shop entrance bell
 
 A single natural bronze bell rings shortly after entering a shop, independently of the looping soundtrack.

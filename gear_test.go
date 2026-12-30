@@ -569,3 +569,57 @@ func TestCursedLootNoMinimumFaceAndNonlethalInjury(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The five new uncommon designs use the standard equipment, shop and combat
+// paths. Equipping the set must not grant free vitality or extra energy.
+func TestExpandedUncommonEquipment(t *testing.T) {
+	c := testCatalog(t)
+	s := c.newRun(84)
+	ids := []string{"traveller_satchel_boots", "reinforced_trousers", "herbalist_gloves", "mountain_jacket", "serenity_circlet"}
+	for _, id := range ids {
+		i := c.Items[id]
+		if i.ID != id || i.Rarity != "uncommon" || i.Cursed || i.Renewing {
+			t.Fatalf("invalid new uncommon equipment: %+v", i)
+		}
+		c.acquire(s, id)
+		if s.Equipped[i.Slot] != id {
+			t.Fatal("empty slot should be filled by ordinary gear", id)
+		}
+		// With only this ordinary item unowned, every merchant can offer it.
+		for _, profile := range []string{"roadside", "town", "capital"} {
+			shopRun := c.newRun(84)
+			for _, other := range c.ItemOrder {
+				if other != id && !c.Items[other].Cursed {
+					shopRun.Inventory = append(shopRun.Inventory, other)
+				}
+			}
+			if got := c.shopItem(shopRun, profile); got != id {
+				t.Fatalf("%s did not offer %s: %s", profile, id, got)
+			}
+		}
+	}
+	g := c.gear(s)
+	wantArmor := Grid{2, 1, 2, 1, 1, 1, 2, 1, 2}
+	wantSynergy := Mask(1<<0 | 1<<3 | 1<<4)
+	if g.Armor != wantArmor || g.OpeningSynergy != wantSynergy || g.RenewingArmor != 0 ||
+		g.HandSize != 7 || g.MaxVitality != 24 || g.TravelHeal != 1 || g.RoundHeal != 1 ||
+		g.MaxEnergy != 4 || g.RegenEnergy != 3 || g.Vulnerability != (Grid{}) || s.Vitality != 20 {
+		t.Fatal("wrong combined uncommon equipment stats", g, s.Vitality)
+	}
+	if err := c.startCombat(s, c.Encounters["bridge_toll_bully"]); err != nil {
+		t.Fatal(err)
+	}
+	f := s.Combat
+	if f.Player.Armor != wantArmor || f.Player.Persistent != wantSynergy || f.Player.History != wantSynergy ||
+		f.HandSize != 7 || len(f.Hand) != 7 || s.Vitality != 21 {
+		t.Fatal("new gear did not affect first combat round")
+	}
+	f.EnemyVitality = 100
+	f.Enemy.Attack = Grid{}
+	if err := c.endRound(s); err != nil {
+		t.Fatal(err)
+	}
+	if f.Player.Persistent != 0 || f.Player.History != 0 || s.Vitality != 22 || len(f.Hand) != 7 {
+		t.Fatal("opening synergy must expire; round healing and hand size must persist")
+	}
+}

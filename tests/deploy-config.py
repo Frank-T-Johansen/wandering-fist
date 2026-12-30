@@ -444,8 +444,8 @@ test_health = next(t for t in yaml.safe_load(test_tasks)[0]["block"] if "until" 
 prod_health = next(t for t in yaml.safe_load(https_tasks) if t.get("register") == "wf_https_health")
 same_test = env.compile_expression(test_health["until"])
 different_prod = env.compile_expression(prod_health["failed_when"])
-backend = {"status":"ok","instance":"test","sourceHashes":{"data/item.csv":"new"},"equipmentCount":32}
-old = {"status":"ok","instance":"test","sourceHashes":{"data/item.csv":"old"},"equipmentCount":27}
+backend = {"status":"ok","instance":"test","sourceHashes":{"data/item.csv":"new"},"equipmentCount":37}
+old = {"status":"ok","instance":"test","sourceHashes":{"data/item.csv":"old"},"equipmentCount":32}
 assert same_test(wf_test_health={"rc":0,"stdout":json.dumps(backend)}, wf_health={"json":backend})
 assert not same_test(wf_test_health={"rc":0,"stdout":json.dumps(old)}, wf_health={"json":backend})
 assert different_prod(wf_https_health={"rc":0,"stdout":json.dumps(old)}, wf_health={"json":backend})

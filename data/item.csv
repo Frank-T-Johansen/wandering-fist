@@ -31,3 +31,8 @@ mourning_silk_trousers,Mourning Silk Trousers,pants,uncommon,15,000/000/202,wear
 ashen_gauntlets,Ashen Gauntlets,gloves,rare,20,000/202/000,renew,0,1,0,0,MR,Their strength leaves your center exposed.,1,0,true,000/020/000
 hollow_cuirass,Hollow Cuirass,chest,rare,21,101/020/000,renew,1,0,0,2,TL,The hollow shell restores strength but consumes life.,0,-5,true,000/000/010
 restless_crown,Crown of Restless Spirits,helmet,rare,20,020/000/000,renew,2,1,0,0,TR,Whispering spirits grant power but scatter your thoughts.,-1,0,true,000/000/000
+traveller_satchel_boots,Traveller's Satchel Boots,boots,uncommon,11,000/000/010,wear,0,0,0,0,,Small ankle pouches keep useful techniques close at hand.,1,0,,
+reinforced_trousers,Reinforced Trousers,pants,uncommon,14,000/000/202,wear,0,0,0,0,,Thick stitched padding protects both legs and bolsters vitality.,0,4,,
+herbalist_gloves,Herbalist's Gloves,gloves,uncommon,11,000/101/000,wear,0,0,1,0,ML,Herbal sachets aid recovery and prepare a left-hand opening.,0,0,,
+mountain_jacket,Mountain Jacket,chest,uncommon,14,202/010/000,wear,0,0,0,0,TL,Heavy shoulder padding guards the high outer lines.,0,0,,
+serenity_circlet,Serenity Circlet,helmet,uncommon,12,010/000/000,wear,0,0,0,1,MM,Stillness restores vitality and opens the center line.,0,0,,

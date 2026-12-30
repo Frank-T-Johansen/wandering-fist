@@ -261,8 +261,29 @@ for item in items.values():
         if int(item["hand_size"]):
             assert int(item["max_energy"]) == int(item["regen_energy"]) == 0
 
-assert sum(int(i["hand_size"]) for i in ordinary) == 5
-assert sum(int(i["max_vitality"]) > 0 for i in ordinary) == 5
+assert sum(int(i["hand_size"]) for i in ordinary) == 6
+assert sum(int(i["max_vitality"]) > 0 for i in ordinary) == 6
+# v0.4.84: five regular uncommon designs fill specific catalogue gaps.
+new_items = {
+    "traveller_satchel_boots": ("boots", 11, "000/000/010", "", "hand_size", 1),
+    "reinforced_trousers": ("pants", 14, "000/000/202", "", "max_vitality", 4),
+    "herbalist_gloves": ("gloves", 11, "000/101/000", "ML", "travel_heal", 1),
+    "mountain_jacket": ("chest", 14, "202/010/000", "TL", None, 0),
+    "serenity_circlet": ("helmet", 12, "010/000/000", "MM", "round_heal", 1),
+}
+for item_id, (slot, price, armor, synergy, bonus, amount) in new_items.items():
+    item = items[item_id]
+    assert item["slot"] == slot and item["rarity"] == "uncommon" and not item["cursed"]
+    assert int(item["price"]) == price and item["armor_grid"] == armor and item["armor_mode"] == "wear"
+    assert item["opening_synergy"] == synergy
+    for field in ("hand_size", "max_vitality", "travel_heal", "round_heal", "max_energy", "regen_energy"):
+        assert int(item[field]) == (amount if field == bonus else 0)
+assert Counter(item["rarity"] for item in ordinary) == {"common": 10, "uncommon": 11, "rare": 11}
+assert set.union(*(mask(item["opening_synergy"]) for item in ordinary)) == set(ZONES)
+assert all(max(grid(item["armor_grid"])[zone] for item in ordinary) == 2 for zone in range(9))
+assert all(sum(item["slot"] == slot and item["rarity"] == "uncommon" for item in ordinary) >= 2 for slot in SLOTS)
+print("Five new uncommon items, all nine ordinary opening synergies and 2 armor in every zone verified.")
+
 curse_roads = [r for r in encounters.values() if "cursed_item:1" in r["win_or_a_effects"].split(";")]
 assert {r["chapter"] for r in curse_roads} == {"1","2","3"} and len(curse_roads) == 3
 for r in curse_roads:
@@ -274,7 +295,7 @@ for r in curse_roads:
     assert not any(r[k] for k in ("option_b_min_face","option_b_max_face","option_b_max_gold","forced_min_face","forced_max_face","forced_min_gold"))
 assert all(not any(fx == "item:"+i for i in cursed) for r in encounters.values() for col in ("win_or_a_effects","loss_effects","option_b_effects") for fx in r[col].split(";"))
 assert mask(items["hollow_cuirass"]["opening_synergy"]) == {"TL"}
-assert {i["id"] for i in items.values() if "TL" in mask(i["opening_synergy"])} == {"hollow_cuirass"}
+assert {i["id"] for i in items.values() if "TL" in mask(i["opening_synergy"])} == {"hollow_cuirass", "mountain_jacket"}
 print("Validated five cursed items and three non-lethal injury and reputation-costed encounter rewards.")
 
 # Reputation-triggered encounters include noncombat alternatives. These

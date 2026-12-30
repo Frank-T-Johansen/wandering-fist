@@ -394,7 +394,8 @@ gold/Face cost; Face-cost choices require enough Face to pay the full cost.
 Energy equation: every round starts at min(maximum energy, previously
 unspent energy + regeneration). The previously unspent value is zero in
 the opening round.
-Equipment energy and hand-size modifiers remain active even after the item's armor wears out. Practice Trousers and Flowing Form Wraps each provide +1 hand size; with both equipped, draw eight cards.
+Equipment energy and hand-size modifiers remain active even after the item's armor wears out. Traveller's Satchel Boots, Practice Trousers and Flowing Form Wraps each provide +1 hand size; with all three equipped, draw nine cards.
+The catalogue contains 37 designs (10 common, 11 uncommon, 11 rare ordinary and 5 cursed). Each of the nine zones has a regular opening-synergy option and can individually reach 2 base armor without curses.
 Opening synergy does not persist into round two. At Face 6+ the normal shop
 discount applies to items as well. No item changes the enemy's energy budget.
 

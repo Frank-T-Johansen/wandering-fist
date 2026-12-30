@@ -1268,3 +1268,13 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   play or interrupt the score. Turning music off cancels an active cue.
 - The HTTP delivery test and Ansible bundle checks include the content-hashed
   shop-bell MP3 alongside the seven unchanged themes. No game-state changes.
+
+## v0.4.84 — Uncommon equipment expansion
+
+- Catalogue checks cover all five new designs, their artwork and nine-language
+  names and descriptions, ordinary rarity counts, an opening-synergy option
+  for every zone and 2 base armor available in each individual zone.
+- Go regression tests check normal shop availability, empty-slot equipping,
+  combined equipment totals, first-round-only synergy, hand size and round
+  healing. Ansible continues to run these tests before deployment.
+- Existing items, curses and scoring rules are unchanged.

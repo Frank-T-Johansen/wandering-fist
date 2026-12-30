@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.86 — Compact equipment bonus icons
+
+Equipment cards show signed bonuses and armor durability as compact symbols, with full localized hover and tap explanations. The opening-synergy grid replaces the redundant bonus line.
+
 ## v0.4.85 — Equipment terminology help
 
 Hover or tap equipment terms to see short, localized explanations of armor, synergies, bonuses and curses. Keyboard activation is supported.

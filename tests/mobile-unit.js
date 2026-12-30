@@ -178,7 +178,7 @@ console.log('Equipment reward comparison and chapter/progress touch help styles 
 // including when a reward preview dialog is already open.
 m=load(390,844);
 m.dialog.open=true;
-const gearTerm={title:'This armor works every round. It never wears out, even if you take damage.',
+const gearTerm={title:'Renewing armor: This armor works every round. It never wears out, even if you take damage.',
     closest(selector){return selector.includes('.gear-term[title]')?this:null;}};
 m.events.click({target:gearTerm,pointerType:'touch'});
 assert.equal(m.tip.open,true);
@@ -193,6 +193,12 @@ for(const key of ['Enter',' ']){
 assert.deepEqual(m.requests,[]);
 assert.match(css,/\.gear-term\[title\]\{[^}]*cursor:help;[^}]*text-decoration:underline dotted/);
 console.log('Equipment help opens by tap and keyboard, including inside a reward dialog, without an API action.');
+assert.match(css,/\.gear-bonuses\{[^}]*display:flex;flex-wrap:wrap/);
+assert.match(css,/\.gear-bonus\{[^}]*display:inline-flex;[^}]*flex:0 0 auto;white-space:nowrap/);
+assert.match(css,/\.gear-bonus\.curse-penalty\{color:var\(--danger-text\)/);
+assert.match(css,/\.gear-bonus\.gear-term\[title\]\{text-decoration:none/);
+console.log('Signed amount and glyph are an indivisible flex item, with wrapping between bonuses.');
+
 
 
 // Enhanced language picker retains a native fallback and stays visible on

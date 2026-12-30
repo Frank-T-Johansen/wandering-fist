@@ -73,7 +73,7 @@ function setupLanguage(){
   if(selector){selector.value=i18n.get();selector.setAttribute('aria-label',tr('Language'));selector.title=tr('Language');}
   syncLanguagePicker();
   document.querySelectorAll('.masthead nav [data-view]').forEach(b=>{b.textContent=tr(languageNav[b.dataset.view]||b.textContent);});
-  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.85','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
+  for(const [id,label] of Object.entries({'site-eyebrow':'A martial arts deckbuilder','footer-version':'Prototype 0.4.86','footer-motto':'Nine zones, one flowing sequence.','footer-source':'Source code on GitHub','reset':'New journey','cancel-dialog':'Cancel','tutorial-ok':'OK','tutorial-skip':'Skip tooltips','hint-close':'Close','changelog-title':'Changelog','changelog-close':'Close'})){
     const e=$('#'+id);if(e)e.textContent=tr(label);
   }
   const nav=$('.masthead nav');if(nav)nav.setAttribute('aria-label',tr('Game views'));
@@ -700,16 +700,43 @@ const gearHelp={
 };
 function gearHelpAttrs(key){return `class="gear-term" title="${esc(gearHelp[key])}" tabindex="0" role="button" aria-haspopup="dialog"`;}
 function gearTerm(label,key){return `<span ${gearHelpAttrs(key)}>${esc(label)}</span>`;}
+// Monochrome glyphs match the ink-style interface and remain legible at
+// small sizes in either theme. The existing HUD heart is used for vitality.
+const gearGlyphs={
+  energy:'<rect x="2" y="6" width="18" height="12" rx="2"/><path d="M22 10v4"/><rect x="5" y="9" width="11" height="6" rx=".5" fill="currentColor" stroke="none"/>',
+  regeneration:'<path d="M13.5 1.5 3.7 13h6.5l-1.7 9.5L20.3 10h-7l.2-8.5Z" fill="currentColor" stroke="none"/>',
+  hand:'<rect x="6.5" y="2.5" width="13.5" height="19" rx="2"/><path d="M3.5 6.5v13a2 2 0 0 0 2 2M13.25 7.5l3.25 4.5-3.25 4.5L10 12z" fill="none"/>',
+  travel:'<path d="M12 14.5C9.8 12.7 3.5 8.4 3.5 5.6 3.5 1 9.2.1 12 4.2 14.8.1 20.5 1 20.5 5.6c0 2.8-6.3 7.1-8.5 8.9Z" fill="currentColor" stroke="none"/><path d="M3.5 19.5h16.5m-4-3.5 4 3.5-4 3.5"/>',
+  round:'<path d="M12 16.3C9.8 14.4 7 12.5 7 10.4 7 7.6 10.1 6.9 12 9.5c1.9-2.6 5-1.9 5 .9 0 2.1-2.8 4-5 5.9Z" fill="currentColor" stroke="none"/><path d="M20.5 8a9.4 9.4 0 1 0 .3 7.5M20.5 3.7V8h-4.3"/>',
+  wear:'<path d="M12 2.2 4 5v6c0 4.7 3 8.1 8 11 5-2.9 8-6.3 8-11V5L12 2.2Z"/><path d="m13 3-4 7 5 2-4 4 2 5" stroke-width="2.1"/>',
+  renewing:'<path d="M20.5 8a9.4 9.4 0 1 0 .3 7.5M20.5 3.7V8h-4.3"/><path d="m12 6.3-5 1.8v4c0 2.5 1.7 4.6 5 6.1 3.3-1.5 5-3.6 5-6.1v-4l-5-1.8Z"/>',
+};
+function gearGlyph(key){
+  return key==='vitality'?'<img class="gear-glyph gear-heart" src="/art/ui/heart.webp" alt="" aria-hidden="true">':
+    `<svg class="gear-glyph" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${gearGlyphs[key]}</svg>`;
+}
+function gearBonusIcon(key,label,value){
+  // Translate both components before composing the title: the generic
+  // localization pass must not try to translate the combined string again.
+  const localized=tr(label),title=localized+': '+tr(gearHelp[key]),numeric=value!==undefined;
+  return `<span class="gear-term gear-bonus${numeric&&value<0?' curse-penalty':''}" data-gear-icon="${key}" data-no-translate title="${esc(title)}" aria-label="${esc(localized)}" tabindex="0" role="button" aria-haspopup="dialog">${numeric?`<span class="gear-value">${esc(signed(value))}</span>`:''}${gearGlyph(key)}</span>`;
+}
 function signed(v){return (v>0?"+":"")+v;}
 function itemBonusEntries(i){return [
-  ['vitality',i.maxVitality?`${signed(i.maxVitality)} maximum vitality`:''],
-  ['energy',i.maxEnergy?`${signed(i.maxEnergy)} max energy`:''],
-  ['regeneration',i.regenEnergy?`${signed(i.regenEnergy)} energy regeneration`:''],
-  ['hand',i.handSize?`${signed(i.handSize)} card per round`:''],
-  ['travel',i.travelHeal?`${signed(i.travelHeal)} travel healing`:''],
-  ['round',i.roundHeal?`${signed(i.roundHeal)} healing per combat round`:''],
+  ['vitality',i.maxVitality?`${signed(i.maxVitality)} maximum vitality`:'',i.maxVitality],
+  ['energy',i.maxEnergy?`${signed(i.maxEnergy)} max energy`:'',i.maxEnergy],
+  ['regeneration',i.regenEnergy?`${signed(i.regenEnergy)} energy regeneration`:'',i.regenEnergy],
+  ['hand',i.handSize?`${signed(i.handSize)} card per round`:'',i.handSize],
+  ['travel',i.travelHeal?`${signed(i.travelHeal)} travel healing`:'',i.travelHeal],
+  ['round',i.roundHeal?`${signed(i.roundHeal)} healing per combat round`:'',i.roundHeal],
   ['opening',i.openingSynergy?`Opening synergy: ${maskText(i.openingSynergy)}`:''],
 ].filter(([,label])=>label);}
+function itemBonusIcons(i){
+  // The opening synergy grid already shows this modifier and its tooltip.
+  const mode=i.renewing?'renewing':'wear';
+  const bonuses=itemBonusEntries(i).filter(([key])=>key!=='opening');
+  return `<div class="gear-bonuses" role="group" aria-label="Equipment bonuses">${gearBonusIcon(mode,i.renewing?'Renewing armor':'Wear-out armor')}${bonuses.map(([key,label,value])=>gearBonusIcon(key,label,value)).join('')}</div>`;
+}
 function itemBonuses(i){return itemBonusEntries(i).map(([,label])=>label);}
 function vulnerabilityGrid(values,extra=false){
   return arr(values).some(Boolean)?`<div class="curse-vulnerability">${grid('Vulnerability',{values,type:'hit',extra,help:extra?'vulnerability':'',gearHint:extra?'':'vulnerability'})}</div>`:'';
@@ -733,8 +760,7 @@ function itemCard(i,button='',equipped=false,reference=false,showUpgrade=false){
   return renderItemCard(i,button,equipped,reference,preview);
 }
 function renderItemCard(i,button='',equipped=false,reference=false,preview=null){
-  const bonuses=itemBonusEntries(i);
-  return `<article class="ability gear-card ${esc(i.rarity)}${i.cursed?' cursed-gear':''}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}${i.cursed?' · '+gearTerm('Cursed','cursed'):''}</div></div>${equipped?`<span class="equipped-mark">${gearTerm('Equipped','equipped')}</span>`:reference?`<span class="reference-price">${i.cursed?gearTerm('Encounter only','encounter'):esc(i.price)+' gold'}</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def',preview,gearHint:'armor'})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy,gearHint:'opening'}):''}${vulnerabilityGrid(i.vulnerability)}</div><p class="mechanic">${i.renewing?gearTerm('Renewing armor','renewing'):gearTerm('Wear-out armor','wear')}</p>${bonuses.length?`<ul class="gear-bonuses">${bonuses.map(([key,label])=>`<li${label.startsWith('-')?' class="curse-penalty"':''}>${key==='opening'?gearTerm('Opening synergy',key)+': '+esc(maskText(i.openingSynergy)):gearTerm(label,key)}</li>`).join('')}</ul>`:''}<p class="flavor">${esc(i.description)}</p>${arr(i.vulnerability).some(Boolean)?`<p class="curse-penalty">${gearTerm('Extra damage only on unblocked hits.','vulnerability')}</p>`:''}${button}</article>`;
+  return `<article class="ability gear-card ${esc(i.rarity)}${i.cursed?' cursed-gear':''}"><div class="card-top"><div><h3>${esc(i.name)}</h3><div class="card-type">${esc(i.rarity)} · ${esc(i.slot)}${i.cursed?' · '+gearTerm('Cursed','cursed'):''}</div></div>${equipped?`<span class="equipped-mark">${gearTerm('Equipped','equipped')}</span>`:reference?`<span class="reference-price">${i.cursed?gearTerm('Encounter only','encounter'):esc(i.price)+' gold'}</span>`:''}</div>${artwork('items',i.id,'item-art')}<div class="gear-grids">${grid('Armor',{values:i.armor,type:'def',preview,gearHint:'armor'})}${i.openingSynergy?grid('Opening synergy',{persistent:i.openingSynergy,gearHint:'opening'}):''}${vulnerabilityGrid(i.vulnerability)}</div>${itemBonusIcons(i)}<p class="flavor">${esc(i.description)}</p>${arr(i.vulnerability).some(Boolean)?`<p class="curse-penalty">${gearTerm('Extra damage only on unblocked hits.','vulnerability')}</p>`:''}${button}</article>`;
 }
 function shopGear(sh){const i=item(sh.item);if(!i||i.cursed)return '<p class="muted">No new equipment in stock.</p>';const sold=arr(sh.used).includes('item:'+i.id)||arr(state.inventory).includes(i.id),p=price(i.price);return itemCard(i,action(sold?'Owned':`Buy · ${p} gold`,'shop',{choice:'item',item:i.id},sold||p>state.gold));}
 function equipmentChangeAllowed(){return !!state&&['travel','shop','reward','aftermath'].includes(state.phase)&&!state.combat;}

@@ -391,3 +391,25 @@ console.log('Localized legacy scores and final resource bonuses passed.');
     assert.equal(changes,1);
 }
 console.log('Compact language menu flags, endonyms, local selection, keyboard and dismissal passed.');
+
+// Verify actual icon rendering composes localized old labels and explanations,
+// not an untranslated English string or a translated game-state identifier.
+{
+    const app=read('app.js'),code=app.slice(app.indexOf('const gearHelp={'),app.indexOf('function itemBonuses(i)'));
+    const locale=load(),esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const ctx=vm.createContext({tr:s=>locale.t(s),esc});
+    vm.runInContext(code+'\nthis.icon=gearBonusIcon;this.help=gearHelp;',ctx);
+    const labels=[['wear','Wear-out armor',undefined],['renewing','Renewing armor',undefined],['vitality','-3 maximum vitality',-3],['energy','+1 max energy',1],['regeneration','+1 energy regeneration',1],['hand','+1 card per round',1],['travel','+1 travel healing',1],['round','+1 healing per combat round',1]];
+    for(const lang of codes){
+        locale.set(lang);
+        for(const [key,label,value] of labels){
+            const rendered=ctx.icon(key,label,value);
+            const localized=locale.t(label),help=locale.t(ctx.help[key]);
+            assert.ok(rendered.includes('title="'+esc(localized+': '+help)+'"'),lang+' '+key);
+            assert.ok(rendered.includes('aria-label="'+esc(localized)+'"'),lang+' '+key);
+            assert.ok(rendered.includes('data-no-translate'),lang);
+            if(lang!=='en'){assert.notEqual(localized,label,lang+' '+label);assert.notEqual(help,ctx.help[key],lang+' '+key);}
+        }
+    }
+}
+console.log('Gear icon tooltips preserve the translated signed labels and explanations in all nine languages.');

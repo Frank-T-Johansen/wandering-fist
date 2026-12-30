@@ -90,7 +90,15 @@
 .gear-card .gear-grids{display:flex;gap:.65rem;align-items:flex-start}
 .gear-grids .grid-unit{min-width:0;max-width:110px}
 .gear-card .matrix{max-width:86px}
-.gear-bonuses{margin:0;padding-left:1.1rem;font-size:.78rem;color:var(--green)}
+/* Each icon and its signed amount form one indivisible flex item. */
+.gear-bonuses{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .65rem;margin:0;color:var(--green);font-size:.82rem;font-weight:650}
+.gear-bonus{display:inline-flex;align-items:center;justify-content:center;gap:.16rem;flex:0 0 auto;white-space:nowrap;min-height:1.5rem;border-radius:3px}
+.gear-value{font-variant-numeric:tabular-nums;pointer-events:none}
+.gear-glyph{display:block;width:1.22rem;height:1.22rem;flex:none;pointer-events:none}
+.gear-heart{object-fit:contain;filter:var(--art-filter)}
+.gear-bonus[data-gear-icon="wear"],.gear-bonus[data-gear-icon="renewing"]{color:var(--muted)}
+.gear-bonus.curse-penalty{color:var(--danger-text)}
+@media(pointer:coarse){.gear-bonus{min-height:1.8rem;min-width:1.8rem}}
 .equipped-mark{font-size:.72rem;color:var(--green);font-weight:700}
 
 /* Compact combat view. Keep the full-size cards in shops, the deck and catalog. */
@@ -810,3 +818,7 @@ html[data-layout="portrait"] .reward-previews button.reward-preview{min-height:4
 /* Optional equipment explanations use the same understated link treatment as zone hints. */
 .gear-term[title]{cursor:help;text-decoration:underline dotted;text-underline-offset:.18em}
 .gear-term:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+
+/* Icon help needs no underline or extra visible label. */
+.gear-bonus.gear-term[title]{text-decoration:none}
+.gear-bonus:hover{background:var(--wash-hover)}

@@ -1287,3 +1287,15 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   armor modes. Touch and keyboard activation reuse the read-only hint dialog,
   including when another dialog is open. No gameplay API is called.
 - Catalogue translation checks cover every explanation in all nine languages.
+
+## v0.4.86 — Compact equipment bonus icons
+
+- Frontend tests verify all six numeric bonus icons, signed curse penalties,
+  both armor durability symbols, suppression of zero bonuses and preservation
+  of the opening-synergy grid and its help without a duplicate text line.
+- Localization tests verify the composed tooltip contains both the old label
+  and the previous explanation, correctly localized in all nine languages.
+- Mobile tests verify atomic flex items, wrap only between bonuses, and the
+  existing tap/keyboard help behavior without gameplay API calls. The optional
+  browser regression checks tap help and actual grouping at a 320px viewport.
+- No changes to item data, rules, saves or scoring.

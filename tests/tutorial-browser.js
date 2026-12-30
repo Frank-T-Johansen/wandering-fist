@@ -538,6 +538,25 @@ const server=http.createServer(async(req,res)=>{
         assert.equal(posts.length,7,'only purchase and explicit equip post actions');
         await visitShop();
         assert.equal(await shopper.locator('#tutorial-dialog[open]').count(),0,'both topics are remembered after the swap and reload');
+        // Icon and sign stay together at the narrowest ordinary phone width.
+        // Tapping a symbol explains it without posting a game action.
+        const bonusRow=shopper.locator('.gear-card .gear-bonuses').first();
+        const energyIcon=bonusRow.locator('[data-gear-icon="energy"]');
+        await energyIcon.waitFor();
+        assert.match(await energyIcon.getAttribute('title'),/^\+1 max energy: /);
+        await energyIcon.tap();
+        await shopper.locator('#hint-dialog[open]').waitFor();
+        assert.match(await shopper.locator('#hint-content').textContent(),/^\+1 max energy: /);
+        await shopper.locator('#hint-close').tap();
+        await shopper.setViewportSize({width:320,height:640});
+        assert.equal(await bonusRow.evaluate(row=>{
+            const bounds=row.getBoundingClientRect();
+            return getComputedStyle(row).flexWrap==='wrap'&&Array.from(row.children).every(token=>{
+                const r=token.getBoundingClientRect(),g=token.querySelector('.gear-glyph').getBoundingClientRect(),n=token.querySelector('.gear-value')?.getBoundingClientRect();
+                return r.left>=bounds.left-1&&r.right<=bounds.right+1&&(!n||Math.min(n.bottom,g.bottom)>Math.max(n.top,g.top));
+            });
+        }),true);
+        assert.equal(posts.length,7,'equipment icon help is read-only');
         await shopping.close();
         // Only the first filled symbol in each individual grid invokes a tutorial.
         const learning=await browser.newContext({locale:'en-US',viewport:{width:390,height:844},isMobile:true,hasTouch:true});

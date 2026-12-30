@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.89 — Uncommon stance balance
+
+Willow Root gains BM defense (four defensive bonus zones), and Bow and Arrow gains MR attack (three offensive bonus zones). Their costs, synergies and existing TM upgrades remain unchanged. Uncommon hybrid stances retain four combined bonus zones; common and rare stances are unchanged.
+
 ## v0.4.88 — Dantian equipment symbol
 
 The maximum-energy bonus uses a monochrome dantian circle with a central dot instead of a battery. The signed value, localized help and energy regeneration icon are unchanged.

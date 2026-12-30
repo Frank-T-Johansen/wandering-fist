@@ -1315,3 +1315,11 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
 - Equipment-card regression checks the circle-and-dot glyph for maximum
   energy, the unchanged regeneration lightning bolt, and the signed
   value and localized help for both. No game-rule changes.
+
+
+## v0.4.89 — Uncommon stance balance
+
+- Catalogue regression checks common and uncommon pure and hybrid stance
+  coverage, the new Willow Root and Bow and Arrow zones, unchanged energy
+  costs and synergy zones, and the existing TM upgrades. No scoring or
+  ranked-rules-version change.

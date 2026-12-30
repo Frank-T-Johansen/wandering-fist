@@ -207,6 +207,27 @@ for id, (corner, affinity, rarity, cost) in corners.items():
     assert key in {"stance_attack", "stance_defense"}
     assert len(mask(a["upgrade_mask"]) - mask(a[key])) == 1
 print("Validated four hybrid corner stances and one new affinity/output in each corner.")
+
+# Uncommon pure stances exceed common pure stances by exactly one
+# bonus zone; hybrids retain four combined zones at uncommon rarity.
+for a in abilities.values():
+    if a["category"] != "stance" or a["rarity"] not in ("common", "uncommon"):
+        continue
+    attack, defense = mask(a["stance_attack"]), mask(a["stance_defense"])
+    uncommon = int(a["rarity"] == "uncommon")
+    expected = (3 if defense else 2) + uncommon
+    assert len(attack) + len(defense) == expected, a["id"]
+    assert int(a["cost"]) == 2
+    assert len(mask(a["upgrade_mask"]) - mask(a[a["upgrade_kind"]])) == 1
+willow = abilities["willow_root_stance"]
+bow = abilities["bow_and_arrow_stance"]
+assert mask(willow["stance_defense"]) == {"ML", "MM", "MR", "BM"}
+assert mask(bow["stance_attack"]) == {"MM", "MR", "BM"}
+assert willow["stance_synergy"] == "BM" and bow["stance_synergy"] == "MM"
+assert willow["upgrade_kind"] == "stance_defense" and bow["upgrade_kind"] == "stance_attack"
+assert willow["upgrade_mask"] == bow["upgrade_mask"] == "TM"
+print("Common-to-uncommon stance bonus progression and retained upgrades verified.")
+
 # Independently execute the new cross-zone combos and a targeted refinement.
 for seq, budget, spent, attack in (
     ("jump>left_ridge_hand>straight_punch",4,4,10),

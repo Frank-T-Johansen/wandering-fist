@@ -337,7 +337,7 @@ func (c *Catalog) enterChapter(s *Run) {
 		for _, entry := range s.Log { seen[entry.Name] = true }
 		for _, id := range c.EncounterOrder {
 			e := c.Encounters[id]
-			if e.Chapter == "common" && !seen[e.Name] { s.CommonPile = append(s.CommonPile, id) }
+			if e.Chapter == "common" && !e.AmbushOnly && !seen[e.Name] { s.CommonPile = append(s.CommonPile, id) }
 		}
 		s.rng().Shuffle(len(s.CommonPile), func(i,j int){s.CommonPile[i],s.CommonPile[j]=s.CommonPile[j],s.CommonPile[i]})
 		s.CommonReady = true
@@ -349,7 +349,7 @@ func (c *Catalog) enterChapter(s *Run) {
 		chapter = "final"
 	}
 	for _, id := range c.EncounterOrder {
-		if c.Encounters[id].Chapter == chapter {
+		if c.Encounters[id].Chapter == chapter && !c.Encounters[id].AmbushOnly {
 			s.TravelPile = append(s.TravelPile, id)
 		}
 	}
@@ -441,6 +441,7 @@ func (c *Catalog) hasForcedRoad(s *Run) bool {
 
 func (c *Catalog) roadChoiceAllowed(s *Run, id, choice string) bool {
 	e := c.Encounters[id]
+	if e.AmbushOnly { return false }
 	if c.hasForcedRoad(s) && !e.forced(s.Face, s.Gold) { return false }
 	fx := e.AEffects
 	if choice == "b" { fx = e.BEffects }
@@ -471,6 +472,7 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 		return errors.New("This road is not available.")
 	}
 	e := c.Encounters[id]
+	if e.AmbushOnly { return errors.New("This road is not available.") }
 	if c.hasForcedRoad(s) && !e.forced(s.Face, s.Gold) { return errors.New("You must choose one of the forced encounters.") }
 	cost, fx, label, requirement := e.ACost, e.AEffects, e.ALabel, e.AFace
 	if choice == "b" && e.BLabel != "" && e.Chapter != "final" {
@@ -501,9 +503,33 @@ func (c *Catalog) encounter(s *Run, id, choice string) error {
 	}
 	points:=e.APoints
 	if choice=="b" { points=e.BPoints; if e.BDescription != "" { s.msg(e.BDescription) } }
+	// Roll once, only after a valid looting choice. The ambush replaces
+	// the event resolution, so there is no double entry or extra road.
+	if contains(splitEffects(fx),"cursed_item:1") && s.Chapter >= 1 && s.Chapter <= 3 {
+		if ambushID := curseAmbushID(s.Chapter,s.rng().Intn(100)); ambushID != "" {
+			// Apply the Face cost immediately, but withhold the relic until victory.
+			var immediate []string
+			for _, effect := range splitEffects(fx) {
+				if effect != "cursed_item:1" { immediate = append(immediate,effect) }
+			}
+			if err := c.effects(s,strings.Join(immediate,";")); err != nil { return err }
+			ambush := c.Encounters[ambushID]
+			s.Encounter = ambushID
+			s.msg(ambush.Description)
+			return c.startCombat(s,ambush)
+		}
+	}
 	s.record(e.Name,label,max(1,points),"")
 	return c.effects(s, fx)
 }
+// A single roll produces mutually exclusive risks: 20% patrol, 10% ghost.
+func curseAmbushID(chapter, roll int) string {
+	if chapter < 1 || chapter > 3 || roll < 0 || roll >= 30 { return "" }
+	kind := "ghost"
+	if roll < 20 { kind = "officials" }
+	return fmt.Sprintf("curse_%s_%d",kind,chapter)
+}
+
 func (c *Catalog) startCombat(s *Run, e Encounter) error {
 	f := &Combat{FightType: e.FightType, Encounter: e.ID, Round: 1, Pattern: 0, EnemyVitality: e.Vitality, StartVitality: s.Vitality, StartEnemyVitality: e.Vitality, Draw: append([]Card{}, s.Deck...), Discard: []Card{}}
 	g := c.gear(s)

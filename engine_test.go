@@ -20,7 +20,7 @@ func testCatalog(t *testing.T) *Catalog {
 }
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.Abilities) != 167 || len(c.Encounters) != 122 || len(c.Items) != 37 {
+	if len(c.Abilities) != 167 || len(c.Encounters) != 128 || len(c.Items) != 37 {
 		t.Fatal("unexpected catalog size")
 	}
 	s := c.newRun(1)
@@ -441,6 +441,7 @@ func TestAllEncounters(t *testing.T) {
 	c := testCatalog(t)
 	for _, id := range c.EncounterOrder {
 		e := c.Encounters[id]
+		if e.AmbushOnly { continue }
 		for _, choice := range []string{"a", "b"} {
 			if choice == "b" && e.BLabel == "" {
 				continue
@@ -1237,6 +1238,9 @@ func TestUpgradedEnemyPatterns(t *testing.T) {
 		case "2": wantBudget, minSpend, minUpgradedAttacks = 7, 5, 1
 		case "3": wantBudget, minSpend, minUpgradedAttacks = 8, 6, 2
 		}
+		// Ghosts deliberately use fewer techniques: no defensive filler,
+		// and their attack output must not exceed chapter patrols.
+		if e.AmbushOnly && strings.HasPrefix(e.ID,"curse_ghost_") { minSpend=0 }
 		if wantBudget > 0 && e.EnemyEnergy != wantBudget {
 			t.Fatal("enemy budget", e.ID, e.EnemyEnergy)
 		}

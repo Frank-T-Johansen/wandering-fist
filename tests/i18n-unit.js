@@ -269,13 +269,13 @@ console.log('Localized curse filter labels and unchanged filter values passed.')
 
 for(const code of codes.slice(1)){
     i18n.set(code);
-    for(const label of ['Lose 1 vitality (never below 1)','Looting forbidden sites requires no minimum Face. Dust and debris cost 1 vitality, but never reduce you below 1.']){
+    for(const label of ['Risk: 20% officials, 10% restless ghost. Either means lethal combat. Keep the relic only if undisturbed or victorious.','Looting forbidden sites requires no minimum Face. There is a 20% risk of discovery by officials and a 10% risk of a ghost attack; both are lethal fights. The relic is awarded if undisturbed or victorious.']){
         assert.notEqual(t(label),label,code+' '+label);
     }
-    assert.ok(t('-2 Face · Lose 1 vitality (never below 1) · Receive 1 random cursed item').includes(t('Lose 1 vitality (never below 1)')),code+' injury preview');
+    assert.ok(t('-2 Face · Receive 1 random cursed item').includes(t('Receive 1 random cursed item')),code+' curse reward preview');
 }
 i18n.set('en');
-console.log('Localized non-lethal cursed encounter costs passed.');
+console.log('Localized cursed encounter risks passed.');
 
 for(const code of codes.slice(1)){
     i18n.set(code);
@@ -287,7 +287,7 @@ console.log('Localized roadside equipment heading passed.');
 
 for(const code of codes.slice(1)){
     i18n.set(code);
-    for(const label of ['Equip cursed equipment','Cursed items are never equipped automatically, even if the slot is empty. Review their bonuses and penalties, then press Equip if you want to wear the item.','Select one owned item per slot. New non-cursed items fill empty slots automatically.','You have already found every cursed item.','One previously undiscovered cursed item is awarded at random. Cursed gear must be equipped manually.','Each cursed item can be found only once per journey, even if you sell it.']){
+    for(const label of ['Equip cursed equipment','Cursed items are never equipped automatically, even if the slot is empty. Review their bonuses and penalties, then press Equip if you want to wear the item.','Select one owned item per slot. New non-cursed items fill empty slots automatically.','You have already found every cursed item.','One previously undiscovered cursed item is awarded at random if you get away unnoticed or win the ambush. Cursed gear must be equipped manually.','Each cursed item can be found only once per journey, even if you sell it.']){
         assert.notEqual(t(label),label,code+' '+label);
     }
 }

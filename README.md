@@ -1,4 +1,4 @@
-# The Wandering Fist — browser prototype v0.4.91
+# The Wandering Fist — browser prototype v0.4.92
 
 A free, open-source, single-player martial arts roguelike deckbuilder. Travel
 through a world of rival schools, wandering masters and unexpected encounters,

@@ -346,6 +346,7 @@ func TestCursedLootAndShopExclusion(t *testing.T) {
 		s := c.newRun(seed)
 		for _, road := range roads {
 			s.Phase, s.Roads, s.Face = "travel", []string{road}, 10
+			seedCurseRisk(s, "none")
 			old := len(s.Inventory)
 			oldVitality := s.Vitality
 			if err := c.encounter(s,road,"a"); err!=nil { t.Fatal(err) }
@@ -353,7 +354,7 @@ func TestCursedLootAndShopExclusion(t *testing.T) {
 			id := s.Inventory[old]
 			if !c.Items[id].Cursed || s.Face!=10-costs[road] { t.Fatal("wrong cursed reward",id,s.Face) }
 			seen[id]=true
-			if s.Vitality!=max(1,oldVitality-1) || c.gear(s).MaxVitality!=20 { t.Fatal("wrong injury or unequipped curse changed stats") }
+			if s.Vitality!=oldVitality || c.gear(s).MaxVitality!=20 { t.Fatal("undisturbed looting or unequipped curse changed vitality") }
 		}
 	}
 	if len(seen)!=5 { t.Fatal("incomplete cursed pool",seen) }
@@ -387,6 +388,7 @@ func TestCursedDiscoveryPersistsAfterSale(t *testing.T) {
 	for n := range all {
 		road := roads[n%len(roads)]
 		s.Phase, s.Roads, s.Face = "travel", []string{road}, 10
+		seedCurseRisk(s, "none")
 		if !c.roadChoiceAllowed(s, road, "a") {
 			t.Fatal("undiscovered item should remain available", n)
 		}
@@ -532,7 +534,7 @@ func TestHollowCuirassTopLeftOpening(t *testing.T) {
 	}
 }
 
-func TestCursedLootNoMinimumFaceAndNonlethalInjury(t *testing.T) {
+func TestCursedLootNoMinimumFaceOrFixedInjury(t *testing.T) {
 	c := testCatalog(t)
 	for road, faceCost := range map[string]int{"plundered_grave": 2, "forsaken_shrine": 3, "forgotten_battlefield": 3} {
 		for face := 0; face <= 10; face++ {
@@ -540,6 +542,7 @@ func TestCursedLootNoMinimumFaceAndNonlethalInjury(t *testing.T) {
 				for _, choice := range []string{"a", "b"} {
 					s := c.newRun(1)
 					s.Phase, s.Roads, s.Face, s.Vitality, s.Gold = "travel", []string{road}, face, vitality, 0
+					seedCurseRisk(s, "none")
 					if !c.roadChoiceAllowed(s, road, choice) {
 						t.Fatal("choice unavailable", road, face, vitality, choice)
 					}
@@ -547,7 +550,7 @@ func TestCursedLootNoMinimumFaceAndNonlethalInjury(t *testing.T) {
 						t.Fatal(road, face, vitality, choice, err)
 					}
 					if choice == "a" {
-						if s.Vitality != max(1, vitality-1) || s.Face != max(0, face-faceCost) || len(s.Inventory) != 1 || len(s.Equipped) != 0 || !c.Items[s.Inventory[0]].Cursed {
+						if s.Vitality != vitality || s.Face != max(0, face-faceCost) || len(s.Inventory) != 1 || len(s.Equipped) != 0 || !c.Items[s.Inventory[0]].Cursed {
 							t.Fatal("wrong cursed reward or cost", road, face, vitality, s.Vitality, s.Face, s.Inventory)
 						}
 					} else if s.Vitality != vitality || s.Face != min(10, face+1) || len(s.Inventory) != 0 {
@@ -621,5 +624,75 @@ func TestExpandedUncommonEquipment(t *testing.T) {
 	}
 	if f.Player.Persistent != 0 || f.Player.History != 0 || s.Vitality != 22 || len(f.Hand) != 7 {
 		t.Fatal("opening synergy must expire; round healing and hand size must persist")
+	}
+}
+
+// Choose a deterministic practice seed for a specified branch without
+// consuming the run's actual random roll.
+func seedCurseRisk(s *Run, kind string) {
+	for seed:=s.Seed;;seed++ {
+		probe := *s
+		probe.Seed = seed
+		roll := probe.rng().Intn(100)
+		if (kind=="none" && roll>=30) || (kind=="officials" && roll<20) || (kind=="ghost" && roll>=20 && roll<30) {
+			s.Seed=seed
+			return
+		}
+	}
+}
+
+func TestCurseAmbushes(t *testing.T) {
+	c := testCatalog(t)
+	roads := []string{"plundered_grave","forsaken_shrine","forgotten_battlefield"}
+	for index, road := range roads {
+		chapter := index+1
+		counts:=map[string]int{}
+		for roll:=0;roll<100;roll++ { counts[curseAmbushID(chapter,roll)]++ }
+		if counts[""]!=70 || counts[curseAmbushID(chapter,0)]!=20 || counts[curseAmbushID(chapter,20)]!=10 { t.Fatal("incorrect risk distribution",counts) }
+		for _,kind:=range []string{"officials","ghost"} {
+			for _,result:=range []string{"Victory","Death","Defeat","Surrender"} {
+				s:=c.newRun(42)
+				s.Chapter=chapter
+				c.enterChapter(s)
+				for _,id:=range append(append([]string{},s.TravelPile...),s.Roads...) {
+					if c.Encounters[id].AmbushOnly { t.Fatal("ambush appeared as a travel card",id) }
+				}
+				s.Roads=[]string{road}
+				s.Face=10
+				seedCurseRisk(s,kind)
+				if err:=c.encounter(s,road,"a");err!=nil { t.Fatal(err) }
+				cost:=3;if chapter==1 { cost=2 }
+				if s.Phase!="combat" || s.Combat==nil || len(s.Log)!=0 || len(s.Inventory)!=0 || len(s.FoundCursedItems)!=0 || s.Vitality!=20 || s.Face!=10-cost { t.Fatal("invalid initial ambush",chapter,kind,s) }
+				e:=c.Encounters[s.Combat.Encounter]
+				if !e.AmbushOnly || s.Encounter!=e.ID || e.FightType!="lethal" || e.ID!=curseAmbushID(chapter,map[string]int{"officials":0,"ghost":20}[kind]) { t.Fatal("wrong ambush",e) }
+				if kind=="ghost" && s.Combat.Enemy.Defense!=(Grid{}) { t.Fatal("ghost defended") }
+				// Exercise the real round resolution, including fatal exchanges.
+				switch result {
+				case "Victory":
+					s.Combat.Player,s.Combat.Enemy=Turn{Attack:Grid{100}},Turn{}
+					if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+				case "Death":
+					s.Combat.Player,s.Combat.Enemy=Turn{},Turn{Attack:Grid{100}}
+					if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+				case "Defeat":
+					s.Combat.Round=e.RoundLimit
+					s.Combat.Player,s.Combat.Enemy=Turn{},Turn{Attack:Grid{1}}
+					if err:=c.endRound(s);err!=nil { t.Fatal(err) }
+				case "Surrender":
+					s.Combat.Round=2
+					if err:=c.surrender(s);err!=nil { t.Fatal(err) }
+				}
+				if len(s.Log)!=1 || s.Combat!=nil { t.Fatal("ambush did not resolve exactly once",result,s.Log) }
+				if result=="Victory" {
+					if len(s.Inventory)!=1 || len(s.FoundCursedItems)!=1 || len(s.Equipped)!=0 || s.Face!=10-cost || s.Phase!="aftermath" { t.Fatal("incorrect victory loot",s) }
+				} else if len(s.Inventory)!=0 || len(s.FoundCursedItems)!=0 { t.Fatal("loot granted without victory",result) }
+				if result=="Death" && (s.Phase!="finished" || s.Vitality!=0) { t.Fatal("ambush was not lethal") }
+			}
+		}
+		s:=c.newRun(5);s.Chapter=chapter;s.Roads=[]string{road};seedCurseRisk(s,"officials")
+		before:=s.RandomCounter
+		if err:=c.encounter(s,road,"b");err!=nil || s.Phase!="aftermath" || s.RandomCounter!=before || len(s.Inventory)!=0 { t.Fatal("peaceful path rolled for ambush",err) }
+		s.Phase="travel";s.Roads=[]string{curseAmbushID(chapter,0)}
+		if c.roadChoiceAllowed(s,s.Roads[0],"a") || c.encounter(s,s.Roads[0],"a")==nil { t.Fatal("trigger-only combat selectable") }
 	}
 }

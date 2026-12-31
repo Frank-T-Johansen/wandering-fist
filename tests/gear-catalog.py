@@ -305,19 +305,36 @@ assert all(max(grid(item["armor_grid"])[zone] for item in ordinary) == 2 for zon
 assert all(sum(item["slot"] == slot and item["rarity"] == "uncommon" for item in ordinary) >= 2 for slot in SLOTS)
 print("Five new uncommon items, all nine ordinary opening synergies and 2 armor in every zone verified.")
 
-curse_roads = [r for r in encounters.values() if "cursed_item:1" in r["win_or_a_effects"].split(";")]
+curse_roads = [r for r in encounters.values() if not r["ambush_only"] and "cursed_item:1" in r["win_or_a_effects"].split(";")]
 assert {r["chapter"] for r in curse_roads} == {"1","2","3"} and len(curse_roads) == 3
 for r in curse_roads:
     cost = {"plundered_grave": 2, "forsaken_shrine": 3, "forgotten_battlefield": 3}[r["id"]]
     assert not r["option_a_min_face"] and not r["option_a_max_face"] and r["option_a_cost"] == "0"
-    assert r["win_or_a_effects"].split(";") == [f"face:-{cost}", "injury:1", "cursed_item:1"]
+    assert r["win_or_a_effects"].split(";") == [f"face:-{cost}", "cursed_item:1"]
     assert r["kind"] == "event" and r["option_b_effects"] == "face:1"
     assert r["option_b_label"] and r["option_a_points"] == "1" and r["option_b_points"] == "2"
     assert not any(r[k] for k in ("option_b_min_face","option_b_max_face","option_b_max_gold","forced_min_face","forced_max_face","forced_min_gold"))
 assert all(not any(fx == "item:"+i for i in cursed) for r in encounters.values() for col in ("win_or_a_effects","loss_effects","option_b_effects") for fx in r[col].split(";"))
 assert mask(items["hollow_cuirass"]["opening_synergy"]) == {"TL"}
 assert {i["id"] for i in items.values() if "TL" in mask(i["opening_synergy"])} == {"hollow_cuirass", "mountain_jacket"}
-print("Validated five cursed items and three non-lethal injury and reputation-costed encounter rewards.")
+ambushes = [r for r in encounters.values() if r["ambush_only"]]
+assert len(ambushes) == 6
+for ch, patrol in enumerate(("patrol_village","patrol_county","patrol_provincial"), 1):
+    baseline = encounters[patrol]
+    max_attack = max(evaluate_pattern(abilities,p,int(baseline["enemy_energy"]))["attack"] for p in baseline["opponent_patterns"].split(";"))
+    for kind in ("ghost","officials"):
+        r = encounters[f"curse_{kind}_{ch}"]
+        assert r["ambush_only"] == "true" and r["chapter"] == str(ch)
+        assert r["fight_type"] == "lethal" and r["win_or_a_effects"] == "cursed_item:1"
+        assert int(r["vitality"]) <= int(baseline["vitality"])
+        assert r["round_limit"] == baseline["round_limit"] and r["enemy_energy"] == baseline["enemy_energy"]
+        for pattern in r["opponent_patterns"].split(";"):
+            stats = evaluate_pattern(abilities,pattern,int(r["enemy_energy"]))
+            assert stats["attack"] <= max_attack, (r["id"], pattern, stats)
+            if kind == "ghost":
+                assert stats["defense"] == 0
+                assert all(abilities[move.removesuffix("+")]["category"] == "strike" for move in pattern.split(">"))
+print("Validated five cursed items, three looting encounters and six chapter-scaled ambushes.")
 
 # Reputation-triggered encounters include noncombat alternatives. These
 # requirements are independent of the existing inclusive forced bounds.
@@ -392,7 +409,7 @@ for row in encounters.values():
             continue
         actual = int(row[f"option_{option}_points"])
         if row["kind"] == "combat" and option == "a":
-            expected = 200 if row["chapter"] == "final" else (
+            expected = 1 if row["ambush_only"] else 200 if row["chapter"] == "final" else (
                 2 if row["fight_type"] == "practice" or row["mercy"] == "true" else 3)
         else:
             effects = row["win_or_a_effects" if option == "a" else "option_b_effects"]
@@ -409,7 +426,7 @@ for row in encounters.values():
         continue
     effects = row["win_or_a_effects"].split(";")
     face = sum(int(fx.split(":")[1]) for fx in effects if fx.startswith("face:"))
-    expected = 0 if row["mercy"] == "true" else 3 if row["chapter"] == "final" else 1
+    expected = 0 if row["mercy"] == "true" or row["ambush_only"] else 3 if row["chapter"] == "final" else 1
     assert face == expected, (row["id"], face, expected)
     if expected:
         # The win's reputation must be available when optional training opens.
@@ -463,28 +480,29 @@ for row in encounters.values():
         stats = evaluate_pattern(abilities, pattern, energy)
         if row["chapter"] in {"2","3"}:
             assert energy == (7 if row["chapter"] == "2" else 8)
-            assert stats["spent"] >= (5 if row["chapter"] == "2" else 6), row["id"]
+            if not row["id"].startswith("curse_ghost_"):
+                assert stats["spent"] >= (5 if row["chapter"] == "2" else 6), row["id"]
             assert stats["upgraded_attacks"] >= (1 if row["chapter"] == "2" else 2), row["id"]
         patterns += 1
 print(f"Validated {len(abilities)} abilities, {len(items)} items, "
       f"{len(encounters)} encounters, {gifts} costly fixed gifts, "
       f"{fights} fights and {patterns} legal enemy patterns.")
 
-assert types == {"practice":10,"duel":39,"lethal":7} and mercy==4
+assert types == {"practice":10,"duel":39,"lethal":13} and mercy==4
 print("Fight categories:",types,"mercy encounters:",mercy)
 
 # Also check artwork on development machines without a Go toolchain. Keep the
 # Go integration checks as the authoritative check of embedded artwork.
 art_root = ROOT.parent / "web" / "art"
 for group, ids in (("abilities", abilities), ("items", items),
-                   ("encounters", encounters), ("ui", ("face", "gold", "heart", "laurel", "journey"))):
+                   ("encounters", [i for i,r in encounters.items() if not r["ambush_only"]]), ("ui", ("face", "gold", "heart", "laurel", "journey"))):
     for id in ids:
         path = art_root / group / (id + ".webp")
         assert path.is_file(), f"Missing {group} artwork for {id}"
         with path.open("rb") as f:
             header = f.read(12)
         assert header[:4] == b"RIFF" and header[8:12] == b"WEBP", f"Invalid WebP artwork: {path}"
-print(f"Validated {len(abilities) + len(items) + len(encounters) + 5} artwork files.")
+print(f"Validated {len(abilities) + len(items) + sum(not r["ambush_only"] for r in encounters.values()) + 5} artwork files.")
 
 
 # Locale flags are small local images; no emoji font or external service.

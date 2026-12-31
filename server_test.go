@@ -257,10 +257,11 @@ func TestEquipmentArtwork(t *testing.T) {
 	}
 }
 
-// Every encounter in the complete catalogue has a dedicated image.
+// Every selectable encounter in the catalogue has a dedicated image.
 func TestEncounterArtwork(t *testing.T) {
 	c := testCatalog(t)
 	for _, id := range c.EncounterOrder {
+		if c.Encounters[id].AmbushOnly { continue }
 		if c.Artwork["encounters"][id] == "" {
 			t.Errorf("encounter %s is missing artwork", id)
 		}

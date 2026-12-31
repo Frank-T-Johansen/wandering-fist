@@ -157,7 +157,7 @@ for (const v of fixture.Gear) {
         'Combat round healing': '+' + v.Totals.roundHeal
     };
     for (const [label, value] of Object.entries(totals)) {
-        assert.ok(html.includes(`<small>${label}</small><strong>${value}</strong>`),
+        assert.ok(new RegExp(`<small(?: [^>]*)?>${label}</small><strong>${String(value).replace(/^\+/,"\\+")}</strong>`).test(html),
             label + ' differs from engine for ' + JSON.stringify(v.Equipped));
     }
 }

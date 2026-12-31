@@ -1341,3 +1341,9 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   number/icon pairs, and a single visible readout outside the detail panel.
   Optional browser tests check 320–430px portrait layouts and tap help.
 - No changes to combat calculations, save format or scoring.
+
+## v0.4.92 — Cursed relic ambushes
+
+- The Go tests cover the exact 20/10/70 roll partition at every chapter, peaceful alternatives, trigger-only road exclusion, chapter-scaled combat, lethal outcomes, surrender, timeout and loot awarded only on victory.
+- The catalog and frontend tests verify attack-only ghosts, localized risk text, removal of the fixed vitality cost and visibility in the encounter reference.
+- Manual check: loot each of the three cursed sites repeatedly in fresh practice journeys. Verify that undisturbed choices cost Face but not vitality, ghost defense stays empty, and the encounter progresses only once when ambushed.

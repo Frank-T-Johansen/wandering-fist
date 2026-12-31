@@ -628,7 +628,7 @@ func TestDuelAndLethalVictoryFace(t *testing.T) {
 			if e.Chapter == "final" {
 				gain = 3
 			}
-			if e.Mercy {
+			if e.Mercy || e.AmbushOnly {
 				gain = 0 // Defeating officials for loot is not prestigious.
 			}
 			// Isolate the base Face reward from optional objective rewards.

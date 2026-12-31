@@ -268,6 +268,7 @@ type Encounter struct {
 	BPoints int `json:"bPoints"`
 	Mercy bool `json:"mercy,omitempty"`
 	Objective string `json:"objective,omitempty"`
+	AmbushOnly bool `json:"ambushOnly,omitempty"`
 }
 type Catalog struct {
 	Artwork map[string]map[string]string `json:"artwork,omitempty"`
@@ -428,6 +429,7 @@ func loadCatalog() (c *Catalog, err error) {
 		e.FightType, e.Style, e.Objective = m["fight_type"], m["style"], m["objective"]
 		e.APoints, e.BPoints = num(m,"option_a_points"), num(m,"option_b_points")
 		e.Mercy = m["mercy"] == "true"
+		e.AmbushOnly = m["ambush_only"] == "true"
 		if e.Chapter == "final" {
 			if e.Kind != "combat" || e.APoints != finalVictoryPoints {
 				return fmt.Errorf("final challenge must award %d base points", finalVictoryPoints)
@@ -493,6 +495,28 @@ func loadCatalog() (c *Catalog, err error) {
 			for _, t := range splitEffects(fx) {
 				if err := c.validateEffect(t); err != nil {
 					return nil, fmt.Errorf("%s: %w", id, err)
+				}
+			}
+		}
+	}
+	// Curse ambushes are combat continuations, not independent travel cards.
+	for chapter:=1; chapter<=3; chapter++ {
+		for _, roll := range []int{0,20} {
+			id := curseAmbushID(chapter,roll)
+			e := c.Encounters[id]
+			if !e.AmbushOnly || e.Chapter != strconv.Itoa(chapter) || e.Kind != "combat" || e.FightType != "lethal" ||
+				e.AEffects != "cursed_item:1" || e.Loss != "" || e.APoints != 1 || e.BLabel != "" ||
+				e.Mercy || e.Objective != "" || e.ACost != 0 || e.AFace.defined() || e.ForcedFace.defined() || e.ForcedMinGold != nil {
+				return nil, fmt.Errorf("invalid curse ambush %s", id)
+			}
+			if roll == 20 {
+				for _, pattern := range e.Patterns {
+					turn, err := c.pattern(pattern,e.EnemyEnergy)
+					if err != nil || turn.Defense != (Grid{}) { return nil, fmt.Errorf("ghost must never defend: %s",id) }
+					for _, move := range turn.Played {
+						a := c.ability(move.Card)
+						if a.Category != "strike" || a.Defense != (Grid{}) { return nil,fmt.Errorf("ghost must use attack-only techniques: %s",id) }
+					}
 				}
 			}
 		}

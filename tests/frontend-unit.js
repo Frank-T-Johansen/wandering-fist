@@ -1959,9 +1959,13 @@ function testGuidedCardCallout(){
     const haunted={...road,id:"haunted",name:"Lonely Grave",kind:"event",aLabel:"Rob the grave",aFace:{},aCost:0,aEffects:"face:-2;cursed_item:1",bLabel:"Leave",bEffects:"face:1",bFace:{},bCost:0,forcedFace:{},forcedMinGold:null};
     const run={phase:"travel",chapter:1,chapterLength:16,step:0,face:5,gold:0,vitality:20,deck:[],inventory:[],equipped:{},roads:["haunted"]};
     t.set({...c,items:{curse},encounters:{haunted}},run);
-    assert.match(t.roadCard(haunted),/Receive 1 random cursed item/);
+    assert.match(t.roadCard(haunted),/Receive 1 random cursed item with a risk of being discovered/);
     assert.match(t.roadCard(haunted),/Preview possible cursed items/);
     for(const reference of [false,true]) {
+        assert.match(t.roadCard(haunted,reference),/Receive 1 random cursed item with a risk of being discovered/);
+        const ambush={...haunted,kind:"combat",aEffects:"cursed_item:1",fightType:"lethal",ambushOnly:true};
+        assert.match(t.roadCard(ambush,reference),/Win: Receive 1 random cursed item/);
+        assert.doesNotMatch(t.roadCard(ambush,reference),/risk of being discovered/);
         assert.match(t.roadCard(haunted,reference),/20% officials, 10% restless ghost/);
         assert.match(t.roadCard(haunted,reference),/lethal combat/);
         assert.doesNotMatch(t.roadCard(haunted,reference),/Lose 1 vitality/);

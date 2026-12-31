@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.93 — Cursed looting warnings
+
+The Lonely Grave is described as seemingly unguarded; cursed looting rewards explicitly warn of the risk of discovery. All nine languages are updated.
+
 ## v0.4.92 — Risks of cursed relic looting
 
 Looting a grave, forsaken shrine or forgotten battlefield now has mutually exclusive chances of 20% discovery by officials, 10% attack by a restless ghost, and 70% no ambush. Both fights are lethal, scale with the chapter and occupy the original encounter; ghosts use only attacks. The existing Face cost remains, the fixed vitality loss is removed, and the relic is awarded only if undisturbed or victorious. Risk text is shown on the travel and reference cards.

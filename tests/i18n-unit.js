@@ -272,7 +272,9 @@ for(const code of codes.slice(1)){
     for(const label of ['Risk: 20% officials, 10% restless ghost. Either means lethal combat. Keep the relic only if undisturbed or victorious.','Looting forbidden sites requires no minimum Face. There is a 20% risk of discovery by officials and a 10% risk of a ghost attack; both are lethal fights. The relic is awarded if undisturbed or victorious.']){
         assert.notEqual(t(label),label,code+' '+label);
     }
-    assert.ok(t('-2 Face · Receive 1 random cursed item').includes(t('Receive 1 random cursed item')),code+' curse reward preview');
+    const riskyReward='Receive 1 random cursed item with a risk of being discovered';
+    assert.notEqual(t(riskyReward),riskyReward,code+' risky curse reward');
+    assert.ok(t('-2 Face · '+riskyReward).includes(t(riskyReward)),code+' curse reward preview');
 }
 i18n.set('en');
 console.log('Localized cursed encounter risks passed.');

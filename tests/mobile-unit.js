@@ -215,3 +215,12 @@ for(const code of ['en','zh-CN','ja','ko','es','de','it','nb','fr']){
     assert.ok(css.includes('/art/ui/language-'+code.toLowerCase()+'.webp'),code);
 }
 console.log('Compact flagged language picker and collapsed Home visibility passed.');
+
+
+// Combat stats share atomic equipment icons once, beside the energy bar,
+// and remain available in portrait without expanding combat details.
+assert.match(css,/\.energy-status\{display:flex;flex-wrap:wrap;align-items:center/);
+assert.match(css,/\.combat-readout\{[^}]*flex-wrap:wrap/);
+assert.match(css,/html\[data-layout="portrait"\] \.combat-readout \.pip\{width:10px;height:10px\}/);
+assert.doesNotMatch(css,/portrait-round-info|\.combat-readout \.pip[^{}]*\{[^}]*display:none/);
+assert.match(css,/\.combat-round-bonuses\{[^}]*max-width:100%/);

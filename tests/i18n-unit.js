@@ -410,6 +410,10 @@ console.log('Compact language menu flags, endonyms, local selection, keyboard an
             assert.ok(rendered.includes('title="'+esc(localized+': '+help)+'"'),lang+' '+key);
             assert.ok(rendered.includes('aria-label="'+esc(localized)+'"'),lang+' '+key);
             assert.ok(rendered.includes('data-no-translate'),lang);
+            if(key==='regeneration'){
+                const combat=ctx.icon(key,label,value,'Next round: 5');
+                assert.ok(combat.includes(esc(help+' '+locale.t('Next round: 5'))+'"'),lang+' forecast');
+            }
             if(lang!=='en'){assert.notEqual(localized,label,lang+' '+label);assert.notEqual(help,ctx.help[key],lang+' '+key);}
         }
     }
@@ -439,3 +443,9 @@ console.log('Gear icon tooltips preserve the translated signed labels and explan
     }
 }
 console.log('Compact equipment overview headings, accessibility labels and hover titles localized.');
+
+for(const lang of codes.slice(1)){
+    i18n.set(lang);
+    for(const label of ['Round bonuses','+1 vitality this round','Draw 6','Next round: 5'])assert.notEqual(t(label),label,lang+' '+label);
+}
+i18n.set('en');

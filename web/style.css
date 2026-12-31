@@ -143,7 +143,12 @@
 .combat-screen .combat-toolbar{gap:.3rem;margin:.4rem 0 .25rem}
 .combat-screen .energy{gap:.23rem;font-size:.9rem}
 .combat-screen .pip{width:15px;height:15px}
-.energy-status .muted{font-size:.73rem}
+.energy-status{display:flex;flex-wrap:wrap;align-items:center;gap:.15rem .65rem;min-width:0;max-width:100%}
+.combat-screen .energy{min-width:0;flex-wrap:wrap}
+.combat-screen .energy-count{white-space:nowrap}
+.combat-screen .pip{flex:none}
+.combat-round-bonuses{gap:.12rem .55rem;max-width:100%}
+.combat-round-bonuses .gear-bonus{color:var(--muted)}
 .combat-actions{gap:.35rem}
 .combat-actions .status-live{font-size:.76rem}
 .combat-actions button{padding:.35rem .6rem;min-height:34px;font-size:.85rem}
@@ -539,7 +544,6 @@ html[data-layout="portrait"] .combat-screen .piles>.muted{order:3;flex-basis:100
    and safe-area padding keeps mobile browser/home indicators clear. */
 html[data-layout="portrait"] .combat-screen .combat-toolbar{order:5;position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;margin:0;padding:.5rem .55rem max(.5rem,env(safe-area-inset-bottom));background:var(--panel);border:1px solid var(--line);border-radius:7px;box-shadow:var(--shadow)}
 html[data-layout="portrait"] .combat-screen .energy{font-size:.9rem;gap:.25rem;flex-wrap:wrap}
-html[data-layout="portrait"] .energy-status .muted{font-size:.73rem}
 html[data-layout="portrait"] .combat-actions{width:100%;display:flex;gap:.35rem;flex-wrap:wrap}
 html[data-layout="portrait"] .combat-actions .status-live{flex:0 0 100%;font-size:.85rem;font-weight:650}
 html[data-layout="portrait"] .combat-actions button{flex:1 1 0;min-width:0;min-height:44px;font-size:.88rem;padding:.4rem .35rem}
@@ -596,8 +600,8 @@ html[data-layout="portrait"] #hint-content{margin:.2rem 0 .75rem;font-size:1rem}
 /* Portrait combat planning strip. The desktop keeps its complete overview.
    Keep the exact enemy attack/defense, unblocked hits and available synergy
    together immediately above the horizontal hand. */
-.combat-plan,.portrait-round-info{display:none}
-.combat-readout{display:flex;flex:1 1 auto;min-width:0;align-items:center;justify-content:space-between;gap:.5rem}
+.combat-plan{display:none}
+.combat-readout{display:flex;flex:1 1 auto;min-width:0;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.15rem .5rem}
 .combat-readout .status-live{font-size:.76rem;text-align:right}
 html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]){grid-template-columns:minmax(0,1fr) auto auto}
 html[data-layout="portrait"] .combat-view .masthead:not([data-menu-open="true"]) #menu-toggle{grid-column:3;grid-row:1}
@@ -619,14 +623,17 @@ html[data-layout="portrait"] .combat-screen .plan-grids .grid-label{font-size:.7
 html[data-layout="portrait"] .combat-screen .plan-grids .cell{font-size:clamp(.76rem,3.4vw,.95rem)}
 html[data-layout="portrait"] .combat-screen[data-combat-details="closed"] .combat-overview{display:none}
 html[data-layout="portrait"] .combat-screen .combat-status{grid-template-columns:minmax(0,1fr)}
-html[data-layout="portrait"] .portrait-round-info{display:block;margin:.05rem 0;font-size:.78rem}
 html[data-layout="portrait"] .combat-screen .hand .combat-card{gap:.28rem;padding:.43rem}
 html[data-layout="portrait"] .combat-card .card-grids{gap:.3rem .35rem}
 html[data-layout="portrait"] .combat-screen .combat-toolbar{padding:.32rem .45rem max(.35rem,env(safe-area-inset-bottom));gap:.25rem}
-html[data-layout="portrait"] .combat-readout{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.4rem}
+html[data-layout="portrait"] .combat-readout{gap:.12rem .4rem}
 html[data-layout="portrait"] .combat-readout .status-live{font-size:.8rem;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
 html[data-layout="portrait"] .combat-readout .energy{font-size:.9rem;line-height:1.2}
-html[data-layout="portrait"] .combat-readout .pip,html[data-layout="portrait"] .combat-readout .energy-status>.muted{display:none}
+html[data-layout="portrait"] .combat-readout .pip{width:10px;height:10px}
+html[data-layout="portrait"] .combat-readout .energy{gap:.15rem}
+html[data-layout="portrait"] .combat-readout .energy-status{gap:.12rem .4rem}
+html[data-layout="portrait"] .combat-round-bonuses{gap:.1rem .4rem;font-size:.8rem}
+html[data-layout="portrait"] .combat-round-bonuses .gear-glyph{width:1.1rem;height:1.1rem}
 html[data-layout="portrait"]:has(.combat-view){scroll-padding-top:9rem;scroll-padding-bottom:6rem}
 html[data-layout="portrait"] .combat-screen :is(.hand,.fighter,.combat-status){scroll-margin-block: .35rem}
 @media(max-height:440px){

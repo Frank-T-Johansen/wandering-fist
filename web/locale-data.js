@@ -193,6 +193,8 @@ Encounter {0} of {1} in this chapter.|本章遭遇 {0}/{1}。|この章の遭遇
 {0} energy per round|每回合 {0} 能量|毎ラウンド気力 {0}|라운드당 기력 {0}|{0} energía por ronda|{0} Energie pro Runde|{0} energia per turno|{0} energi per runde|{0} énergie par tour
 Next round: {0}|下回合：{0}|次のラウンド：{0}|다음 라운드: {0}|Próxima ronda: {0}|Nächste Runde: {0}|Prossimo turno: {0}|Neste runde: {0}|Tour suivant : {0}
 Draw {0}|抽 {0} 张|{0} 枚引く|{0}장 뽑기|Roba {0}|Ziehe {0}|Pesca {0}|Trekk {0}|Piocher {0}
+Round bonuses|回合加成|ラウンドボーナス|라운드 보너스|Bonos de ronda|Rundenboni|Bonus per turno|Rundebonuser|Bonus de tour
+{0} vitality this round|本回合 {0} 生命|このラウンドに体力 {0}|이번 라운드 체력 {0}|{0} vitalidad esta ronda|{0} Vitalität in dieser Runde|{0} vitalità in questo turno|{0} vitalitet denne runden|{0} vitalité ce tour
 {0} cards remaining|剩余 {0} 张|残り {0} 枚|{0}장 남음|Quedan {0} cartas|{0} Karten übrig|{0} carte rimaste|{0} kort igjen|{0} cartes restantes
 {0} card remaining|剩余 {0} 张|残り {0} 枚|{0}장 남음|Queda {0} carta|{0} Karte übrig|{0} carta rimasta|{0} kort igjen|{0} carte restante
 {0} replaced|已替换 {0}|交代済み {0}|{0}개 교체됨|{0} reemplazadas|{0} ersetzt|{0} sostituite|{0} erstattet|{0} remplacée(s)

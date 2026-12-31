@@ -1331,3 +1331,13 @@ Offline deployment tests verify namespaced facts without top-level injection, pa
   contextual hover/tap titles, with individual equipment card help unchanged.
 - Localization checks cover the headings, accessible grid labels and tooltips
   in all nine languages. No changes to totals, rules, saves or scoring.
+
+
+## v0.4.91 — Compact combat round icons
+
+- Frontend checks the signed hand-size, actual healing and energy regeneration
+  glyphs, zero healing omission, and capped next-round energy tooltip.
+- Localization and mobile checks cover read-only touch/keyboard help, wrapped
+  number/icon pairs, and a single visible readout outside the detail panel.
+  Optional browser tests check 320–430px portrait layouts and tap help.
+- No changes to combat calculations, save format or scoring.

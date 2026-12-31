@@ -297,7 +297,7 @@ const server=http.createServer(async(req,res)=>{
         // Phone portrait geometry, real touch interactions, rotation and persistence.
         // Give the hand six cards so browsing must scroll horizontally at phone widths.
         const six=Array.from({length:6},(_,i)=>({id:i+1,ability:i===0?'guard':i===1?'stance':'punch'}));
-        state={...combat,deck:six,combat:{...combat.combat,hand:six}};
+        state={...combat,deck:six,combat:{...combat.combat,hand:six,roundHealing:1}};
         const phone=await browser.newContext({locale:'en-US',isMobile:true,hasTouch:true,colorScheme:'dark',viewport:{width:390,height:844}});
         await phone.addCookies([{name:'wf_tutorial',value:'v1.skip',url}]);
         const mobile=await phone.newPage();
@@ -349,12 +349,26 @@ const server=http.createServer(async(req,res)=>{
             assert.equal(grids.length,4);assert.ok(grids.every(g=>g.y===grids[0].y&&g.w>=58));
             assert.ok(grids.every((g,i)=>i===0||grids[i-1].x+grids[i-1].w<=g.x+1));
             assert.equal(await mobile.locator('.combat-overview').isVisible(),false);
+            assert.deepEqual(await mobile.locator('.combat-round-bonuses .gear-value').allTextContents(),['+6','+1','+3']);
+            assert.equal(await mobile.locator('.combat-round-bonuses .gear-bonus:visible').count(),3);
+            assert.equal(await mobile.locator('.energy-status .pip:visible').count(),5);
+            const fits=await mobile.locator('.combat-round-bonuses .gear-bonus').evaluateAll(xs=>xs.every(e=>{
+                const b=e.getBoundingClientRect(),v=e.querySelector('.gear-value').getBoundingClientRect(),g=e.querySelector('.gear-glyph').getBoundingClientRect();
+                return b.left>=0&&b.right<=innerWidth+1&&Math.abs((v.top+v.bottom)-(g.top+g.bottom))<3;
+            }));
+            assert.ok(fits,'round bonus numbers and icons fit at '+width);
             assert.ok(await hand.evaluate(e=>e.scrollWidth>e.clientWidth));
             assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow at '+width);
             assert.ok(await mobile.locator('.combat-card').first().evaluate(e=>e.getBoundingClientRect().width>=154));
             assert.equal(await mobile.locator('[data-action="end_round"]').evaluate(e=>getComputedStyle(e).minHeight),'44px');
         }
         assert.equal(await mobile.locator('.combat-extra:visible').count(),0);
+        const beforeRoundHelp=posts.length;
+        await mobile.locator('.combat-round-bonuses [data-gear-icon="regeneration"]').tap();
+        await mobile.locator('#hint-dialog[open]').waitFor();
+        assert.match(await mobile.locator('#hint-content').textContent(),/Next round: 5/);
+        await mobile.locator('#hint-close').tap();
+        assert.equal(posts.length,beforeRoundHelp);
         await details.tap();assert.equal(await details.getAttribute('aria-expanded'),'true');
         assert.equal(await mobile.locator('.combat-overview').isVisible(),true);
         assert.equal(await mobile.locator('.combat-overview [data-grid-help="history"]').count(),0);

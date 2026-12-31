@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.91 — Compact combat round icons
+
+Cards drawn, vitality actually restored this round and energy regeneration now appear as localized equipment-style glyphs alongside the energy pips. The regeneration tooltip includes the projected next-round energy. Portrait view shows the same compact row even with combat details collapsed.
+
 ## v0.4.90 — Compact equipment overview headings
 
 The equipped-gear summary grids are titled Armor, Synergies and Vulnerability, with concise localized hover and tap descriptions identifying the combined equipment totals.

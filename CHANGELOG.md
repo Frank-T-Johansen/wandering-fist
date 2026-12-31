@@ -12,6 +12,10 @@ Keep the README focused on current features. For every new release, add a
 heading here and a matching summary to the in-game changelog. The changelog
 regression checks that both lists contain the same versions in the same order.
 
+## v0.4.94 — Equipped badge in reward previews
+
+The currently worn item in an equipment reward comparison now shows the same Equipped badge as the equipment page, including refined gear.
+
 ## v0.4.93 — Cursed looting warnings
 
 The Lonely Grave is described as seemingly unguarded; cursed looting rewards explicitly warn of the risk of discovery. All nine languages are updated.

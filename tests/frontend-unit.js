@@ -768,6 +768,9 @@ async function testEncounterCompletion(){
     assert.match(dialogContent.innerHTML,/Currently worn in that slot/);
     assert.match(dialogContent.innerHTML,/Already owned/);
     assert.equal((dialogContent.innerHTML.match(/<h3>Breathing Vest<\/h3>/g)||[]).length,2);
+    const [baseOffered,baseCurrent]=dialogContent.innerHTML.split('<h4>Currently worn in that slot</h4>');
+    assert.doesNotMatch(baseOffered,/class="equipped-mark"/);
+    assert.match(baseCurrent,/class="equipped-mark"/);
     // Compare against the actual refined copy in the matching slot, never
     // against a different slot or a base-only copy of the equipped item.
     const previewGear=()=>listeners.click({target:{closest(){return {dataset:{action:'preview_reward',item:'breathing_vest'}};}}});
@@ -782,6 +785,8 @@ async function testEncounterCompletion(){
     assert.doesNotMatch(offered,/Comparison Vest|Already owned|Middle center: 4/);
     assert.match(current,/<h3>Comparison Vest \+<\/h3>/);
     assert.match(current,/Middle center: 4/);
+    assert.match(current,/class="equipped-mark"/);
+    assert.doesNotMatch(offered,/class="equipped-mark"/);
     assert.doesNotMatch(current,/Test Boots|data-action=/);
     assert.equal(JSON.stringify(wearing),beforeWearing);
     assert.equal(c.items.comparison_vest.armor[4],3);
